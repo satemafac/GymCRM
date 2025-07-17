@@ -1,0 +1,18 @@
+{
+  "name": "fitness-crm",
+  "version": "1.0.0",
+  "description": "Modern CRM for fitness trainers and clients",
+  "scripts": {
+    "firebase:emulators": "firebase emulators:start",
+    "firebase:deploy": "firebase deploy",
+    "firebase:deploy:rules": "firebase deploy --only firestore:rules,storage:rules",
+    "firebase:deploy:indexes": "firebase deploy --only firestore:indexes",
+    "firebase:deploy:hosting": "firebase deploy --only hosting",
+    "firebase:backup": "firebase firestore:export gs://your-bucket-name/backups/$(date +%Y%m%d-%H%M%S)",
+    "dev:full": "concurrently \"npm run firebase:emulators\" \"cd backend && npm run dev\" \"cd frontend && npm run dev\""
+  },
+  "private": true,
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

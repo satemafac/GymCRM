@@ -1,0 +1,327 @@
+Product Requirements Document (PRD)
+
+Project: Fitness CRM MVP
+Version: 1.0
+Date: July 15, 2025
+Author: Stalanic Anu
+
+Table of Contents
+
+Overview
+1.1 Purpose
+1.2 Scope
+1.3 Objectives
+
+Stakeholders & Personas
+2.1 Stakeholders
+2.2 Personas
+
+Use Cases & User Stories
+
+Functional Requirements
+4.1 Admin/Trainer Portal
+4.1.1 Authentication & Authorization
+4.1.2 Client Management
+4.1.3 Scheduling & Calendar Invites
+4.1.4 Mass Communication (SMS & Email)
+4.1.5 Invoice Generation & Payments
+4.1.6 Dashboard & Reporting
+4.2 Client/User Portal
+4.2.1 Authentication & Profile Management
+4.2.2 View & Manage Appointments
+4.2.3 Receive & Accept Calendar Invites
+4.2.4 Communication Center
+4.2.5 Invoices & Payment Processing
+
+Non-Functional Requirements
+5.1 Performance
+5.2 Security
+5.3 Reliability & Availability
+5.4 Usability & Accessibility
+5.5 Scalability
+
+Technical Architecture
+6.1 Tech Stack
+6.2 Data Model (high-level)
+6.3 Integration & APIs
+6.4 Hosting & Deployment
+
+Wireframes & UI Flow
+Performance Metrics & KPIs
+Release Plan & Milestones
+Assumptions & Constraints
+Future Enhancements
+
+1. Overview
+
+1.1 Purpose
+
+This PRD outlines the minimum viable feature set for a Fitness CRM application that enables trainers (admins) to manage client schedules, communicate in bulk, and bill clients, while providing clients with a self-service portal to view appointments, communications, and handle payments.
+
+1.2 Scope
+
+Build two web portals: Admin/Trainer Portal and Client/User Portal.
+
+Support scheduling, calendar invites, mass SMS/email, invoice generation, and payment processing (crypto + card).
+
+Deploy on Heroku with Node.js, Firebase backend, integrate Twilio (SMS), SendGrid (email), and Coinbase Commerce (crypto payments).
+
+1.3 Objectives
+
+Deliver core functionality in 8–10 weeks.
+Ensure a modular, extensible architecture.
+Maintain < $10/month infrastructure costs initially.
+
+2. Stakeholders & Personas
+
+2.1 Stakeholders
+
+Trainer/Business Owner: Needs an efficient way to manage clients and communications.
+Clients: Want easy scheduling, notifications, and simple payment options.
+Developer: (You) Responsible for building, deploying, and maintaining the MVP.
+
+2.2 Personas
+
+Coach Mike (Trainer)
+Tech-savvy fitness instructor with 50–100 recurring clients.
+Values time optimization and reliable reminders.
+
+John Doe (Client)
+Busy professional seeking personal training.
+Prefers clear scheduling, reminders, and fast checkout.
+
+3. Use Cases & User Stories
+
+Use Case ID | Persona | User Story
+
+UC-01 | Trainer | As a trainer, I want to log in securely so I can manage my gym business.
+UC-02 | Trainer | As a trainer, I want to create and edit client profiles so I can keep track of their information.
+UC-03 | Trainer | As a trainer, I want to schedule sessions and send calendar invites so clients receive reminders.
+UC-04 | Trainer | As a trainer, I want to send a mass SMS or email to all clients so I can broadcast updates or promotions.
+UC-05 | Trainer | As a trainer, I want to generate and send invoices so clients can pay for sessions.
+UC-06 | Trainer | As a trainer, I want to view a dashboard of upcoming sessions, payments due, and message history.
+UC-07 | Client | As a client, I want to log in securely so I can access my upcoming sessions and invoices.
+UC-08 | Client | As a client, I want to view my scheduled sessions and add them to my personal calendar via invites.
+UC-09 | Client | As a client, I want to receive messages from my trainer and reply if needed.
+UC-10 | Client | As a client, I want to view and pay invoices (credit card or crypto) in one click.
+
+4. Functional Requirements
+
+4.1 Admin/Trainer Portal
+
+4.1.1 Authentication & Authorization
+
+FR-TR-01: Trainer sign-up/login via email/password (Firebase Auth).
+FR-TR-02: Role-based access control; only admin/trainer role can access admin routes.
+
+4.1.2 Client Management
+
+FR-TR-03: Add/edit/delete client profiles (name, contact info, billing preferences).
+FR-TR-04: Import/export client list (CSV).
+
+4.1.3 Scheduling & Calendar Invites
+
+FR-TR-05: Create/edit/delete appointments with date, time, duration, location/mode (in-person/Zoom).
+FR-TR-06: Generate .ics invite files or use Google Calendar API to send invites to client emails.
+FR-TR-07: View calendar (weekly/monthly) UI with session highlights.
+
+4.1.4 Mass Communication (SMS & Email)
+
+FR-TR-08: Compose and send SMS to selected or all clients (via Twilio API).
+FR-TR-09: Compose and send email to selected or all clients (via SendGrid API).
+FR-TR-10: Message templates with placeholders (e.g., {{client_name}}, {{session_time}}).
+FR-TR-11: View message history/log per client.
+
+4.1.5 Invoice Generation & Payments
+
+FR-TR-12: Create invoice with line items (sessions, packages), tax, total.
+FR-TR-13: Generate invoice PDF (via PDFKit) and attach in email or client portal.
+FR-TR-14: Create payment links using Stripe API and/or Coinbase Commerce API.
+FR-TR-15: Record payment status and send payment confirmation notifications.
+
+4.1.6 Dashboard & Reporting
+
+FR-TR-16: Display upcoming sessions, past session history, and payment due/incoming.
+FR-TR-17: Show key metrics: number of clients, revenue this month, messages sent.
+FR-TR-18: Export reports (CSV/PDF).
+
+4.2 Client/User Portal
+
+4.2.1 Authentication & Profile Management
+
+FR-CL-01: Client sign-up/login (email link or password) via Firebase Auth.
+FR-CL-02: Edit profile (contact, notification preferences).
+
+4.2.2 View & Manage Appointments
+
+FR-CL-03: View upcoming and past sessions in calendar/list view.
+FR-CL-04: Accept or decline calendar invites; download .ics file.
+FR-CL-05: Request appointment reschedule via form.
+
+4.2.3 Receive & Accept Calendar Invites
+
+FR-CL-06: Email notification with calendar invite attachment.
+FR-CL-07: One-click add to Google/Outlook/Apple Calendar.
+
+4.2.4 Communication Center
+
+FR-CL-08: View messages sent by trainer (SMS notifications link to portal).
+FR-CL-09: Reply to messages if two-way SMS is enabled (optional).
+
+4.2.5 Invoices & Payment Processing
+
+FR-CL-10: View outstanding invoices, due dates, and line item details.
+FR-CL-11: Pay invoice via integrated payment link (Stripe Checkout or Coinbase Commerce).
+FR-CL-12: View payment receipt and history.
+
+5. Non-Functional Requirements
+
+5.1 Performance
+
+NFR-01: Page load < 2 seconds on standard broadband.
+NFR-02: API response < 300ms for common endpoints (list clients, list sessions).
+
+5.2 Security
+
+NFR-03: All traffic over HTTPS.
+NFR-04: Secure storage of API keys and secrets (Heroku Config Vars).
+NFR-05: Firebase Security Rules to restrict data access by role.
+
+5.3 Reliability & Availability
+
+NFR-06: 99.5% uptime on Heroku Eco/Basic dyno.
+NFR-07: Automated daily backups of Firestore (via Firebase export).
+
+5.4 Usability & Accessibility
+
+NFR-08: Responsive design for desktop and mobile browsers.
+NFR-09: WCAG 2.1 AA compliance for critical flows (login, checkout).
+
+5.5 Scalability
+
+NFR-10: Support up to 1,000 clients with horizontal scaling (additional dynos).
+NFR-11: Modular code to swap SMS/email providers if needed.
+
+6. Technical Architecture
+
+6.1 Tech Stack
+
+Frontend: React (or Preact) with Tailwind CSS
+Backend: Node.js (Express) on Heroku
+Database: Firebase Firestore
+Auth: Firebase Authentication
+Storage: Firebase Storage (for PDFs, images)
+SMS: Twilio API
+Email: SendGrid API (via Nodemailer or direct SDK)
+Payments: Stripe API, Coinbase Commerce
+Calendar Invites: ics or ical-generator library; optional Google Calendar API
+
+6.2 Data Model (High-Level)
+
+User (Trainer & Client)
+ClientProfile (extends User)
+Session (date, time, clientId, status)
+Invoice (lineItems[], total, status, paymentLink)
+MessageLog (type: SMS/Email, content, recipientId, timestamp)
+
+6.3 Integration & APIs
+
+Twilio REST API for SMS
+SendGrid REST API for email
+Coinbase Commerce REST API for crypto charges
+Stripe REST API for card payments
+Firebase Admin SDK for data operations and auth management
+
+6.4 Hosting & Deployment
+
+Heroku: Git-based deploy, CI/CD via GitHub integration
+Branching Model: main (production), develop (staging)
+Environment Variables: Manage in Heroku Config Vars
+Backups: Firestore exports via scheduled Cloud Functions
+
+7. Wireframes & UI Flow
+
+7.1 Trainer Portal
+- Dashboard with upcoming sessions, revenue metrics, and quick actions
+- Client management table with search, filters, and CRUD operations
+- Calendar view with drag-and-drop scheduling
+- Communication center with templates and message history
+- Invoice generation wizard with payment tracking
+- Reports section with exportable data
+
+7.2 Client Portal
+- Clean dashboard showing next appointment and recent activity
+- Calendar view of all scheduled sessions
+- Message inbox with trainer communications
+- Invoice list with one-click payment options
+- Profile management with notification preferences
+
+8. Performance Metrics & KPIs
+
+8.1 Business Metrics
+- Monthly recurring revenue (MRR)
+- Client retention rate
+- Session completion rate
+- Invoice payment turnaround time
+- Communication engagement rates
+
+8.2 Technical Metrics
+- Page load speeds < 2 seconds
+- API response times < 300ms
+- System uptime > 99.5%
+- Error rates < 0.1%
+
+9. Release Plan & Milestones
+
+Phase 1 (Weeks 1-2): Project Setup & Core Authentication
+- Project structure and dev environment
+- Firebase setup and authentication
+- Basic UI components and routing
+
+Phase 2 (Weeks 3-4): Core CRM Features
+- Client management system
+- Basic scheduling functionality
+- Database schema implementation
+
+Phase 3 (Weeks 5-6): Communication & Notifications
+- SMS and email integration
+- Calendar invite system
+- Message templates and history
+
+Phase 4 (Weeks 7-8): Payments & Invoicing
+- Invoice generation and PDF creation
+- Stripe and Coinbase Commerce integration
+- Payment tracking and notifications
+
+Phase 5 (Weeks 9-10): Polish & Deployment
+- UI/UX refinements
+- Testing and bug fixes
+- Heroku deployment and monitoring
+
+10. Assumptions & Constraints
+
+10.1 Assumptions
+- Trainers have basic computer literacy
+- Clients have email addresses and mobile phones
+- Internet connectivity is reliable for both parties
+- Payment processing fees are acceptable
+
+10.2 Constraints
+- Budget limit of $10/month for infrastructure
+- Development timeline of 8-10 weeks
+- Single developer working on the project
+- Must use specified tech stack (React, Node.js, Firebase)
+
+11. Future Enhancements
+
+11.1 Advanced Features
+- Multi-trainer gym management
+- Advanced reporting and analytics
+- Mobile app development
+- Integration with fitness tracking devices
+- Automated marketing campaigns
+- Advanced scheduling with waitlists
+- Package and membership management
+- Progress tracking and goal setting
+- Social features and community building
+- Advanced payment plans and subscriptions 

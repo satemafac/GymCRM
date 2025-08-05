@@ -41,7 +41,10 @@ export const AuthProvider = ({ children }) => {
                 setUserProfile(null)
               }
             } catch (error) {
-              console.error('Error fetching user profile:', error)
+              // Only log the error if it's not a "User profile not found" error during registration
+              if (!error.message?.includes('User profile not found')) {
+                console.error('Error fetching user profile:', error)
+              }
               setUserProfile(null)
             }
             // Set loading to false after profile fetch attempt (success or failure)
@@ -110,14 +113,35 @@ export const AuthProvider = ({ children }) => {
       }
       
       const result = await AuthService.registerTrainer(email, password, userDataWithName, rememberMe)
-      setUser(result)
       
-      // Don't set loading to false here - let the onAuthStateChange handle it
-      // after userProfile is loaded
-      return result
+      // The auth service now creates both the user and profile documents
+      // Let's fetch the profile directly since it should exist now
+      try {
+        const profile = await AuthService.getUserProfile(result.user.uid)
+        setUser(result.user)
+        setUserProfile(profile)
+        setLoading(false)
+        return { user: result.user, profile }
+      } catch (profileError) {
+        // If profile fetch fails, wait a bit and try again
+        console.log('Profile not immediately available, waiting for sync...')
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        
+        try {
+          const profile = await AuthService.getUserProfile(result.user.uid)
+          setUser(result.user)
+          setUserProfile(profile)
+          setLoading(false)
+          return { user: result.user, profile }
+        } catch (retryError) {
+          console.error('Error fetching user profile after registration:', retryError)
+          setLoading(false)
+          throw new Error('Registration completed but profile setup failed. Please refresh the page.')
+        }
+      }
     } catch (error) {
       setError(error.message)
-      setLoading(false) // Only set loading to false on error
+      setLoading(false)
       throw error
     }
   }
@@ -126,26 +150,39 @@ export const AuthProvider = ({ children }) => {
     try {
       setError(null)
       setLoading(true)
-      const { email, password, trainerId, rememberMe, firstName, lastName, fitnessGoals, healthConditions, ...userData } = clientData
+      const { email, password, trainerId, rememberMe, ...userData } = clientData
       
-      // Combine firstName and lastName into name field
-      const userDataWithName = {
-        ...userData,
-        name: `${firstName} ${lastName}`.trim(),
-        // Map form fields to expected database fields
-        goals: fitnessGoals || [],
-        medicalConditions: healthConditions ? [healthConditions] : []
+      // Pass all form data to the auth service - it will handle the field mapping
+      const result = await AuthService.createClientAccount(email, password, userData, rememberMe)
+      
+      // The auth service now creates both the user and profile documents
+      // Let's fetch the profile directly since it should exist now
+      try {
+        const profile = await AuthService.getUserProfile(result.user.uid)
+        setUser(result.user)
+        setUserProfile(profile)
+        setLoading(false)
+        return { user: result.user, profile }
+      } catch (profileError) {
+        // If profile fetch fails, wait a bit and try again
+        console.log('Profile not immediately available, waiting for sync...')
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        
+        try {
+          const profile = await AuthService.getUserProfile(result.user.uid)
+          setUser(result.user)
+          setUserProfile(profile)
+          setLoading(false)
+          return { user: result.user, profile }
+        } catch (retryError) {
+          console.error('Error fetching user profile after registration:', retryError)
+          setLoading(false)
+          throw new Error('Registration completed but profile setup failed. Please refresh the page.')
+        }
       }
-      
-      const result = await AuthService.createClientAccount(email, password, userDataWithName, trainerId, rememberMe)
-      setUser(result)
-      
-      // Don't set loading to false here - let the onAuthStateChange handle it
-      // after userProfile is loaded
-      return result
     } catch (error) {
       setError(error.message)
-      setLoading(false) // Only set loading to false on error
+      setLoading(false)
       throw error
     }
   }

@@ -54,8 +54,9 @@ const LoginForm = () => {
       navigate(from, { replace: true })
     } catch (error) {
       // Handle specific errors
-      if (error.message.includes('user-not-found')) {
-        setError('email', { message: 'No account found with this email address' })
+      if (error.message.includes('user-not-found') || error.message.includes('invalid-credential')) {
+        setError('email', { message: 'Invalid email or password' })
+        setError('password', { message: 'Invalid email or password' })
       } else if (error.message.includes('wrong-password')) {
         setError('password', { message: 'Incorrect password' })
       } else if (error.message.includes('too-many-requests')) {

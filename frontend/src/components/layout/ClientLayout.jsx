@@ -47,9 +47,9 @@ const ClientLayout = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Mobile sidebar */}
-      <div className={`fixed inset-0 z-50 lg:hidden ${sidebarOpen ? 'block' : 'hidden'}`}>
+      <div className={`fixed inset-0 z-40 lg:hidden ${sidebarOpen ? 'block' : 'hidden'}`}>
         <div className="fixed inset-0 bg-gray-900/80" onClick={() => setSidebarOpen(false)} />
-        <div className="fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-xl">
+        <div className="fixed inset-y-0 left-0 z-40 w-64 bg-white shadow-xl">
           {/* Mobile sidebar content */}
           <div className="flex h-16 items-center justify-between px-4 border-b border-gray-200">
             <h1 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">

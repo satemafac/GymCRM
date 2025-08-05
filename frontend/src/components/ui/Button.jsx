@@ -383,7 +383,7 @@ const FAB = forwardRef(({
       ref={ref}
       variant="primary"
       className={cn(
-        'fixed z-50 rounded-full shadow-lg',
+        'fixed z-45 rounded-full shadow-lg',
         positions[position],
         sizes[size],
         'hover:shadow-xl',

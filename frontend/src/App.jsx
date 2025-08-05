@@ -11,7 +11,6 @@ import Register from './pages/Register'
 import PasswordResetForm from './components/auth/PasswordResetForm'
 import Dashboard from './pages/Dashboard'
 import ClientDashboard from './pages/client/ClientDashboard'
-import InvitationRegistration from './pages/InvitationRegistration';
 
 // Trainer Layout and Pages
 import TrainerLayout from './components/layout/TrainerLayout'
@@ -22,6 +21,7 @@ import TrainerSessions from './pages/trainer/TrainerSessions'
 import TrainerCommunications from './pages/trainer/TrainerCommunications'
 import TrainerInvoicing from './pages/trainer/TrainerInvoicing'
 import TrainerReports from './pages/trainer/TrainerReports'
+import TrainerEmailTemplates from './pages/trainer/TrainerEmailTemplates'
 import TrainerSettings from './pages/trainer/TrainerSettings'
 
 // Client Layout and Pages
@@ -64,7 +64,7 @@ function App() {
                 
                 {/* Public routes */}
                 <Route path="/login" element={<LoginForm />} />
-                <Route path="/register" element={<InvitationRegistration />} />
+                <Route path="/register" element={<Register />} />
                 <Route path="/forgot-password" element={<PasswordResetForm />} />
                 
                 {/* Trainer routes with layout */}
@@ -80,6 +80,7 @@ function App() {
                   <Route path="communications" element={<TrainerCommunications />} />
                   <Route path="invoicing" element={<TrainerInvoicing />} />
                   <Route path="reports" element={<TrainerReports />} />
+                  <Route path="email-templates" element={<TrainerEmailTemplates />} />
                   <Route path="settings" element={<TrainerSettings />} />
                   {/* Redirect /trainer to /trainer/dashboard */}
                   <Route index element={<Navigate to="/trainer/dashboard" replace />} />

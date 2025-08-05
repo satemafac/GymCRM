@@ -87,6 +87,30 @@ const schema = yup.object().shape({
       }
       return age >= 13
     }),
+  gender: yup
+    .string()
+    .required('Gender is required')
+    .oneOf(['male', 'female', 'non-binary', 'prefer-not-to-say'], 'Please select a valid gender option'),
+  height: yup.object().shape({
+    feet: yup
+      .number()
+      .required('Height is required')
+      .min(3, 'Height must be at least 3 feet')
+      .max(8, 'Height cannot exceed 8 feet')
+      .integer('Feet must be a whole number'),
+    inches: yup
+      .number()
+      .required('Inches are required')
+      .min(0, 'Inches cannot be negative')
+      .max(11, 'Inches cannot exceed 11')
+      .integer('Inches must be a whole number')
+  }),
+  weight: yup
+    .number()
+    .required('Weight is required')
+    .min(50, 'Weight must be at least 50 lbs')
+    .max(1000, 'Weight cannot exceed 1000 lbs')
+    .positive('Weight must be a positive number'),
   fitnessGoals: yup
     .array()
     .of(yup.string())
@@ -128,7 +152,7 @@ const schema = yup.object().shape({
     .oneOf([true], 'You must accept the terms and conditions')
 })
 
-const ClientRegistrationForm = () => {
+const ClientRegistrationForm = ({ invitationToken: propInvitationToken }) => {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [passwordStrength, setPasswordStrength] = useState(0)
@@ -138,9 +162,7 @@ const ClientRegistrationForm = () => {
   const { createClientAccount, loading, error, clearError } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-
-  const trainerId = searchParams.get('trainerId')
-  const invitationCode = searchParams.get('code')
+  const invitationToken = propInvitationToken || searchParams.get('token')
 
   const {
     register,
@@ -162,6 +184,12 @@ const ClientRegistrationForm = () => {
       password: '',
       confirmPassword: '',
       dateOfBirth: '',
+      gender: '',
+      height: {
+        feet: '',
+        inches: ''
+      },
+      weight: '',
       fitnessGoals: [],
       healthConditions: '',
       emergencyContact: {
@@ -303,11 +331,15 @@ const ClientRegistrationForm = () => {
       const clientData = {
         ...data,
         role: 'client',
-        trainerId: trainerId || null,
-        invitationCode: invitationCode || null
+        invitationToken: invitationToken || null
       }
-      await createClientAccount(clientData)
-      toast.success('Registration successful! Please check your email for verification.')
+      
+      // The createClientAccount now returns { user, profile } and waits for complete auth state
+      const result = await createClientAccount(clientData)
+      
+      toast.success('Registration successful! Welcome to your dashboard.')
+      
+      // Navigate immediately since auth state is now fully loaded
       navigate('/dashboard')
     } catch (error) {
       if (error.message.includes('email-already-in-use')) {
@@ -315,7 +347,9 @@ const ClientRegistrationForm = () => {
       } else if (error.message.includes('weak-password')) {
         setError('password', { message: 'Password is too weak' })
       } else if (error.message.includes('invalid-invitation')) {
-        toast.error('Invalid invitation code. Please check your invitation link.')
+        toast.error('Invalid invitation token. Please check your invitation link.')
+      } else if (error.message.includes('profile loading timed out')) {
+        toast.error('Registration completed but dashboard loading failed. Please refresh the page.')
       } else {
         toast.error(error.message || 'Registration failed. Please try again.')
       }
@@ -344,6 +378,13 @@ const ClientRegistrationForm = () => {
     'Other'
   ]
 
+  const genderOptions = [
+    { value: 'male', label: 'Male' },
+    { value: 'female', label: 'Female' },
+    { value: 'non-binary', label: 'Non-binary' },
+    { value: 'prefer-not-to-say', label: 'Prefer not to say' }
+  ]
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl w-full space-y-8">
@@ -351,7 +392,7 @@ const ClientRegistrationForm = () => {
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             Create your client account
           </h2>
-          {trainerId && (
+          {invitationToken && (
             <p className="mt-2 text-center text-sm text-gray-600">
               You've been invited to join as a client
             </p>
@@ -487,7 +528,7 @@ const ClientRegistrationForm = () => {
                 </p>
               </div>
 
-              <div className="md:col-span-2">
+              <div>
                 <label htmlFor="dateOfBirth" className="block text-sm font-medium text-gray-700 mb-1">
                   Date of Birth
                 </label>
@@ -499,6 +540,85 @@ const ClientRegistrationForm = () => {
                 {errors.dateOfBirth && (
                   <p className="mt-1 text-sm text-red-600">{errors.dateOfBirth.message}</p>
                 )}
+              </div>
+
+              <div>
+                <label htmlFor="gender" className="block text-sm font-medium text-gray-700 mb-1">
+                  Gender
+                </label>
+                <select
+                  {...register('gender')}
+                  className={`input ${errors.gender ? 'input-error' : ''}`}
+                >
+                  <option value="">Select gender</option>
+                  {genderOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.gender && (
+                  <p className="mt-1 text-sm text-red-600">{errors.gender.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Height
+                </label>
+                <div className="flex space-x-2">
+                  <div className="flex-1">
+                    <input
+                      {...register('height.feet', { valueAsNumber: true })}
+                      type="number"
+                      min="3"
+                      max="8"
+                      className={`input ${errors.height?.feet ? 'input-error' : ''}`}
+                      placeholder="5"
+                    />
+                    <p className="mt-1 text-xs text-gray-500 text-center">Feet</p>
+                  </div>
+                  <div className="flex-1">
+                    <input
+                      {...register('height.inches', { valueAsNumber: true })}
+                      type="number"
+                      min="0"
+                      max="11"
+                      className={`input ${errors.height?.inches ? 'input-error' : ''}`}
+                      placeholder="10"
+                    />
+                    <p className="mt-1 text-xs text-gray-500 text-center">Inches</p>
+                  </div>
+                </div>
+                {(errors.height?.feet || errors.height?.inches) && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {errors.height?.feet?.message || errors.height?.inches?.message}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-gray-500">
+                  Enter your height in feet and inches (e.g., 5 feet 10 inches)
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="weight" className="block text-sm font-medium text-gray-700 mb-1">
+                  Weight (lbs)
+                </label>
+                <input
+                  {...register('weight', { valueAsNumber: true })}
+                  type="number"
+                  min="50"
+                  max="1000"
+                  step="0.1"
+                  className={`input ${errors.weight ? 'input-error' : ''}`}
+                  placeholder="150"
+                />
+                {errors.weight && (
+                  <p className="mt-1 text-sm text-red-600">{errors.weight.message}</p>
+                )}
+                <p className="mt-1 text-xs text-gray-500">
+                  Enter your weight in pounds (50-1000 lbs)
+                </p>
               </div>
             </div>
           </div>

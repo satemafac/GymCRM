@@ -9,8 +9,25 @@ import {
   browserLocalPersistence,
   browserSessionPersistence
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { auth, db, COLLECTIONS, AUTH_ERROR_CODES } from '../config/firebase';
+
+const MAX_RETRIES = 3;
+const RETRY_DELAY = 1000; // 1 second
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+const retryOperation = async (operation, retries = MAX_RETRIES, delay = RETRY_DELAY) => {
+  try {
+    return await operation();
+  } catch (error) {
+    if (retries > 0 && (error.code === 'unavailable' || error.message.includes('offline'))) {
+      await wait(delay);
+      return retryOperation(operation, retries - 1, delay * 2);
+    }
+    throw error;
+  }
+};
 
 class AuthService {
   constructor() {
@@ -149,6 +166,9 @@ class AuthService {
         updatedAt: new Date().toISOString()
       });
       
+      // Small delay to ensure Firestore documents are properly synced
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
       this.userRole = 'trainer';
       return { user, role: 'trainer' };
       
@@ -158,40 +178,74 @@ class AuthService {
     }
   }
 
-  // Create client account via invitation
-  async createClientAccount(email, password, userData, trainerId, rememberMe = false) {
+  // Create client account (both direct and invitation-based)
+  async createClientAccount(email, password, userData, rememberMe = false) {
     try {
       await this.setPersistence(rememberMe);
+      
+      // If there's an invitation token, validate it first
+      if (userData.invitationToken) {
+        const invitationsRef = collection(db, COLLECTIONS.INVITATIONS);
+        const q = query(
+          invitationsRef,
+          where('token', '==', userData.invitationToken),
+          where('status', '==', 'pending')
+        );
+        
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) {
+          throw new Error('invalid-invitation');
+        }
+        
+        const invitation = snapshot.docs[0].data();
+        
+        // For phone-only invitations, skip email validation
+        if (invitation.email && invitation.email !== email) {
+          throw new Error('email-mismatch');
+        }
+        
+        if (invitation.expiresAt.toDate() < new Date()) {
+          throw new Error('invitation-expired');
+        }
+        
+        // For phone-only invitations, validate phone number if provided
+        if (invitation.phoneNumber && userData.phone && invitation.phoneNumber !== userData.phone) {
+          throw new Error('phone-mismatch');
+        }
+      }
       
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       
       // Update user profile
       await updateProfile(user, {
-        displayName: userData.name
+        displayName: `${userData.firstName} ${userData.lastName}`.trim()
       });
       
       // Prepare client profile data
       const clientProfileData = {
         email: user.email,
-        name: userData.name,
+        name: `${userData.firstName} ${userData.lastName}`.trim(),
+        firstName: userData.firstName || '',
+        lastName: userData.lastName || '',
         role: 'client',
         phone: userData.phone || '',
         dateOfBirth: userData.dateOfBirth ? new Date(userData.dateOfBirth).toISOString().split('T')[0] : '',
-        goals: userData.goals || [],
-        medicalConditions: userData.medicalConditions || [],
+        gender: userData.gender || '',
+        height: userData.height ? {
+          feet: userData.height.feet || 0,
+          inches: userData.height.inches || 0
+        } : { feet: 0, inches: 0 },
+        weight: userData.weight || 0,
+        fitnessGoals: userData.fitnessGoals || [],
+        healthConditions: userData.healthConditions || '',
         isActive: true,
         emailVerified: user.emailVerified,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
       };
       
-      // Only add trainerId if it's provided and not null
-      if (trainerId) {
-        clientProfileData.trainerId = trainerId;
-      }
-      
-      // Only add emergencyContact if it has required fields
+      // Add emergency contact if provided
       if (userData.emergencyContact && 
           userData.emergencyContact.name && 
           userData.emergencyContact.phone && 
@@ -199,8 +253,44 @@ class AuthService {
         clientProfileData.emergencyContact = userData.emergencyContact;
       }
       
+      // If this was an invited registration, update the invitation and link to trainer
+      if (userData.invitationToken) {
+        const invitationsRef = collection(db, COLLECTIONS.INVITATIONS);
+        const q = query(
+          invitationsRef,
+          where('token', '==', userData.invitationToken),
+          where('status', '==', 'pending')
+        );
+        
+        const snapshot = await getDocs(q);
+        const invitationDoc = snapshot.docs[0];
+        const invitation = invitationDoc.data();
+        
+        // Link client to trainer
+        clientProfileData.trainerId = invitation.invitedBy;
+        
+        // Update invitation status
+        await updateDoc(doc(invitationsRef, invitationDoc.id), {
+          status: 'accepted',
+          clientId: user.uid,
+          acceptedAt: new Date().toISOString()
+        });
+      }
+      
       // Create user document in Firestore
       await this.createUserProfile(user.uid, clientProfileData);
+      
+      // Also create a document in the clients collection
+      const clientRef = doc(db, COLLECTIONS.CLIENTS, user.uid);
+      await setDoc(clientRef, {
+        ...clientProfileData,
+        userId: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      
+      // Small delay to ensure Firestore documents are properly synced
+      await new Promise(resolve => setTimeout(resolve, 500));
       
       this.userRole = 'client';
       return { user, role: 'client' };
@@ -272,9 +362,11 @@ class AuthService {
   // Create user profile in Firestore
   async createUserProfile(uid, userData) {
     try {
-      const userRef = doc(db, COLLECTIONS.USERS, uid);
-      await setDoc(userRef, userData);
-      return userData;
+      return await retryOperation(async () => {
+        const userRef = doc(db, COLLECTIONS.USERS, uid);
+        await setDoc(userRef, userData);
+        return userData;
+      });
     } catch (error) {
       console.error('Error creating user profile:', error);
       throw error;
@@ -284,14 +376,16 @@ class AuthService {
   // Get user profile from Firestore
   async getUserProfile(uid) {
     try {
-      const userRef = doc(db, COLLECTIONS.USERS, uid);
-      const userDoc = await getDoc(userRef);
-      
-      if (userDoc.exists()) {
-        return { id: userDoc.id, ...userDoc.data() };
-      }
-      
-      return null;
+      return await retryOperation(async () => {
+        const userRef = doc(db, COLLECTIONS.USERS, uid);
+        const userDoc = await getDoc(userRef);
+        
+        if (userDoc.exists()) {
+          return { id: userDoc.id, ...userDoc.data() };
+        }
+        
+        throw new Error('User profile not found');
+      });
     } catch (error) {
       console.error('Error getting user profile:', error);
       throw error;
@@ -387,26 +481,29 @@ class AuthService {
 
   // Handle authentication errors
   handleAuthError(error) {
-    const errorCode = error.code;
-    
-    switch (errorCode) {
-      case AUTH_ERROR_CODES.EMAIL_ALREADY_IN_USE:
-        return new Error('An account with this email already exists');
-      case AUTH_ERROR_CODES.WEAK_PASSWORD:
-        return new Error('Password is too weak. Please use at least 8 characters with uppercase, lowercase, and numbers');
-      case AUTH_ERROR_CODES.USER_NOT_FOUND:
-        return new Error('No account found with this email');
-      case AUTH_ERROR_CODES.WRONG_PASSWORD:
-        return new Error('Invalid password');
-      case AUTH_ERROR_CODES.INVALID_EMAIL:
-        return new Error('Invalid email format');
-      case AUTH_ERROR_CODES.USER_DISABLED:
-        return new Error('This account has been disabled');
-      case AUTH_ERROR_CODES.TOO_MANY_REQUESTS:
-        return new Error('Too many failed attempts. Please try again later');
-      default:
-        return new Error(error.message || 'Authentication error occurred');
-    }
+    // Map Firebase error codes to user-friendly messages
+    const errorMessages = {
+      [AUTH_ERROR_CODES.EMAIL_EXISTS]: 'An account with this email already exists.',
+      [AUTH_ERROR_CODES.INVALID_EMAIL]: 'Please enter a valid email address.',
+      [AUTH_ERROR_CODES.OPERATION_NOT_ALLOWED]: 'Email/password accounts are not enabled. Please contact support.',
+      [AUTH_ERROR_CODES.WEAK_PASSWORD]: 'Password should be at least 8 characters with numbers and letters.',
+      [AUTH_ERROR_CODES.USER_DISABLED]: 'This account has been disabled. Please contact support.',
+      [AUTH_ERROR_CODES.USER_NOT_FOUND]: 'No account found with this email.',
+      [AUTH_ERROR_CODES.WRONG_PASSWORD]: 'Incorrect password.',
+      [AUTH_ERROR_CODES.TOO_MANY_ATTEMPTS_TRY_LATER]: 'Too many failed attempts. Please try again later.',
+      [AUTH_ERROR_CODES.REQUIRES_RECENT_LOGIN]: 'This operation requires recent authentication. Please log in again.',
+      [AUTH_ERROR_CODES.INVALID_CREDENTIAL]: 'Invalid email or password.',
+      'invalid-invitation': 'Invalid invitation token. Please check your invitation link.',
+      'email-mismatch': 'The email address does not match the invitation.',
+      'phone-mismatch': 'The phone number does not match the invitation.',
+      'invitation-expired': 'This invitation has expired. Please request a new invitation.',
+    };
+
+    // Get user-friendly message or use Firebase's message
+    const message = errorMessages[error.code || error.message] || error.message;
+
+    // Return error with user-friendly message
+    return new Error(message);
   }
 
   // Clean up

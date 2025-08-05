@@ -34,51 +34,99 @@ class ClientService {
         lastDoc = null
       } = options;
 
+      // Start with basic query
       let q = query(
         collection(db, this.collectionName),
         where('role', '==', 'client'),
         where('trainerId', '==', trainerId)
       );
 
-      // Add status filter
-      if (status !== 'all') {
-        q = query(q, where('isActive', '==', status === 'active'));
+      try {
+        // Try with full query first
+        if (status !== 'all') {
+          q = query(q, where('isActive', '==', status === 'active'));
+        }
+        q = query(q, orderBy(sortBy, sortOrder));
+        if (limitCount) {
+          q = query(q, limit(limitCount));
+        }
+        if (lastDoc) {
+          q = query(q, startAfter(lastDoc));
+        }
+
+        const snapshot = await getDocs(q);
+        const clients = snapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+
+        // Apply search filter (client-side)
+        let filteredClients = clients;
+        if (searchTerm) {
+          const searchLower = searchTerm.toLowerCase();
+          filteredClients = clients.filter(client => 
+            client.name?.toLowerCase().includes(searchLower) ||
+            client.email?.toLowerCase().includes(searchLower) ||
+            client.phone?.toLowerCase().includes(searchLower)
+          );
+        }
+
+        return {
+          clients: filteredClients,
+          hasMore: snapshot.docs.length === limitCount,
+          lastDoc: snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null
+        };
+
+      } catch (indexError) {
+        // If index error, fall back to basic query and handle filtering in memory
+        if (indexError.message?.includes('requires an index')) {
+          console.warn('Index not ready, falling back to client-side filtering');
+          
+          // Use basic query without complex filters
+          const snapshot = await getDocs(q);
+          let clients = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          }));
+
+          // Apply filters in memory
+          if (status !== 'all') {
+            clients = clients.filter(client => client.isActive === (status === 'active'));
+          }
+
+          // Apply search filter
+          if (searchTerm) {
+            const searchLower = searchTerm.toLowerCase();
+            clients = clients.filter(client => 
+              client.name?.toLowerCase().includes(searchLower) ||
+              client.email?.toLowerCase().includes(searchLower) ||
+              client.phone?.toLowerCase().includes(searchLower)
+            );
+          }
+
+          // Apply sorting
+          clients.sort((a, b) => {
+            const aValue = a[sortBy] || '';
+            const bValue = b[sortBy] || '';
+            return sortOrder === 'asc' 
+              ? aValue.localeCompare(bValue)
+              : bValue.localeCompare(aValue);
+          });
+
+          // Apply pagination in memory
+          const startIndex = lastDoc ? clients.findIndex(c => c.id === lastDoc.id) + 1 : 0;
+          const paginatedClients = clients.slice(startIndex, startIndex + limitCount);
+
+          return {
+            clients: paginatedClients,
+            hasMore: startIndex + limitCount < clients.length,
+            lastDoc: paginatedClients.length > 0 ? paginatedClients[paginatedClients.length - 1] : null
+          };
+        } else {
+          // If it's not an index error, rethrow
+          throw indexError;
+        }
       }
-
-      // Add sorting
-      q = query(q, orderBy(sortBy, sortOrder));
-
-      // Add pagination
-      if (limitCount) {
-        q = query(q, limit(limitCount));
-      }
-
-      if (lastDoc) {
-        q = query(q, startAfter(lastDoc));
-      }
-
-      const snapshot = await getDocs(q);
-      const clients = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-
-      // Apply search filter (client-side for now)
-      let filteredClients = clients;
-      if (searchTerm) {
-        const searchLower = searchTerm.toLowerCase();
-        filteredClients = clients.filter(client => 
-          client.name?.toLowerCase().includes(searchLower) ||
-          client.email?.toLowerCase().includes(searchLower) ||
-          client.phone?.toLowerCase().includes(searchLower)
-        );
-      }
-
-      return {
-        clients: filteredClients,
-        hasMore: snapshot.docs.length === limitCount,
-        lastDoc: snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null
-      };
     } catch (error) {
       console.error('Error fetching clients:', error);
       throw new Error('Failed to fetch clients');

@@ -233,14 +233,21 @@ const TrainerRegistrationForm = () => {
         ...data,
         role: 'trainer'
       }
-      await registerTrainer(trainerData)
-      toast.success('Registration successful! Please check your email for verification.')
+      
+      // The registerTrainer now returns { user, profile } and waits for complete auth state
+      const result = await registerTrainer(trainerData)
+      
+      toast.success('Registration successful! Welcome to your dashboard.')
+      
+      // Navigate immediately since auth state is now fully loaded
       navigate('/dashboard')
     } catch (error) {
       if (error.message.includes('email-already-in-use')) {
         setError('email', { message: 'An account with this email already exists' })
       } else if (error.message.includes('weak-password')) {
         setError('password', { message: 'Password is too weak' })
+      } else if (error.message.includes('profile loading timed out')) {
+        toast.error('Registration completed but dashboard loading failed. Please refresh the page.')
       } else {
         toast.error(error.message || 'Registration failed. Please try again.')
       }

@@ -79,6 +79,7 @@ const TrainerClients = () => {
   // Invitation state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [invitations, setInvitations] = useState([]);
+  const [inviteModalInitialData, setInviteModalInitialData] = useState(null);
 
   // Load clients
   const loadClients = useCallback(async (page = 1, append = false) => {
@@ -116,7 +117,13 @@ const TrainerClients = () => {
       setCurrentPage(page);
     } catch (error) {
       console.error('Error loading clients:', error);
-      notification.error('Failed to load clients');
+      
+      // Check if Firebase is being blocked by ad blocker or network
+      if (error.code === 'unavailable' || error.message?.includes('ERR_BLOCKED_BY_CLIENT')) {
+        notification.error('Connection blocked by ad blocker or network filter. Please disable ad blockers for this site.');
+      } else {
+        notification.error('Failed to load clients');
+      }
     } finally {
       setLoading(false);
     }
@@ -148,7 +155,13 @@ const TrainerClients = () => {
         setInvitations(invitationsList);
       } catch (error) {
         console.error('Error loading invitations:', error);
-        notification.error('Failed to load invitations');
+        
+        // Check if Firebase is being blocked
+        if (error.code === 'unavailable' || error.message?.includes('ERR_BLOCKED_BY_CLIENT')) {
+          notification.error('Connection blocked by ad blocker or network filter. Please disable ad blockers for this site.');
+        } else {
+          notification.error('Failed to load invitations');
+        }
       }
     };
 
@@ -156,16 +169,50 @@ const TrainerClients = () => {
   }, [notification]);
 
   const handleInvitationSent = (newInvitation) => {
+    console.log('handleInvitationSent called with:', newInvitation);
     setInvitations(prev => [...prev, newInvitation]);
   };
 
   const handleResendInvitation = async (invitationId) => {
     try {
-      await resendInvitation(invitationId);
-      notification.success('The invitation has been resent successfully');
+      const newInvitation = await resendInvitation(invitationId);
+      
+      if (newInvitation) {
+        // Update the invitations list
+        setInvitations(prev => {
+          // Remove the old invitation
+          const filtered = prev.filter(inv => inv.id !== invitationId);
+          // Add the new invitation
+          return [...filtered, newInvitation];
+        });
+
+        // Show success message
+        notification.success({
+          title: 'Invitation Ready',
+          message: 'The invitation has been prepared for resending. Please proceed with sending the email.',
+          duration: 5000
+        });
+
+        // Open the invite modal with the new invitation data
+        setInviteModalInitialData(newInvitation);
+        setIsInviteModalOpen(true);
+      }
     } catch (error) {
       console.error('Error resending invitation:', error);
-      notification.error('Failed to resend invitation');
+      
+      if (error.message?.includes('not found')) {
+        notification.error({
+          title: 'Invitation Not Found',
+          message: 'The invitation you are trying to resend no longer exists.',
+          duration: 6000
+        });
+      } else {
+        notification.error({
+          title: 'Failed to Resend',
+          message: 'There was a problem preparing the invitation for resend. Please try again.',
+          duration: 6000
+        });
+      }
     }
   };
 
@@ -372,6 +419,34 @@ const TrainerClients = () => {
     } catch (error) {
       console.error('Error exporting clients:', error);
       notification.error('Failed to export clients');
+    }
+  };
+
+  // Helper function to safely format timestamps
+  const formatTimestamp = (timestamp) => {
+    if (!timestamp) return 'N/A';
+    
+    // Check if it's a Firestore timestamp with toDate method
+    if (timestamp.toDate && typeof timestamp.toDate === 'function') {
+      return timestamp.toDate().toLocaleDateString();
+    }
+    
+    // Check if it's a regular Date object
+    if (timestamp instanceof Date) {
+      return timestamp.toLocaleDateString();
+    }
+    
+    // Check if it's a timestamp with seconds (Firestore format)
+    if (timestamp.seconds) {
+      return new Date(timestamp.seconds * 1000).toLocaleDateString();
+    }
+    
+    // Try to parse as date string
+    try {
+      return new Date(timestamp).toLocaleDateString();
+    } catch (error) {
+      console.warn('Could not format timestamp:', timestamp);
+      return 'Invalid Date';
     }
   };
 
@@ -634,8 +709,12 @@ const TrainerClients = () => {
   const renderInviteModal = () => (
     <InviteClientModal
       isOpen={isInviteModalOpen}
-      onClose={() => setIsInviteModalOpen(false)}
+      onClose={() => {
+        setIsInviteModalOpen(false);
+        setInviteModalInitialData(null); // Clear initial data when closing
+      }}
       onInvitationSent={handleInvitationSent}
+      initialData={inviteModalInitialData}
     />
   );
 
@@ -646,7 +725,8 @@ const TrainerClients = () => {
     userProfile: !!userProfile,
     userProfileName: userProfile?.name,
     loading,
-    clientsCount: clients.length
+    clientsCount: clients.length,
+    isInviteModalOpen
   });
 
   // Show loading state while waiting for user authentication - use defensive approach
@@ -662,18 +742,18 @@ const TrainerClients = () => {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-6 px-4 sm:px-6 lg:px-8 py-6">
+      {/* Mobile-friendly Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Client Management</h2>
-          <p className="text-gray-600">Manage your client roster and track their progress</p>
+          <p className="text-gray-600 mt-1">Manage your client roster and track their progress</p>
         </div>
-        <div className="flex space-x-3">
+        <div className="flex flex-wrap gap-3">
           <Button 
             variant="outline" 
             onClick={() => setShowImportModal(true)}
-            className="flex items-center"
+            className="flex items-center w-full sm:w-auto justify-center"
           >
             <DocumentArrowUpIcon className="w-4 h-4 mr-2" />
             Import CSV
@@ -681,21 +761,25 @@ const TrainerClients = () => {
           <Button 
             variant="outline" 
             onClick={() => setShowExportModal(true)}
-            className="flex items-center"
+            className="flex items-center w-full sm:w-auto justify-center"
           >
             <DocumentArrowDownIcon className="w-4 h-4 mr-2" />
             Export CSV
           </Button>
           <Button 
-            onClick={() => setIsInviteModalOpen(true)}
-            className="flex items-center"
+            onClick={() => {
+              console.log('Invite Client button clicked, opening modal...');
+              setInviteModalInitialData(null); // Clear any previous data
+              setIsInviteModalOpen(true);
+            }}
+            className="flex items-center w-full sm:w-auto justify-center"
           >
             <UserPlusIcon className="w-4 h-4 mr-2" />
             Invite Client
           </Button>
           <Button 
             onClick={() => setShowAddModal(true)}
-            className="flex items-center"
+            className="flex items-center w-full sm:w-auto justify-center"
           >
             <UserPlusIcon className="w-4 h-4 mr-2" />
             Add Client
@@ -703,10 +787,10 @@ const TrainerClients = () => {
         </div>
       </div>
 
-      {/* Filters and Search */}
+      {/* Mobile-friendly Filters */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex-1 min-w-64">
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex-1">
             <div className="relative">
               <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
@@ -718,8 +802,8 @@ const TrainerClients = () => {
               />
             </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <AdjustmentsHorizontalIcon className="w-4 h-4 text-gray-400" />
+          <div className="flex items-center">
+            <AdjustmentsHorizontalIcon className="w-4 h-4 text-gray-400 mr-2" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
@@ -733,9 +817,10 @@ const TrainerClients = () => {
         </div>
       </div>
 
-      {/* Clients Table */}
+      {/* Mobile-friendly Clients List */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="overflow-x-auto">
+        {/* Desktop Table - Hidden on Mobile */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -850,6 +935,61 @@ const TrainerClients = () => {
           </table>
         </div>
 
+        {/* Mobile Cards - Shown only on Mobile */}
+        <div className="md:hidden">
+          {clients.map((client) => (
+            <div key={client.id} className="border-b border-gray-200 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={selectedClients.includes(client.id)}
+                    onChange={() => handleClientSelection(client.id)}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mr-3"
+                  />
+                  <div className="flex-shrink-0 h-10 w-10 mr-3">
+                    <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-purple-500 flex items-center justify-center">
+                      <span className="text-white font-medium text-sm">
+                        {client.name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'N/A'}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="font-medium text-gray-900">{client.name}</div>
+                    <div className="text-sm text-gray-500">{client.email}</div>
+                  </div>
+                </div>
+                {renderStatusBadge(client.isActive)}
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <div className="text-gray-500">
+                  {client.phone || 'No phone'}
+                </div>
+                <div className="flex space-x-2">
+                  <button
+                    onClick={() => openViewModal(client)}
+                    className="p-2 text-blue-600 hover:text-blue-800 rounded-full hover:bg-blue-50"
+                  >
+                    <EyeIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => openEditModal(client)}
+                    className="p-2 text-green-600 hover:text-green-800 rounded-full hover:bg-green-50"
+                  >
+                    <PencilIcon className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => openDeleteModal(client)}
+                    className="p-2 text-red-600 hover:text-red-800 rounded-full hover:bg-red-50"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {clients.length === 0 && (
           <div className="text-center py-12">
             <UserPlusIcon className="w-12 h-12 text-gray-400 mx-auto mb-4" />
@@ -866,7 +1006,7 @@ const TrainerClients = () => {
 
         {/* Pagination */}
         {hasMore && (
-          <div className="px-6 py-3 border-t border-gray-200">
+          <div className="px-4 sm:px-6 py-3 border-t border-gray-200">
             <Button
               variant="outline"
               onClick={() => loadClients(currentPage + 1, true)}
@@ -1116,45 +1256,112 @@ const TrainerClients = () => {
       {invitations.length > 0 && (
         <div className="mt-8">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">Pending Invitations</h3>
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sent</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {invitations
-                    .filter(inv => inv.status === 'pending')
-                    .map(invitation => (
-                      <tr key={invitation.id}>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{invitation.email}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{invitation.clientName || '-'}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{invitation.createdAt?.toDate().toLocaleDateString()}</td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                            Pending
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleResendInvitation(invitation.id)}
+          {/* Desktop Table - Hidden on Mobile */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sent</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {invitations
+                  .filter(inv => inv.status === 'pending')
+                  .map(invitation => (
+                    <tr key={invitation.id}>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{invitation.email}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{invitation.clientName || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {invitation.phoneNumber ? (
+                          <div className="flex items-center space-x-2">
+                            <span>{invitation.phoneNumber}</span>
+                            <button
+                              onClick={() => {
+                                const smsUrl = `sms:${invitation.phoneNumber}`;
+                                window.location.href = smsUrl;
+                              }}
+                              className="text-blue-600 hover:text-blue-800"
+                              title="Open in messaging app"
+                            >
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                              </svg>
+                            </button>
+                          </div>
+                        ) : '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatTimestamp(invitation.createdAt)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                          Pending
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleResendInvitation(invitation.id)}
+                        >
+                          Resend
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Cards - Shown only on Mobile */}
+          <div className="md:hidden divide-y divide-gray-200">
+            {invitations
+              .filter(inv => inv.status === 'pending')
+              .map(invitation => (
+                <div key={invitation.id} className="p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <div className="font-medium text-gray-900">{invitation.email}</div>
+                      <div className="text-sm text-gray-500">{invitation.clientName || '-'}</div>
+                      {invitation.phoneNumber && (
+                        <div className="flex items-center space-x-2 mt-1">
+                          <span className="text-sm text-gray-600">{invitation.phoneNumber}</span>
+                          <button
+                            onClick={() => {
+                              const smsUrl = `sms:${invitation.phoneNumber}`;
+                              window.location.href = smsUrl;
+                            }}
+                            className="text-blue-600 hover:text-blue-800"
+                            title="Open in messaging app"
                           >
-                            Resend
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                            </svg>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                      Pending
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <div className="text-sm text-gray-500">
+                      Sent: {formatTimestamp(invitation.createdAt)}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleResendInvitation(invitation.id)}
+                    >
+                      Resend
+                    </Button>
+                  </div>
+                </div>
+              ))}
           </div>
         </div>
       )}

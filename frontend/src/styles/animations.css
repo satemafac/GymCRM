@@ -1,0 +1,29 @@
+@keyframes notification-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--notification-slide-amount)) scale(var(--notification-scale-amount));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes notification-leave {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--notification-slide-amount) * -1)) scale(var(--notification-scale-amount));
+  }
+}
+
+.animate-notification-enter {
+  animation: notification-enter 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+.animate-notification-leave {
+  animation: notification-leave 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}

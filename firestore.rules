@@ -1,674 +1,108 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ===== HELPER FUNCTIONS =====
-    
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
     
-    function isOwner(uid) {
-      return request.auth.uid == uid;
-    }
-    
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-    
     function isTrainer() {
-      return getUserRole() == 'trainer';
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'trainer';
     }
     
     function isClient() {
-      return getUserRole() == 'client';
+      return isAuthenticated() && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'client';
     }
-    
-    function isAdmin() {
-      return getUserRole() == 'admin';
-    }
-    
-    function isTrainerOrAdmin() {
-      return isTrainer() || isAdmin();
-    }
-    
-    function isClientOfTrainer(trainerId) {
-      return isClient() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.trainerRef == trainerId;
-    }
-    
-    // ===== VALIDATION HELPER FUNCTIONS =====
-    
-    function isValidEmail(email) {
-      return email is string && email.matches('.*@.*\\..*');
-    }
-    
-    function isValidPhoneNumber(phone) {
-      return phone is string && phone.matches('\\+?1?[-\\.\\s]?\\(?[0-9]{3}\\)?[-\\.\\s]?[0-9]{3}[-\\.\\s]?[0-9]{4}');
-    }
-    
-    function isNonEmptyString(value) {
-      return value is string && value.size() > 0;
-    }
-    
-    function isValidStringOrEmpty(value) {
-      return value is string;
-    }
-    
-    function isValidEmergencyContactStructure(contact) {
-      // Emergency contact can be an empty object or have proper structure
-      return contact is map && (
-        contact.keys().size() == 0 ||
-        (contact.keys().hasAll(['name', 'phone', 'relationship']) &&
-         isNonEmptyString(contact.name) &&
-         isNonEmptyString(contact.phone) &&
-         isNonEmptyString(contact.relationship))
-      );
-    }
-    
-    function isPositiveNumber(value) {
-      return value is number && value > 0;
-    }
-    
-    function isNonNegativeNumber(value) {
-      return value is number && value >= 0;
-    }
-    
-    function isValidStringArray(arr) {
-      return arr is list;
-    }
-    
-    function isValidContactInfo(contactInfo) {
-      return contactInfo is map &&
-             contactInfo.keys().hasAll(['firstName', 'lastName', 'email']) &&
-             isNonEmptyString(contactInfo.firstName) &&
-             isNonEmptyString(contactInfo.lastName) &&
-             isValidEmail(contactInfo.email) &&
-             (!contactInfo.keys().hasAny(['phone']) || isValidPhoneNumber(contactInfo.phone));
-    }
-    
-    function isValidAddress(address) {
-      return address is map &&
-             address.keys().hasAll(['street', 'city', 'state', 'zipCode']) &&
-             isNonEmptyString(address.street) &&
-             isNonEmptyString(address.city) &&
-             isNonEmptyString(address.state) &&
-             isNonEmptyString(address.zipCode);
-    }
-    
-    // ===== USER VALIDATION (SIMPLIFIED) =====
-    
-    function isValidUserRole(role) {
-      return role in ['trainer', 'client'];
-    }
-    
-    function isValidUserCreationData() {
-      // Simplified validation for user creation to avoid any circular dependencies
-      return request.resource.data.keys().hasAll(['email', 'role', 'isActive', 'name', 'emailVerified', 'createdAt', 'updatedAt']) &&
-             isValidEmail(request.resource.data.email) &&
-             isValidUserRole(request.resource.data.role) &&
-             request.resource.data.isActive is bool &&
-             isNonEmptyString(request.resource.data.name) &&
-             request.resource.data.emailVerified is bool &&
-             isValidStringOrEmpty(request.resource.data.createdAt) &&
-             isValidStringOrEmpty(request.resource.data.updatedAt) &&
-             // Allow common optional fields without strict validation
-             (!request.resource.data.keys().hasAny(['phone']) || request.resource.data.phone is string) &&
-             (!request.resource.data.keys().hasAny(['businessName']) || request.resource.data.businessName is string) &&
-             (!request.resource.data.keys().hasAny(['address']) || request.resource.data.address is string) &&
-             (!request.resource.data.keys().hasAny(['trainerId']) || request.resource.data.trainerId is string) &&
-             (!request.resource.data.keys().hasAny(['dateOfBirth']) || request.resource.data.dateOfBirth is string || request.resource.data.dateOfBirth is timestamp) &&
-             (!request.resource.data.keys().hasAny(['goals']) || request.resource.data.goals is list) &&
-             (!request.resource.data.keys().hasAny(['medicalConditions']) || request.resource.data.medicalConditions is list) &&
-             (!request.resource.data.keys().hasAny(['emergencyContact']) || request.resource.data.emergencyContact is map);
-    }
-    
-    function isValidSimpleUserData() {
-      return request.resource.data.keys().hasAll(['email', 'role', 'isActive', 'name', 'emailVerified', 'createdAt', 'updatedAt']) &&
-             isValidEmail(request.resource.data.email) &&
-             isValidUserRole(request.resource.data.role) &&
-             request.resource.data.isActive is bool &&
-             isNonEmptyString(request.resource.data.name) &&
-             request.resource.data.emailVerified is bool &&
-             isValidStringOrEmpty(request.resource.data.createdAt) &&
-             isValidStringOrEmpty(request.resource.data.updatedAt) &&
-             // Common optional fields validation
-             (!request.resource.data.keys().hasAny(['phone']) || isValidStringOrEmpty(request.resource.data.phone)) &&
-             // Role-specific validation using ternary operators
-             (request.resource.data.role == 'trainer' ? 
-               // Trainer-specific fields validation
-               ((!request.resource.data.keys().hasAny(['businessName']) || isValidStringOrEmpty(request.resource.data.businessName)) &&
-                (!request.resource.data.keys().hasAny(['address']) || isValidStringOrEmpty(request.resource.data.address)) &&
-                // Trainers should NOT have client-specific fields
-                !request.resource.data.keys().hasAny(['trainerId', 'dateOfBirth', 'goals', 'medicalConditions', 'emergencyContact']))
-             : request.resource.data.role == 'client' ? 
-               // Client-specific fields validation
-               ((!request.resource.data.keys().hasAny(['trainerId']) || isNonEmptyString(request.resource.data.trainerId)) &&
-                (!request.resource.data.keys().hasAny(['dateOfBirth']) || isValidStringOrEmpty(request.resource.data.dateOfBirth)) &&
-                (!request.resource.data.keys().hasAny(['goals']) || request.resource.data.goals is list) &&
-                (!request.resource.data.keys().hasAny(['medicalConditions']) || request.resource.data.medicalConditions is list) &&
-                (!request.resource.data.keys().hasAny(['emergencyContact']) || isValidEmergencyContactStructure(request.resource.data.emergencyContact)) &&
-                // Clients should NOT have trainer-specific fields
-                !request.resource.data.keys().hasAny(['businessName', 'address']))
-             : false);
-    }
-    
-    function isValidSimpleUserUpdate() {
-      // Basic update validation - any fields that can be updated
-      return (
-        // Core fields validation (if present)
-        (!('email' in request.resource.data) || isValidEmail(request.resource.data.email)) &&
-        (!('role' in request.resource.data) || isValidUserRole(request.resource.data.role)) &&
-        (!('isActive' in request.resource.data) || request.resource.data.isActive is bool) &&
-        (!('name' in request.resource.data) || isNonEmptyString(request.resource.data.name)) &&
-        (!('emailVerified' in request.resource.data) || request.resource.data.emailVerified is bool) &&
-        
-        // Common optional fields
-        (!('phone' in request.resource.data) || isValidStringOrEmpty(request.resource.data.phone)) &&
-        
-        // Trainer-specific fields
-        (!('businessName' in request.resource.data) || isValidStringOrEmpty(request.resource.data.businessName)) &&
-        (!('address' in request.resource.data) || isValidStringOrEmpty(request.resource.data.address)) &&
-        
-        // Client-specific fields
-        (!('trainerId' in request.resource.data) || isValidStringOrEmpty(request.resource.data.trainerId)) &&
-        (!('dateOfBirth' in request.resource.data) || isValidStringOrEmpty(request.resource.data.dateOfBirth)) &&
-        (!('goals' in request.resource.data) || request.resource.data.goals is list) &&
-        (!('medicalConditions' in request.resource.data) || request.resource.data.medicalConditions is list) &&
-        (!('emergencyContact' in request.resource.data) || isValidEmergencyContactStructure(request.resource.data.emergencyContact)) &&
-        
-        // Timestamp fields
-        (!('lastLogin' in request.resource.data) || isValidStringOrEmpty(request.resource.data.lastLogin)) &&
-        (!('createdAt' in request.resource.data) || isValidStringOrEmpty(request.resource.data.createdAt)) &&
-        (!('updatedAt' in request.resource.data) || isValidStringOrEmpty(request.resource.data.updatedAt))
-      );
-    }
-    
-    // ===== LEGACY VALIDATION FUNCTIONS (KEPT FOR COMPLEX VALIDATION) =====
-    
-    function isValidAccountStatus(status) {
-      return status in ['active', 'suspended', 'deactivated'];
-    }
-    
-    function isValidNotificationPreference(pref) {
-      return pref in ['sms', 'email', 'both', 'none'];
-    }
-    
-    function isValidUserAuthMetadata(authMetadata) {
-      return authMetadata is map &&
-             authMetadata.keys().hasAll(['emailVerified', 'accountStatus']) &&
-             authMetadata.emailVerified is bool &&
-             isValidAccountStatus(authMetadata.accountStatus);
-    }
-    
-    function isValidUserPreferences(preferences) {
-      return preferences is map &&
-             preferences.keys().hasAll(['timezone', 'language', 'notifications', 'theme']) &&
-             isNonEmptyString(preferences.timezone) &&
-             isNonEmptyString(preferences.language) &&
-             isValidNotificationPreference(preferences.notifications) &&
-             preferences.theme in ['light', 'dark', 'system'];
-    }
-    
-    function isValidUserData() {
-      return request.resource.data.keys().hasAll(['uid', 'email', 'role', 'profile', 'authMetadata', 'preferences', 'isActive']) &&
-             request.resource.data.uid is string &&
-             request.resource.data.uid == request.auth.uid &&
-             isValidEmail(request.resource.data.email) &&
-             isValidUserRole(request.resource.data.role) &&
-             isValidContactInfo(request.resource.data.profile) &&
-             isValidUserAuthMetadata(request.resource.data.authMetadata) &&
-             isValidUserPreferences(request.resource.data.preferences) &&
-             request.resource.data.isActive is bool;
-    }
-    
-    function isValidUserUpdate() {
-      return (
-        // Core required fields validation (if present)
-        (!('email' in request.resource.data) || isValidEmail(request.resource.data.email)) &&
-        (!('role' in request.resource.data) || isValidUserRole(request.resource.data.role)) &&
-        (!('isActive' in request.resource.data) || request.resource.data.isActive is bool) &&
-        
-        // Optional string fields
-        (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() > 0)) &&
-        (!('phone' in request.resource.data) || request.resource.data.phone is string) &&
-        (!('businessName' in request.resource.data) || request.resource.data.businessName is string) &&
-        (!('address' in request.resource.data) || request.resource.data.address is string) &&
-        (!('emailVerified' in request.resource.data) || request.resource.data.emailVerified is bool) &&
-        
-        // Optional array fields
-        (!('goals' in request.resource.data) || request.resource.data.goals is list) &&
-        (!('medicalConditions' in request.resource.data) || request.resource.data.medicalConditions is list) &&
-        
-        // Optional object fields
-        (!('emergencyContact' in request.resource.data) || request.resource.data.emergencyContact is map) &&
-        
-        // Timestamp fields (can be strings in ISO format)
-        (!('lastLogin' in request.resource.data) || request.resource.data.lastLogin is string) &&
-        (!('createdAt' in request.resource.data) || request.resource.data.createdAt is string) &&
-        (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is string)
-      );
-    }
-    
-    // ===== CLIENT PROFILE VALIDATION =====
-    
-    function isValidPaymentMethod(method) {
-      return method in ['credit_card', 'cryptocurrency', 'cash', 'bank_transfer'];
-    }
-    
-    function isValidBillingCycle(cycle) {
-      return cycle in ['weekly', 'monthly', 'per_session'];
-    }
-    
-    function isValidInvoiceDeliveryMethod(method) {
-      return method in ['email', 'sms', 'both'];
-    }
-    
-    function isValidClientStatus(status) {
-      return status in ['active', 'inactive', 'suspended'];
-    }
-    
-    function isValidBillingPreferences(billing) {
-      return billing is map &&
-             billing.keys().hasAll(['preferredPaymentMethod', 'invoiceDeliveryMethod', 'autoPayEnabled', 'billingCycle']) &&
-             isValidPaymentMethod(billing.preferredPaymentMethod) &&
-             isValidInvoiceDeliveryMethod(billing.invoiceDeliveryMethod) &&
-             billing.autoPayEnabled is bool &&
-             isValidBillingCycle(billing.billingCycle);
-    }
-    
-    function isValidEmergencyContact(contact) {
-      return contact is map &&
-             contact.keys().hasAll(['name', 'relationship', 'phone']) &&
-             isNonEmptyString(contact.name) &&
-             isNonEmptyString(contact.relationship) &&
-             isValidPhoneNumber(contact.phone);
-    }
-    
-    function isValidHealthInfo(healthInfo) {
-      return healthInfo is map &&
-             (!healthInfo.keys().hasAny(['height']) || isPositiveNumber(healthInfo.height)) &&
-             (!healthInfo.keys().hasAny(['weight']) || isPositiveNumber(healthInfo.weight)) &&
-             (!healthInfo.keys().hasAny(['emergencyContact']) || isValidEmergencyContact(healthInfo.emergencyContact));
-    }
-    
-    function isValidNotificationSettings(settings) {
-      return settings is map &&
-             settings.keys().hasAll(['sessionReminders', 'paymentReminders', 'generalUpdates', 'marketingMessages']) &&
-             isValidNotificationPreference(settings.sessionReminders) &&
-             isValidNotificationPreference(settings.paymentReminders) &&
-             isValidNotificationPreference(settings.generalUpdates) &&
-             isValidNotificationPreference(settings.marketingMessages);
-    }
-    
-    function isValidClientProfileData() {
-      return request.resource.data.keys().hasAll(['userId', 'trainerId', 'contactInfo', 'healthInfo', 'billingPreferences', 'notificationSettings', 'joinDate', 'status']) &&
-             isNonEmptyString(request.resource.data.userId) &&
-             isNonEmptyString(request.resource.data.trainerId) &&
-             isValidContactInfo(request.resource.data.contactInfo) &&
-             isValidHealthInfo(request.resource.data.healthInfo) &&
-             isValidBillingPreferences(request.resource.data.billingPreferences) &&
-             isValidNotificationSettings(request.resource.data.notificationSettings) &&
-             request.resource.data.joinDate is timestamp &&
-             isValidClientStatus(request.resource.data.status);
-    }
-    
-    // ===== SESSION VALIDATION =====
-    
-    function isValidSessionStatus(status) {
-      return status in ['scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'];
-    }
-    
-    function isValidSessionMode(mode) {
-      return mode in ['in_person', 'zoom', 'hybrid'];
-    }
-    
-    function isValidSessionLocation(location) {
-      return location is map &&
-             location.keys().hasAll(['mode']) &&
-             isValidSessionMode(location.mode) &&
-             (location.mode != 'zoom' || location.keys().hasAll(['zoomLink']));
-    }
-    
-    function isValidSessionPricing(pricing) {
-      return pricing is map &&
-             pricing.keys().hasAll(['baseRate', 'duration', 'totalCost', 'currency']) &&
-             isPositiveNumber(pricing.baseRate) &&
-             isPositiveNumber(pricing.duration) &&
-             isPositiveNumber(pricing.totalCost) &&
-             isNonEmptyString(pricing.currency);
-    }
-    
-    function isValidSessionData() {
-      return request.resource.data.keys().hasAll(['trainerId', 'clientId', 'clientProfileId', 'scheduledDate', 'scheduledTime', 'duration', 'endTime', 'title', 'sessionType', 'location', 'status', 'pricing', 'isRecurring']) &&
-             isNonEmptyString(request.resource.data.trainerId) &&
-             isNonEmptyString(request.resource.data.clientId) &&
-             isNonEmptyString(request.resource.data.clientProfileId) &&
-             request.resource.data.scheduledDate is timestamp &&
-             request.resource.data.scheduledTime is timestamp &&
-             isPositiveNumber(request.resource.data.duration) &&
-             request.resource.data.endTime is timestamp &&
-             isNonEmptyString(request.resource.data.title) &&
-             isNonEmptyString(request.resource.data.sessionType) &&
-             isValidSessionLocation(request.resource.data.location) &&
-             isValidSessionStatus(request.resource.data.status) &&
-             isValidSessionPricing(request.resource.data.pricing) &&
-             request.resource.data.isRecurring is bool;
-    }
-    
-    // ===== INVOICE VALIDATION =====
-    
-    function isValidInvoiceStatus(status) {
-      return status in ['draft', 'sent', 'viewed', 'paid', 'overdue', 'cancelled'];
-    }
-    
-    function isValidLineItem(item) {
-      return item is map &&
-             item.keys().hasAll(['id', 'description', 'quantity', 'unitPrice', 'totalPrice']) &&
-             isNonEmptyString(item.id) &&
-             isNonEmptyString(item.description) &&
-             isPositiveNumber(item.quantity) &&
-             isPositiveNumber(item.unitPrice) &&
-             isPositiveNumber(item.totalPrice);
-    }
-    
-    function isValidLineItems(items) {
-      return items is list &&
-             items.size() > 0;
-    }
-    
-    function isValidInvoiceData() {
-      return request.resource.data.keys().hasAll(['invoiceNumber', 'trainerId', 'clientId', 'clientProfileId', 'issueDate', 'dueDate', 'status', 'lineItems', 'subtotal', 'taxRate', 'taxAmount', 'totalAmount', 'currency', 'viewCount', 'isRecurring']) &&
-             isNonEmptyString(request.resource.data.invoiceNumber) &&
-             isNonEmptyString(request.resource.data.trainerId) &&
-             isNonEmptyString(request.resource.data.clientId) &&
-             isNonEmptyString(request.resource.data.clientProfileId) &&
-             request.resource.data.issueDate is timestamp &&
-             request.resource.data.dueDate is timestamp &&
-             isValidInvoiceStatus(request.resource.data.status) &&
-             isValidLineItems(request.resource.data.lineItems) &&
-             isNonNegativeNumber(request.resource.data.subtotal) &&
-             isNonNegativeNumber(request.resource.data.taxRate) &&
-             isNonNegativeNumber(request.resource.data.taxAmount) &&
-             isNonNegativeNumber(request.resource.data.totalAmount) &&
-             isNonEmptyString(request.resource.data.currency) &&
-             isNonNegativeNumber(request.resource.data.viewCount) &&
-             request.resource.data.isRecurring is bool;
-    }
-    
-    // ===== MESSAGE LOG VALIDATION =====
-    
-    function isValidMessageType(type) {
-      return type in ['sms', 'email', 'push_notification'];
-    }
-    
-    function isValidMessageStatus(status) {
-      return status in ['queued', 'sent', 'delivered', 'read', 'failed'];
-    }
-    
-    function isValidMessageProvider(provider) {
-      return provider in ['twilio', 'sendgrid', 'firebase', 'custom'];
-    }
-    
-    function isValidMessageLogData() {
-      return request.resource.data.keys().hasAll(['senderId', 'type', 'content', 'totalRecipients', 'deliveredCount', 'readCount', 'failedCount', 'isScheduled', 'provider', 'responseExpected']) &&
-             isNonEmptyString(request.resource.data.senderId) &&
-             isValidMessageType(request.resource.data.type) &&
-             isNonEmptyString(request.resource.data.content) &&
-             (request.resource.data.type != 'email' || request.resource.data.keys().hasAll(['subject'])) &&
-             isNonNegativeNumber(request.resource.data.totalRecipients) &&
-             isNonNegativeNumber(request.resource.data.deliveredCount) &&
-             isNonNegativeNumber(request.resource.data.readCount) &&
-             isNonNegativeNumber(request.resource.data.failedCount) &&
-             request.resource.data.isScheduled is bool &&
-             isValidMessageProvider(request.resource.data.provider) &&
-             request.resource.data.responseExpected is bool;
-    }
-    
-    // ===== COLLECTION SECURITY RULES =====
-    
+
     // Users collection
     match /users/{userId} {
-      // Allow users to read their own profile
-      allow read: if isAuthenticated() && isOwner(userId);
-      
-      // Allow trainers to read their clients' profiles
-      allow read: if isAuthenticated() && isTrainer() && 
-                  resource.data.role == 'client' && 
-                  resource.data.trainerId == request.auth.uid;
-      
-      // Allow clients to read their own profile
-      allow read: if isAuthenticated() && isClient() && isOwner(userId);
-      
-      // Allow admins to read any user profile
-      allow read: if isAuthenticated() && isAdmin();
-      
-      // Proper validation for user creation (trainer and client registration)
-      allow create: if isAuthenticated() && isOwner(userId) && isValidUserCreationData();
-      
-      // Proper validation for user updates
-      allow update: if isAuthenticated() && isOwner(userId) && isValidSimpleUserUpdate();
-      
-      // Allow trainers to update their clients' profiles
-      allow update: if isAuthenticated() && isTrainer() && 
-                    resource.data.role == 'client' && 
-                    resource.data.trainerId == request.auth.uid && 
-                    isValidSimpleUserUpdate();
-      
-      // Temporarily disabled to avoid circular dependency
-      // allow delete: if isAdmin();
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isTrainer());
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if isAuthenticated() && request.auth.uid == userId;
     }
-    
-    // ClientProfiles collection
-    match /clientProfiles/{clientProfileId} {
+
+    // Trainers collection
+    match /trainers/{trainerId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == trainerId;
+    }
+
+    // Clients collection
+    match /clients/{clientId} {
+      allow read: if isAuthenticated() && (request.auth.uid == clientId || isTrainer());
+      allow create: if request.auth != null && request.auth.uid == clientId;
+      allow update: if isAuthenticated() && (request.auth.uid == clientId || isTrainer());
+      allow delete: if isTrainer();
+    }
+
+    // Invitations collection
+    match /invitations/{invitationId} {
+      allow read: if isAuthenticated() || 
+        (resource.data.status == 'pending' && resource.data.token != null);
+      allow create: if isTrainer();
+      allow update: if isAuthenticated();
+      allow delete: if isTrainer();
+    }
+
+    // Progress Metrics collection
+    match /progressMetrics/{metricId} {
       allow read: if isAuthenticated() && (
-        isTrainerOrAdmin() ||
-        (isClient() && resource.data.userId == request.auth.uid) ||
-        (isClient() && resource.data.trainerId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.trainerRef)
+        resource.data.clientId == request.auth.uid || 
+        resource.data.trainerId == request.auth.uid
       );
-      
-      allow create: if isAuthenticated() && isTrainerOrAdmin() && 
-                   isValidClientProfileData() && 
-                   (isTrainer() && request.resource.data.trainerId == request.auth.uid || isAdmin());
-      
+      allow create: if isAuthenticated();
       allow update: if isAuthenticated() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        (isClient() && resource.data.userId == request.auth.uid) ||
-        isAdmin()
-      ) && isValidClientProfileData();
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
+        resource.data.clientId == request.auth.uid || 
+        resource.data.trainerId == request.auth.uid
       );
+      allow delete: if isTrainer();
     }
-    
+
     // Sessions collection
     match /sessions/{sessionId} {
       allow read: if isAuthenticated() && (
-        isTrainerOrAdmin() ||
-        (isClient() && resource.data.clientId == request.auth.uid) ||
-        (isClient() && isClientOfTrainer(resource.data.trainerId))
+        resource.data.clientId == request.auth.uid || 
+        resource.data.trainerId == request.auth.uid
       );
-      
-      allow create: if isAuthenticated() && isValidSessionData() && (
-        (isTrainer() && request.resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if isAuthenticated() && isValidSessionData() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        (isClient() && resource.data.clientId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    // Invoices collection
-    match /invoices/{invoiceId} {
-      allow read: if isAuthenticated() && (
-        isTrainerOrAdmin() ||
-        (isClient() && resource.data.clientId == request.auth.uid)
-      );
-      
-      allow create: if isAuthenticated() && isValidInvoiceData() && (
-        (isTrainer() && request.resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if isAuthenticated() && isValidInvoiceData() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && resource.data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    // MessageLogs collection
-    match /messageLogs/{messageLogId} {
-      allow read: if isTrainerOrAdmin();
-      
-      allow create: if isAuthenticated() && isValidMessageLogData() && (
-        (isTrainer() && request.resource.data.senderId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if false; // Logs should not be updated
-      
-      allow delete: if isAdmin();
-    }
-    
-    // Templates collection
-    match /templates/{templateId} {
-      allow read: if isAuthenticated() && (
-        isTrainerOrAdmin() ||
-        (isClient() && resource.data.ownerId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.trainerRef)
-      );
-      
-      allow create: if isAuthenticated() && isTrainerOrAdmin() && (
-        (isTrainer() && request.resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if isAuthenticated() && isTrainerOrAdmin() && (
-        (isTrainer() && resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    // RecurringPatterns collection
-    match /recurringPatterns/{patternId} {
-      allow read: if isAuthenticated() && (
-        isTrainerOrAdmin() ||
-        (isClient() && resource.data.clientId == request.auth.uid)
-      );
-      
-      allow create: if isAuthenticated() && isTrainerOrAdmin() && (
-        (isTrainer() && request.resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if isAuthenticated() && isTrainerOrAdmin() && (
-        (isTrainer() && resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && resource.data.ownerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    // Subcollections
-    match /sessions/{sessionId}/reminders/{reminderId} {
-      allow read, write: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/sessions/$(sessionId)).data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    match /invoices/{invoiceId}/payments/{paymentId} {
-      allow read: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/invoices/$(invoiceId)).data.trainerId == request.auth.uid) ||
-        (isClient() && get(/databases/$(database)/documents/invoices/$(invoiceId)).data.clientId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow create: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/invoices/$(invoiceId)).data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow update: if false; // Payment records should not be updated
-      allow delete: if isAdmin();
-    }
-    
-    match /messageLogs/{messageLogId}/recipients/{recipientId} {
-      allow read, write: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/messageLogs/$(messageLogId)).data.senderId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-    
-    match /clientProfiles/{clientProfileId}/healthHistory/{recordId} {
-      allow read: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/clientProfiles/$(clientProfileId)).data.trainerId == request.auth.uid) ||
-        (isClient() && get(/databases/$(database)/documents/clientProfiles/$(clientProfileId)).data.userId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow create, update: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/clientProfiles/$(clientProfileId)).data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-      
-      allow delete: if isAuthenticated() && (
-        (isTrainer() && get(/databases/$(database)/documents/clientProfiles/$(clientProfileId)).data.trainerId == request.auth.uid) ||
-        isAdmin()
-      );
-    }
-
-    // Invitations
-    match /invitations/{invitationId} {
-      // Trainers can create invitations and read their own invitations
       allow create: if isTrainer();
-      allow read: if isTrainer() && resource.data.invitedBy == request.auth.uid;
-      
-      // Allow reading invitation by token for validation
-      allow read: if resource.data.token == request.query.token && 
-                   resource.data.status == 'pending' &&
-                   resource.data.expiresAt > request.time;
-      
-      // Only allow status updates through backend functions
-      allow update: if false;
-      allow delete: if false;
+      allow update: if isAuthenticated() && (
+        resource.data.clientId == request.auth.uid || 
+        resource.data.trainerId == request.auth.uid
+      );
+      allow delete: if isTrainer();
     }
 
-    // Progress metrics
-    match /progressMetrics/{metricId} {
+    // Messages collection
+    match /messages/{messageId} {
       allow read: if isAuthenticated() && (
-        resource.data.clientId == request.auth.uid ||
+        resource.data.senderId == request.auth.uid || 
+        resource.data.receiverId == request.auth.uid
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
+    }
+
+    // Payments collection
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && (
+        resource.data.clientId == request.auth.uid || 
         resource.data.trainerId == request.auth.uid
       );
-      allow create: if isAuthenticated() && (
-        request.resource.data.clientId == request.auth.uid ||
-        request.resource.data.trainerId == request.auth.uid
-      );
-      allow update: if isAuthenticated() && (
-        resource.data.clientId == request.auth.uid ||
-        resource.data.trainerId == request.auth.uid
-      );
-      allow delete: if false;
+      allow create: if isAuthenticated();
+      allow update: if isTrainer();
+      allow delete: if isTrainer();
+    }
+
+    // Email Templates collection
+    match /emailTemplates/{templateId} {
+      allow read: if isTrainer() && resource.data.createdBy == request.auth.uid;
+      allow create: if isTrainer();
+      allow update: if isTrainer() && resource.data.createdBy == request.auth.uid;
+      allow delete: if isTrainer() && resource.data.createdBy == request.auth.uid;
     }
   }
 } 

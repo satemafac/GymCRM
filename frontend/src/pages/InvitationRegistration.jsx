@@ -138,7 +138,18 @@ const InvitationRegistration = () => {
           <div className="bg-white rounded-lg shadow-lg p-8 text-center">
             <ExclamationTriangleIcon className="h-12 w-12 text-red-500 mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-gray-900 mb-2">Invalid Invitation</h2>
-            <p className="text-gray-600">{error}</p>
+            <p className="text-gray-600 mb-6">{error}</p>
+            <Button
+              onClick={() => {
+                const currentUrl = new URL(window.location);
+                currentUrl.searchParams.set('skipInvite', 'true');
+                window.location.href = currentUrl.toString();
+              }}
+              variant="primary"
+              className="w-full"
+            >
+              Register Without Invitation
+            </Button>
           </div>
         </div>
       </div>

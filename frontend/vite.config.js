@@ -19,16 +19,12 @@ export default defineConfig({
       '@config': path.resolve(__dirname, './src/config'),
     }
   },
-  server: {
-    port: 3000,
-    host: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-        secure: false,
-      }
-    }
+  define: {
+    global: 'globalThis',
+  },
+  optimizeDeps: {
+    include: ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/storage'],
+    exclude: ['firebase']
   },
   build: {
     outDir: 'dist',
@@ -40,11 +36,21 @@ export default defineConfig({
           router: ['react-router-dom'],
           ui: ['@headlessui/react', '@heroicons/react'],
           forms: ['react-hook-form', '@hookform/resolvers', 'yup'],
-          firebase: ['firebase'],
           charts: ['recharts'],
           calendar: ['react-big-calendar', 'react-calendar', 'date-fns'],
           animations: ['framer-motion'],
         }
+      }
+    }
+  },
+  server: {
+    port: 3000,
+    host: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5001',
+        changeOrigin: true,
+        secure: false,
       }
     }
   },

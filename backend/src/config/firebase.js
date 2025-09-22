@@ -210,6 +210,34 @@ const logMessage = async (messageData) => {
   return { id: messageRef.id, ...messageDoc };
 };
 
+// Helper function to update user phone verification status
+const updateUserPhoneVerification = async (uid, phoneNumber, verificationData) => {
+  const userRef = db.collection(COLLECTIONS.USERS).doc(uid);
+  
+  const updateData = {
+    phoneNumber: {
+      number: phoneNumber,
+      verified: true,
+      verifiedAt: createTimestamp(),
+      verificationMethod: 'sms',
+      ...verificationData
+    },
+    updatedAt: createTimestamp()
+  };
+  
+  await userRef.update(updateData);
+  
+  // Get updated user profile
+  const updatedUser = await getUserById(uid);
+  return updatedUser;
+};
+
+// Helper function to get user phone verification status
+const getUserPhoneVerification = async (uid) => {
+  const user = await getUserById(uid);
+  return user.phoneNumber || null;
+};
+
 module.exports = {
   app,
   db,
@@ -232,5 +260,7 @@ module.exports = {
   getClientsByTrainerId,
   createSessionDocument,
   createInvoiceDocument,
-  logMessage
+  logMessage,
+  updateUserPhoneVerification,
+  getUserPhoneVerification
 }; 

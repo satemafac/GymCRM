@@ -1,17 +1,4 @@
-import { db, auth, functions } from '../config/firebase';
-import { 
-  collection, 
-  addDoc, 
-  query, 
-  where, 
-  getDocs, 
-  getDoc,
-  updateDoc,
-  doc,
-  Timestamp,
-  serverTimestamp
-} from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
+import { db, auth } from '../config/firebase';
 import { getEmailTemplate, renderTemplate } from './emailTemplateService';
 
 // Constants
@@ -137,21 +124,15 @@ export const createInvitation = async (email, clientName = '', templateId = null
 
     console.log('invitationService: Checking for existing invitations...');
     // Check for existing draft or pending invitations
-    const existingDraftInvitations = await getDocs(
-      query(
-        collection(db, INVITATION_COLLECTION),
-        where('email', '==', email),
-        where('status', '==', 'draft')
-      )
-    );
+    const existingDraftInvitations = await db.collection(INVITATION_COLLECTION)
+      .where('email', '==', email)
+      .where('status', '==', 'draft')
+      .get();
 
-    const existingPendingInvitations = await getDocs(
-      query(
-        collection(db, INVITATION_COLLECTION),
-        where('email', '==', email),
-        where('status', '==', 'pending')
-      )
-    );
+    const existingPendingInvitations = await db.collection(INVITATION_COLLECTION)
+      .where('email', '==', email)
+      .where('status', '==', 'pending')
+      .get();
 
     if (!isResend && (!existingDraftInvitations.empty || !existingPendingInvitations.empty)) {
       throw new Error('An invitation already exists for this email');
@@ -163,9 +144,9 @@ export const createInvitation = async (email, clientName = '', templateId = null
       
       // Invalidate existing draft invitations
       for (const doc of existingDraftInvitations.docs) {
-        await updateDoc(doc.ref, { 
+        await doc.ref.update({ 
           status: 'superseded',
-          supersededAt: serverTimestamp(),
+          supersededAt: db.FieldValue.serverTimestamp(),
           supersededReason: 'New invitation created'
         });
         console.log(`Invalidated draft invitation: ${doc.id}`);
@@ -173,9 +154,9 @@ export const createInvitation = async (email, clientName = '', templateId = null
       
       // Invalidate existing pending invitations
       for (const doc of existingPendingInvitations.docs) {
-        await updateDoc(doc.ref, { 
+        await doc.ref.update({ 
           status: 'superseded',
-          supersededAt: serverTimestamp(),
+          supersededAt: db.FieldValue.serverTimestamp(),
           supersededReason: 'New invitation created'
         });
         console.log(`Invalidated pending invitation: ${doc.id}`);
@@ -185,8 +166,8 @@ export const createInvitation = async (email, clientName = '', templateId = null
     console.log('invitationService: Creating new invitation...');
     // Create new invitation
     const token = generateToken();
-    const now = Timestamp.now();
-    const expiresAt = new Timestamp(
+    const now = db.Timestamp.now();
+    const expiresAt = new db.Timestamp(
       now.seconds + (INVITATION_EXPIRY_HOURS * 3600),
       now.nanoseconds
     );
@@ -197,19 +178,19 @@ export const createInvitation = async (email, clientName = '', templateId = null
       phoneNumber: phoneNumber || null,
       token,
       templateId: templateId || null,
-      createdAt: serverTimestamp(),
+      createdAt: db.FieldValue.serverTimestamp(),
       expiresAt,
       status: 'draft',
       invitedBy: trainer.uid,
       emailStatus: 'prepared',
       isResend,
-      lastSentAt: isResend ? serverTimestamp() : null,
+      lastSentAt: isResend ? db.FieldValue.serverTimestamp() : null,
       resendCount: isResend ? 1 : 0
     };
 
     console.log('invitationService: Saving to Firestore...');
     // Save to Firestore
-    const docRef = await addDoc(collection(db, INVITATION_COLLECTION), invitation);
+    const docRef = await db.collection(INVITATION_COLLECTION).add(invitation);
     console.log('invitationService: Saved with ID:', docRef.id);
 
     console.log('invitationService: Preparing email content...');
@@ -391,10 +372,10 @@ This invitation will expire in ${templateData.expiryHours} hours.`;
 export const markInvitationPending = async (invitationId) => {
   try {
     const invitationRef = doc(db, INVITATION_COLLECTION, invitationId);
-    await updateDoc(invitationRef, {
+    await invitationRef.update({
       status: 'pending',
       emailStatus: 'attempted',
-      emailAttemptedAt: serverTimestamp()
+      emailAttemptedAt: db.FieldValue.serverTimestamp()
     });
     console.log('Invitation marked as pending:', invitationId);
   } catch (error) {
@@ -410,11 +391,11 @@ export const markInvitationPending = async (invitationId) => {
  */
 export const markInvitationSent = async (invitationId) => {
   try {
-    const invitationRef = doc(db, INVITATION_COLLECTION, invitationId);
-    await updateDoc(invitationRef, {
+    const invitationRef = db.collection(INVITATION_COLLECTION).doc(invitationId);
+    await invitationRef.update({
       status: 'pending', // Keep as pending until client accepts
       emailStatus: 'sent',
-      emailSentAt: serverTimestamp()
+      emailSentAt: db.FieldValue.serverTimestamp()
     });
     console.log('Invitation marked as sent:', invitationId);
   } catch (error) {
@@ -430,13 +411,10 @@ export const markInvitationSent = async (invitationId) => {
  */
 export const validateInvitation = async (token) => {
   try {
-    const invitationsRef = collection(db, INVITATION_COLLECTION);
-    const q = query(
-      invitationsRef,
-      where('token', '==', token)
-    );
+    const invitationsRef = db.collection(INVITATION_COLLECTION);
+    const q = invitationsRef.where('token', '==', token);
 
-    const snapshot = await getDocs(q);
+    const snapshot = await q.get();
     if (snapshot.empty) {
       throw new Error('Invalid invitation token');
     }
@@ -478,7 +456,7 @@ export const validateInvitation = async (token) => {
  */
 export const updateInvitationStatus = async (invitationId, status, clientId = null) => {
   try {
-    const invitationRef = doc(db, INVITATION_COLLECTION, invitationId);
+    const invitationRef = db.collection(INVITATION_COLLECTION).doc(invitationId);
     const updateData = { status };
     
     if (status === 'accepted' && !clientId) {
@@ -487,7 +465,7 @@ export const updateInvitationStatus = async (invitationId, status, clientId = nu
     
     if (clientId) {
       updateData.clientId = clientId;
-      updateData.acceptedAt = serverTimestamp();
+      updateData.acceptedAt = db.FieldValue.serverTimestamp();
     }
 
     // Get the invitation to find the email
@@ -499,27 +477,25 @@ export const updateInvitationStatus = async (invitationId, status, clientId = nu
     const invitation = invitationDoc.data();
     
     // Update the current invitation
-    await updateDoc(invitationRef, updateData);
+    await invitationRef.update(updateData);
     
     // If this invitation was accepted, invalidate all other pending/draft invitations for the same email
     if (status === 'accepted') {
       console.log('Invalidating other invitations for email:', invitation.email);
       
       // Find all other draft or pending invitations for the same email
-      const otherInvitationsQuery = query(
-        collection(db, INVITATION_COLLECTION),
-        where('email', '==', invitation.email),
-        where('status', 'in', ['draft', 'pending'])
-      );
+      const otherInvitationsQuery = db.collection(INVITATION_COLLECTION)
+        .where('email', '==', invitation.email)
+        .where('status', 'in', ['draft', 'pending']);
       
-      const otherInvitationsSnapshot = await getDocs(otherInvitationsQuery);
+      const otherInvitationsSnapshot = await otherInvitationsQuery.get();
       
       // Invalidate all other invitations (except the one we just accepted)
       for (const doc of otherInvitationsSnapshot.docs) {
         if (doc.id !== invitationId) {
-          await updateDoc(doc.ref, {
+          await doc.ref.update({
             status: 'superseded',
-            supersededAt: serverTimestamp(),
+            supersededAt: db.FieldValue.serverTimestamp(),
             supersededReason: 'User accepted another invitation'
           });
           console.log(`Invalidated invitation ${doc.id} for ${invitation.email}`);
@@ -543,9 +519,9 @@ export const getTrainerInvitations = async () => {
       throw new Error('Trainer must be authenticated to view invitations');
     }
 
-    const invitationsRef = collection(db, INVITATION_COLLECTION);
-    const q = query(invitationsRef, where('invitedBy', '==', trainer.uid));
-    const snapshot = await getDocs(q);
+    const invitationsRef = db.collection(INVITATION_COLLECTION);
+    const q = invitationsRef.where('invitedBy', '==', trainer.uid);
+    const snapshot = await q.get();
 
     // Filter out superseded invitations and return only active ones
     const allInvitations = snapshot.docs.map(doc => ({
@@ -591,8 +567,8 @@ export const resendInvitation = async (invitationId) => {
     }
 
     // Get the existing invitation
-    const invitationRef = doc(db, INVITATION_COLLECTION, invitationId);
-    const invitationDoc = await getDoc(invitationRef);
+    const invitationRef = db.collection(INVITATION_COLLECTION).doc(invitationId);
+    const invitationDoc = await invitationRef.get();
     
     if (!invitationDoc.exists()) {
       throw new Error('Invitation not found');

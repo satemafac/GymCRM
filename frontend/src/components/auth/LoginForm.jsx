@@ -49,9 +49,19 @@ const LoginForm = () => {
   const onSubmit = async (data) => {
     try {
       clearError()
-      await login(data.email, data.password, data.rememberMe)
+      const result = await login(data.email, data.password, data.rememberMe)
       toast.success('Login successful!')
-      navigate(from, { replace: true })
+      
+      // Redirect based on user role from login result
+      const userRole = result?.role || result?.profile?.role
+      if (userRole === 'trainer') {
+        navigate('/trainer/dashboard', { replace: true })
+      } else if (userRole === 'client') {
+        navigate('/client/dashboard', { replace: true })
+      } else {
+        // Fallback to original behavior for backwards compatibility
+        navigate(from, { replace: true })
+      }
     } catch (error) {
       // Handle specific errors
       if (error.message.includes('user-not-found') || error.message.includes('invalid-credential')) {

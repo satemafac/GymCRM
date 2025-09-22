@@ -1,19 +1,3 @@
-import { 
-  collection, 
-  query, 
-  getDocs, 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  deleteDoc, 
-  where, 
-  orderBy,
-  limit,
-  startAfter,
-  writeBatch,
-  serverTimestamp 
-} from 'firebase/firestore';
 import { db } from '../config/firebase';
 import Papa from 'papaparse';
 
@@ -35,26 +19,24 @@ class ClientService {
       } = options;
 
       // Start with basic query
-      let q = query(
-        collection(db, this.collectionName),
-        where('role', '==', 'client'),
-        where('trainerId', '==', trainerId)
-      );
+      let q = db.collection(this.collectionName)
+        .where('role', '==', 'client')
+        .where('trainerId', '==', trainerId);
 
       try {
         // Try with full query first
         if (status !== 'all') {
-          q = query(q, where('isActive', '==', status === 'active'));
+          q = q.where('isActive', '==', status === 'active');
         }
-        q = query(q, orderBy(sortBy, sortOrder));
+        q = q.orderBy(sortBy, sortOrder);
         if (limitCount) {
-          q = query(q, limit(limitCount));
+          q = q.limit(limitCount);
         }
         if (lastDoc) {
-          q = query(q, startAfter(lastDoc));
+          q = q.startAfter(lastDoc);
         }
 
-        const snapshot = await getDocs(q);
+        const snapshot = await q.get();
         const clients = snapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
@@ -83,7 +65,7 @@ class ClientService {
           console.warn('Index not ready, falling back to client-side filtering');
           
           // Use basic query without complex filters
-          const snapshot = await getDocs(q);
+          const snapshot = await q.get();
           let clients = snapshot.docs.map(doc => ({
             id: doc.id,
             ...doc.data()
@@ -136,8 +118,8 @@ class ClientService {
   // Get a single client by ID
   async getClient(clientId) {
     try {
-      const docRef = doc(db, this.collectionName, clientId);
-      const docSnap = await getDoc(docRef);
+      const docRef = db.collection(this.collectionName).doc(clientId);
+      const docSnap = await docRef.get();
       
       if (docSnap.exists()) {
         return {
@@ -156,18 +138,18 @@ class ClientService {
   // Create a new client
   async createClient(clientData, trainerId) {
     try {
-      const newClientRef = doc(collection(db, this.collectionName));
+      const newClientRef = db.collection(this.collectionName).doc();
       
       const clientProfile = {
         ...clientData,
         role: 'client',
         trainerId,
         isActive: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+        createdAt: db.FieldValue.serverTimestamp(),
+        updatedAt: db.FieldValue.serverTimestamp()
       };
 
-      await setDoc(newClientRef, clientProfile);
+      await newClientRef.set(clientProfile);
       
       return {
         id: newClientRef.id,
@@ -182,14 +164,14 @@ class ClientService {
   // Update a client
   async updateClient(clientId, updates) {
     try {
-      const docRef = doc(db, this.collectionName, clientId);
+      const docRef = db.collection(this.collectionName).doc(clientId);
       
       const updateData = {
         ...updates,
-        updatedAt: serverTimestamp()
+        updatedAt: db.FieldValue.serverTimestamp()
       };
 
-      await updateDoc(docRef, updateData);
+      await docRef.update(updateData);
       
       // Return updated client
       return await this.getClient(clientId);
@@ -202,8 +184,8 @@ class ClientService {
   // Delete a client
   async deleteClient(clientId) {
     try {
-      const docRef = doc(db, this.collectionName, clientId);
-      await deleteDoc(docRef);
+      const docRef = db.collection(this.collectionName).doc(clientId);
+      await docRef.delete();
       return true;
     } catch (error) {
       console.error('Error deleting client:', error);
@@ -214,10 +196,10 @@ class ClientService {
   // Soft delete (deactivate) a client
   async deactivateClient(clientId) {
     try {
-      const docRef = doc(db, this.collectionName, clientId);
-      await updateDoc(docRef, {
+      const docRef = db.collection(this.collectionName).doc(clientId);
+      await docRef.update({
         isActive: false,
-        updatedAt: serverTimestamp()
+        updatedAt: db.FieldValue.serverTimestamp()
       });
       return true;
     } catch (error) {
@@ -229,10 +211,10 @@ class ClientService {
   // Activate a client
   async activateClient(clientId) {
     try {
-      const docRef = doc(db, this.collectionName, clientId);
-      await updateDoc(docRef, {
+      const docRef = db.collection(this.collectionName).doc(clientId);
+      await docRef.update({
         isActive: true,
-        updatedAt: serverTimestamp()
+        updatedAt: db.FieldValue.serverTimestamp()
       });
       return true;
     } catch (error) {
@@ -441,10 +423,10 @@ class ClientService {
             continue;
           } else if (handleDuplicates === 'update') {
             // Update existing client
-            const docRef = doc(db, this.collectionName, existingClient.id);
+            const docRef = db.collection(this.collectionName).doc(existingClient.id);
             batchOperation.update(docRef, {
               ...clientData,
-              updatedAt: serverTimestamp()
+              updatedAt: db.FieldValue.serverTimestamp()
             });
             batchHasOperations = true;
             results.success++;
@@ -455,14 +437,14 @@ class ClientService {
             });
           } else {
             // Create new client (duplicate emails allowed)
-            const newClientRef = doc(collection(db, this.collectionName));
+            const newClientRef = db.collection(this.collectionName).doc();
             batchOperation.set(newClientRef, {
               ...clientData,
               role: 'client',
               trainerId,
               isActive: true,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp()
+              createdAt: db.FieldValue.serverTimestamp(),
+              updatedAt: db.FieldValue.serverTimestamp()
             });
             batchHasOperations = true;
             results.success++;
@@ -474,14 +456,14 @@ class ClientService {
           }
         } else {
           // Create new client
-          const newClientRef = doc(collection(db, this.collectionName));
+          const newClientRef = db.collection(this.collectionName).doc();
           batchOperation.set(newClientRef, {
             ...clientData,
             role: 'client',
             trainerId,
             isActive: true,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
+            createdAt: db.FieldValue.serverTimestamp(),
+            updatedAt: db.FieldValue.serverTimestamp()
           });
           batchHasOperations = true;
           results.success++;
@@ -512,14 +494,12 @@ class ClientService {
   // Find client by email
   async findClientByEmail(email, trainerId) {
     try {
-      const q = query(
-        collection(db, this.collectionName),
-        where('email', '==', email),
-        where('trainerId', '==', trainerId),
-        where('role', '==', 'client')
-      );
+      const q = db.collection(this.collectionName)
+        .where('email', '==', email)
+        .where('trainerId', '==', trainerId)
+        .where('role', '==', 'client');
       
-      const snapshot = await getDocs(q);
+      const snapshot = await q.get();
       
       if (!snapshot.empty) {
         const doc = snapshot.docs[0];

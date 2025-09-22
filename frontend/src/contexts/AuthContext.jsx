@@ -16,6 +16,7 @@ export const AuthProvider = ({ children }) => {
   const [userProfile, setUserProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [authInitialized, setAuthInitialized] = useState(false)
 
   // Initialize auth state
   useEffect(() => {
@@ -26,6 +27,7 @@ export const AuthProvider = ({ children }) => {
       try {
         // Initialize the auth service
         await AuthService.init()
+        setAuthInitialized(true)
         
         // Set up auth state listener
         unsubscribe = AuthService.onAuthStateChange(async (user) => {
@@ -69,6 +71,7 @@ export const AuthProvider = ({ children }) => {
         console.error('Error initializing auth:', error)
         setError(error.message)
         setLoading(false)
+        setAuthInitialized(true) // Mark as initialized even on error
       }
     }
 
@@ -259,6 +262,18 @@ export const AuthProvider = ({ children }) => {
     isClient,
     isAdmin,
     clearError: () => setError(null)
+  }
+
+  // Don't render children until auth is initialized
+  if (!authInitialized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
+          <p className="text-gray-600">Initializing authentication...</p>
+        </div>
+      </div>
+    );
   }
 
   return (

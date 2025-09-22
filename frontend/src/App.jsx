@@ -59,6 +59,20 @@ function App() {
           <Router>
             <div className="App">
               <Routes>
+                {/* Simple fallback route for debugging */}
+                <Route path="/debug" element={
+                  <div className="min-h-screen flex items-center justify-center bg-gray-50">
+                    <div className="text-center">
+                      <h1 className="text-2xl font-bold text-gray-900 mb-4">App Debug Mode</h1>
+                      <p className="text-gray-600 mb-4">If you can see this, the basic app structure is working.</p>
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-500">Check the browser console for any errors.</p>
+                        <p className="text-sm text-gray-500">Firebase config status should be logged above.</p>
+                      </div>
+                    </div>
+                  </div>
+                } />
+                
                 {/* Test route */}
                 <Route path="/test" element={<TestPage />} />
                 
@@ -113,11 +127,11 @@ function App() {
                 <Route path="/demo/responsive" element={<ResponsiveDemo />} />
                 <Route path="/demo/accessibility" element={<AccessibilityDemo />} />
                 
-                {/* Redirect root to test page for now */}
-                <Route path="/" element={<Navigate to="/test" replace />} />
+                {/* Redirect root to debug page for now */}
+                <Route path="/" element={<Navigate to="/debug" replace />} />
                 
                 {/* Catch-all route */}
-                <Route path="*" element={<Navigate to="/test" replace />} />
+                <Route path="*" element={<Navigate to="/debug" replace />} />
               </Routes>
               
               {/* Toast notifications (keeping for backward compatibility) */}

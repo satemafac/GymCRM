@@ -865,11 +865,459 @@
         ],
         "status": "pending",
         "subtasks": []
+      },
+      {
+        "id": 26,
+        "title": "Integrate Phone Number Validation and Formatting",
+        "description": "Implement robust phone number validation and formatting for user profiles, supporting international formats and ensuring compatibility with SMS services.",
+        "details": "Use Google's libphonenumber (v8.13+) for phone number parsing, validation, and formatting. Integrate validation into user profile update flows (backend: Node.js/TypeScript, frontend: React). Ensure all phone numbers are stored in E.164 format. Add real-time validation feedback in the UI. Consider edge cases for country codes and number portability. Use a phone number validation API (e.g., NumVerify or Twilio Lookup) for additional verification.",
+        "testStrategy": "Unit test validation logic with a variety of international numbers. Integration test profile update flows. Manually test edge cases and invalid formats. Automated UI tests for validation feedback.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Integrate libphonenumber for Backend Validation and Formatting",
+            "description": "Implement phone number parsing, validation, and formatting using Google's libphonenumber (v8.13+) in the Node.js/TypeScript backend. Ensure all phone numbers are validated and formatted to E.164 before storage or further processing.",
+            "dependencies": [],
+            "details": "Add libphonenumber-js as a dependency. Create utility functions for parsing, validating, and formatting phone numbers. Integrate these utilities into the user profile update API to enforce E.164 format and reject invalid numbers.\n<info added on 2025-08-27T02:14:32.847Z>\nSuccessfully implemented phone number validation and formatting for the GymCRM messaging system with comprehensive backend and frontend solutions. Created utility files in both environments (backend/src/utils/phoneValidation.js and frontend/src/utils/phoneValidation.js) using libphonenumber-js for E.164 format enforcement, international format support, and SMS compatibility checking. Implemented middleware for API route validation and built a PhoneInput React component with real-time validation feedback. Integrated the complete messaging system with Firestore, including API routes for conversations and messages, frontend services with caching and real-time updates, and a responsive chat interface with proper loading states and error handling. The system now supports real messaging with robust phone number validation, making it ready for SMS integration and production use.\n</info added on 2025-08-27T02:14:32.847Z>",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Integrate libphonenumber for Frontend Validation and Formatting",
+            "description": "Implement phone number parsing, validation, and formatting using libphonenumber in the React frontend. Provide real-time feedback to users as they enter phone numbers.",
+            "dependencies": [],
+            "details": "Use a React phone input component (e.g., react-phone-input-2) integrated with libphonenumber-js for validation. Display validation errors and format numbers in real time as users type. Ensure compatibility with React Hook Form for seamless form handling.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Enforce E.164 Format for Phone Number Storage",
+            "description": "Ensure all phone numbers are stored in E.164 format in the database, regardless of input format.",
+            "dependencies": [
+              "26.1"
+            ],
+            "details": "Update backend logic to convert and validate all phone numbers to E.164 format before saving to the database. Add checks to prevent storage of numbers in any other format.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Integrate Phone Number Validation API for Additional Verification",
+            "description": "Use an external phone number validation API (e.g., NumVerify or Twilio Lookup) to verify phone number existence, carrier, and portability.",
+            "dependencies": [
+              "26.1"
+            ],
+            "details": "Implement API calls in the backend to validate phone numbers after libphonenumber checks. Handle API responses to flag invalid, non-portable, or unreachable numbers. Integrate results into the user profile update flow.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Handle Edge Cases for Country Codes and Number Portability",
+            "description": "Identify and handle edge cases such as missing or ambiguous country codes, number portability, and special international formats.",
+            "dependencies": [
+              "26.1",
+              "26.2"
+            ],
+            "details": "Expand validation logic to detect and resolve ambiguous or missing country codes. Add support for number portability checks using API data. Document and test handling of special cases (e.g., short codes, toll-free numbers, non-geographic numbers).",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Implement Automated and Manual Testing for Phone Number Validation",
+            "description": "Develop comprehensive unit, integration, and UI tests for all phone number validation and formatting logic, including edge cases and error handling.",
+            "dependencies": [
+              "26.1",
+              "26.2",
+              "26.3",
+              "26.4",
+              "26.5"
+            ],
+            "details": "Write unit tests for backend and frontend validation utilities using a variety of international numbers. Create integration tests for profile update flows. Implement automated UI tests for real-time validation feedback. Perform manual testing for edge cases and invalid formats.",
+            "status": "done",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 27,
+        "title": "Implement Phone Number Verification via SMS",
+        "description": "Enable secure phone number verification using SMS codes to ensure user authenticity and compliance.",
+        "details": "Leverage Firebase Authentication's phone number verification or Twilio Verify API for sending and validating one-time codes. Store verification status in user profiles. Ensure rate limiting and anti-abuse measures. Provide clear UI/UX for code entry and error handling. Use HTTPS for all verification endpoints. Log verification attempts for auditability.",
+        "testStrategy": "Automated tests for code generation, delivery, and validation. Simulate failed and successful verifications. Manual testing for UX and edge cases. Security review for abuse prevention.",
+        "priority": "high",
+        "dependencies": [
+          26
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Integrate SMS Code Generation and Delivery",
+            "description": "Implement backend logic to generate and send one-time SMS codes using Firebase Authentication or Twilio Verify API for phone number verification.",
+            "dependencies": [],
+            "details": "Set up Firebase or Twilio credentials, configure phone number authentication in the provider console, and implement code delivery endpoints. Ensure reCAPTCHA or equivalent anti-bot measures are in place for web flows.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Implement Verification Code Validation Logic",
+            "description": "Develop backend endpoints to validate user-submitted SMS codes and confirm phone number ownership.",
+            "dependencies": [
+              "27.1"
+            ],
+            "details": "Handle code verification using provider SDKs, manage verification sessions, and return appropriate responses for valid and invalid codes.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Store and Update Verification Status in User Profiles",
+            "description": "Design and implement logic to persist phone verification status in user profile records.",
+            "dependencies": [
+              "27.2"
+            ],
+            "details": "Update user database schema to include verification status and timestamps. Ensure atomic updates and handle edge cases such as re-verification.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Rate Limiting and Anti-Abuse Protections",
+            "description": "Add backend mechanisms to limit SMS requests and prevent abuse, such as brute-force or spam attacks.",
+            "dependencies": [
+              "27.1"
+            ],
+            "details": "Track request counts per user/IP, enforce cooldown periods, and integrate with provider-level abuse detection features. Log suspicious activity for review.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Develop UI for Code Entry and Verification Flow",
+            "description": "Create frontend components for entering phone numbers, inputting SMS codes, and displaying verification progress.",
+            "dependencies": [
+              "27.1"
+            ],
+            "details": "Design clear forms, feedback messages, and loading states. Ensure accessibility and mobile responsiveness. Integrate with backend endpoints for code delivery and validation.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Implement Error Handling and User Feedback",
+            "description": "Handle and display errors such as invalid codes, expired codes, and SMS delivery failures in the UI.",
+            "dependencies": [
+              "27.5"
+            ],
+            "details": "Map backend error responses to user-friendly messages. Provide retry options and guidance for common issues.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Secure Endpoints and Log Verification Attempts",
+            "description": "Enforce HTTPS for all verification endpoints and implement audit logging for all verification-related actions.",
+            "dependencies": [
+              "27.1",
+              "27.2",
+              "27.3",
+              "27.4"
+            ],
+            "details": "Ensure all endpoints use HTTPS, validate input, and log attempts with relevant metadata (timestamp, user ID, IP). Review logs for compliance and security monitoring.",
+            "status": "done",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 28,
+        "title": "Develop Real-Time Messaging Backend with Firestore and WebSockets",
+        "description": "Build a scalable backend for real-time messaging, supporting message storage, delivery, and conversation management.",
+        "details": "Use Firebase Firestore for message and conversation storage, with proper indexing for efficient queries. Implement real-time updates using Firestore's onSnapshot or integrate Socket.IO (v4+) for advanced WebSocket features if needed. Use Firebase Cloud Functions (Node.js 20+) for backend logic (e.g., message processing, push notification triggers). Design message schema to support text, media, read receipts, and metadata. Ensure GDPR-compliant data handling and retention policies.",
+        "testStrategy": "Integration tests for message send/receive, delivery guarantees, and history retrieval. Load testing for scalability. Security tests for data access rules. Manual tests for edge cases (large messages, media, etc.).",
+        "priority": "high",
+        "dependencies": [
+          27
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design Firestore Message and Conversation Schema",
+            "description": "Define and document the Firestore data models for messages and conversations, including support for text, media, read receipts, and metadata. Ensure the schema is optimized for efficient querying and scalability.",
+            "dependencies": [],
+            "details": "Include fields for sender, recipient(s), timestamps, message content, media URLs, read status, and any required metadata. Plan for indexing strategies to support fast retrieval of recent messages and conversation lists.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Implement Message Storage and Retrieval Logic",
+            "description": "Develop backend logic to store new messages in Firestore and retrieve message history for conversations, ensuring efficient pagination and filtering.",
+            "dependencies": [
+              "28.1"
+            ],
+            "details": "Implement message creation endpoints and query logic for fetching messages by conversation, supporting pagination and filtering by timestamp or read status.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Develop Conversation Management Features",
+            "description": "Implement backend logic for creating, updating, and managing conversations, including participant management and conversation metadata updates.",
+            "dependencies": [
+              "28.1"
+            ],
+            "details": "Support creating new conversations, adding/removing participants, updating conversation titles or avatars, and tracking last message metadata.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Integrate Real-Time Updates with Firestore onSnapshot",
+            "description": "Enable real-time message and conversation updates for clients using Firestore's onSnapshot listeners, ensuring low-latency delivery and efficient subscription management.",
+            "dependencies": [
+              "28.2",
+              "28.3"
+            ],
+            "details": "Set up snapshot listeners for message and conversation collections, handle subscription lifecycle, and optimize for minimal bandwidth and latency.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Implement Advanced Real-Time Features with WebSockets (Socket.IO)",
+            "description": "Integrate Socket.IO (v4+) for advanced real-time messaging features if Firestore's built-in real-time capabilities are insufficient for specific use cases.",
+            "dependencies": [
+              "28.4"
+            ],
+            "details": "Set up a Node.js server with Socket.IO, synchronize message events with Firestore, and ensure consistency between WebSocket and Firestore updates.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Develop Backend Logic with Firebase Cloud Functions",
+            "description": "Implement Cloud Functions (Node.js 20+) for backend processing such as message validation, processing, and triggering downstream events (e.g., notifications).",
+            "dependencies": [
+              "28.2",
+              "28.3"
+            ],
+            "details": "Write functions for message creation, updating read receipts, and handling conversation events. Ensure functions are secure and performant.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Set Up Push Notification Triggers",
+            "description": "Configure Cloud Functions to trigger push notifications via Firebase Cloud Messaging (FCM) when new messages are sent or important conversation events occur.",
+            "dependencies": [
+              "28.6"
+            ],
+            "details": "Implement logic to send notifications to relevant users, handle device registration tokens, and manage notification payloads for different platforms.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Ensure GDPR Compliance and Data Retention Policies",
+            "description": "Design and implement data handling, user consent, and retention policies to ensure GDPR compliance for all stored and processed messaging data.",
+            "dependencies": [
+              "28.1",
+              "28.2",
+              "28.3"
+            ],
+            "details": "Document data flows, implement user data deletion and export features, and enforce retention limits on messages and conversations as required by GDPR.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Conduct Scalability and Load Testing",
+            "description": "Test the backend under high load to ensure scalability, low latency, and reliability of real-time messaging and storage operations.",
+            "dependencies": [
+              "28.2",
+              "28.4",
+              "28.5",
+              "28.6"
+            ],
+            "details": "Simulate concurrent users sending and receiving messages, monitor system performance, and optimize Firestore indexes, Cloud Functions, and WebSocket infrastructure as needed.",
+            "status": "done",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 29,
+        "title": "Build Responsive and Accessible Chat UI Components",
+        "description": "Create modern, reusable chat interface components with accessibility and responsive design for mobile and desktop.",
+        "details": "Use React (v18+) with Material UI (v5+) or Chakra UI for accessible, themeable components. Implement chat bubbles, message lists, input fields, typing indicators, and read receipts. Support dark/light mode using CSS variables or theme providers. Ensure keyboard navigation, ARIA roles, and screen reader compatibility. Use React Context or Redux Toolkit for state management. Integrate loading/error states and optimistic UI updates.",
+        "testStrategy": "Component unit tests (Jest/React Testing Library). Automated accessibility checks (axe-core). Responsive UI tests (Storybook, Cypress). Manual testing on multiple devices and browsers.",
+        "priority": "high",
+        "dependencies": [
+          28
+        ],
+        "status": "done",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design and Implement Chat Bubble Component",
+            "description": "Create reusable chat bubble components for sent and received messages, supporting avatars, timestamps, and message status indicators.",
+            "dependencies": [],
+            "details": "Ensure visual distinction between user and other messages. Support text, emoji, and media. Apply responsive styles for mobile and desktop. Add unit and snapshot tests.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Build Message List and Virtualization",
+            "description": "Develop a scrollable, accessible message list that efficiently renders large numbers of messages using virtualization.",
+            "dependencies": [
+              "29.1"
+            ],
+            "details": "Implement auto-scroll to latest message, keyboard navigation, and ARIA roles. Test with long conversations and verify performance.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Create Chat Input Field with Accessibility",
+            "description": "Implement a chat input component supporting multiline input, emoji picker, file attachments, and accessible labeling.",
+            "dependencies": [],
+            "details": "Ensure keyboard accessibility, ARIA attributes, and screen reader compatibility. Add input validation and error handling. Write unit and accessibility tests.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Typing Indicator Component",
+            "description": "Add a typing indicator that displays when other users are typing, with accessible live region updates.",
+            "dependencies": [
+              "29.2"
+            ],
+            "details": "Use ARIA live regions for screen readers. Animate indicator for visual feedback. Test with multiple users and accessibility tools.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Add Read Receipts and Message Status",
+            "description": "Display read/unread status and delivery indicators for each message, updating in real time.",
+            "dependencies": [
+              "29.1",
+              "29.2"
+            ],
+            "details": "Show visual cues for sent, delivered, and read states. Ensure screen reader announcements for status changes. Test optimistic UI updates.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Integrate Theme and Dark/Light Mode Support",
+            "description": "Enable theme switching and dark/light mode using CSS variables or theme providers from Material UI or Chakra UI.",
+            "dependencies": [],
+            "details": "Ensure all components adapt to theme changes. Provide accessible color contrast. Add tests for theme switching and visual regression.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Ensure Comprehensive Accessibility and Keyboard Navigation",
+            "description": "Audit and enhance all components for ARIA roles, keyboard navigation, and screen reader compatibility.",
+            "dependencies": [
+              "29.1",
+              "29.2",
+              "29.3",
+              "29.4",
+              "29.5",
+              "29.6"
+            ],
+            "details": "Conduct automated and manual accessibility testing. Document keyboard shortcuts and focus management. Fix any accessibility issues found.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Implement State Management, Loading/Error States, and Responsive Design",
+            "description": "Set up React Context or Redux Toolkit for chat state, handle loading and error states, and ensure responsive layout for all components.",
+            "dependencies": [
+              "29.1",
+              "29.2",
+              "29.3",
+              "29.4",
+              "29.5",
+              "29.6"
+            ],
+            "details": "Integrate optimistic UI updates, error boundaries, and loading spinners. Test on various devices and browsers for responsiveness.",
+            "status": "done",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 30,
+        "title": "Enable File and Media Sharing in Messages",
+        "description": "Allow users to share images, documents, and media files securely within chat conversations.",
+        "details": "Integrate Firebase Storage for file uploads. Limit file types and sizes (e.g., images, PDFs, max 10MB). Generate secure, expiring download URLs. Update message schema to reference uploaded files. Add UI for file selection, upload progress, and previews. Sanitize file metadata and scan for viruses (use Cloud Functions with a service like VirusTotal or ClamAV). Ensure accessibility for media content.",
+        "testStrategy": "Automated tests for upload/download flows, file type/size restrictions, and error handling. Manual tests for UI/UX and accessibility. Security review for file handling and storage permissions.",
+        "priority": "medium",
+        "dependencies": [
+          29
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 31,
+        "title": "Implement Push Notifications for New Messages",
+        "description": "Send real-time push notifications to users for new messages and important chat events.",
+        "details": "Use Firebase Cloud Messaging (FCM) for push notifications. Integrate FCM SDK in frontend (web and mobile). Trigger notifications via Cloud Functions on new message writes. Allow users to manage notification preferences. Ensure notifications are actionable and respect privacy (no sensitive content in notification body). Handle notification delivery failures and retries.",
+        "testStrategy": "Automated tests for notification triggers and delivery. Manual tests on supported devices/browsers. Test opt-in/out flows and notification settings. Monitor delivery metrics.",
+        "priority": "medium",
+        "dependencies": [
+          28
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 32,
+        "title": "Add End-to-End Encryption for Messages",
+        "description": "Ensure all messages are end-to-end encrypted to protect user privacy and comply with security requirements.",
+        "details": "Implement client-side encryption using libsodium or the Web Crypto API. Encrypt messages before sending to Firestore; decrypt on client. Store encryption keys securely (e.g., derived from user credentials, never stored in plaintext). Update backend logic to handle encrypted payloads without access to message content. Document encryption model and key management strategy. Ensure compliance with GDPR and data retention policies.",
+        "testStrategy": "Unit and integration tests for encryption/decryption logic. Penetration testing for key leakage and unauthorized access. Manual verification that plaintext messages are never stored or transmitted.",
+        "priority": "high",
+        "dependencies": [
+          28
+        ],
+        "status": "pending",
+        "subtasks": []
+      },
+      {
+        "id": 33,
+        "title": "Establish Message Retention Policies and GDPR Compliance",
+        "description": "Define and enforce message retention, deletion, and export policies to meet GDPR and privacy requirements.",
+        "details": "Implement automated message deletion based on configurable retention periods using scheduled Cloud Functions. Provide users with options to export or delete their message history. Update privacy policy and user agreements. Log all deletion/export actions for auditability. Ensure all data handling aligns with GDPR (right to be forgotten, data portability, etc.).",
+        "testStrategy": "Automated tests for retention/deletion logic. Manual tests for export and user-initiated deletion. Compliance review with legal/privacy experts. Audit log verification.",
+        "priority": "medium",
+        "dependencies": [
+          32
+        ],
+        "status": "pending",
+        "subtasks": []
       }
     ],
     "metadata": {
       "created": "2025-07-15T19:16:00.160Z",
-      "updated": "2025-07-17T00:05:50.043Z",
+      "updated": "2025-08-27T02:36:46.462Z",
       "description": "Tasks for master context"
     }
   }

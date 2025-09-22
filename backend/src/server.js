@@ -7,7 +7,7 @@ const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 // Security middleware
 app.use(helmet());
@@ -50,6 +50,8 @@ app.use('/api/sessions', require('./routes/sessions'));
 app.use('/api/invoices', require('./routes/invoices'));
 app.use('/api/communications', require('./routes/communications'));
 app.use('/api/dashboard', require('./routes/dashboard'));
+app.use('/api/messaging', require('./routes/messaging'));
+app.use('/api/sms-verification', require('./routes/smsVerification'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -1,16 +1,4 @@
 import { db, auth } from '../config/firebase';
-import { 
-  collection, 
-  addDoc, 
-  query, 
-  where, 
-  getDocs, 
-  updateDoc,
-  deleteDoc,
-  doc,
-  getDoc,
-  serverTimestamp
-} from 'firebase/firestore';
 
 // Constants
 const EMAIL_TEMPLATES_COLLECTION = 'emailTemplates';
@@ -26,9 +14,9 @@ export const getEmailTemplates = async () => {
       throw new Error('Trainer must be authenticated to view templates');
     }
 
-    const templatesRef = collection(db, EMAIL_TEMPLATES_COLLECTION);
-    const q = query(templatesRef, where('createdBy', '==', trainer.uid));
-    const snapshot = await getDocs(q);
+    const templatesRef = db.collection(EMAIL_TEMPLATES_COLLECTION);
+    const q = templatesRef.where('createdBy', '==', trainer.uid);
+    const snapshot = await q.get();
 
     return snapshot.docs.map(doc => ({
       id: doc.id,
@@ -47,8 +35,8 @@ export const getEmailTemplates = async () => {
  */
 export const getEmailTemplate = async (templateId) => {
   try {
-    const templateRef = doc(db, EMAIL_TEMPLATES_COLLECTION, templateId);
-    const templateDoc = await getDoc(templateRef);
+    const templateRef = db.collection(EMAIL_TEMPLATES_COLLECTION).doc(templateId);
+    const templateDoc = await templateRef.get();
     
     if (!templateDoc.exists()) {
       throw new Error('Template not found');
@@ -76,14 +64,12 @@ export const getEmailTemplateByType = async (templateType) => {
       throw new Error('Trainer must be authenticated');
     }
 
-    const templatesRef = collection(db, EMAIL_TEMPLATES_COLLECTION);
-    const q = query(
-      templatesRef, 
-      where('type', '==', templateType),
-      where('createdBy', '==', trainer.uid),
-      where('isActive', '==', true)
-    );
-    const snapshot = await getDocs(q);
+    const templatesRef = db.collection(EMAIL_TEMPLATES_COLLECTION);
+    const q = templatesRef
+      .where('type', '==', templateType)
+      .where('createdBy', '==', trainer.uid)
+      .where('isActive', '==', true);
+    const snapshot = await q.get();
 
     if (snapshot.empty) {
       // Return default template if none found
@@ -122,15 +108,15 @@ export const createEmailTemplate = async (templateData) => {
     const template = {
       ...templateData,
       createdBy: trainer.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      createdAt: db.FieldValue.serverTimestamp(),
+      updatedAt: db.FieldValue.serverTimestamp(),
       isActive: templateData.isActive !== undefined ? templateData.isActive : true
     };
 
     console.log('💾 Final template object to save:', template);
     console.log('🗂️ Saving to collection:', EMAIL_TEMPLATES_COLLECTION);
 
-    const docRef = await addDoc(collection(db, EMAIL_TEMPLATES_COLLECTION), template);
+    const docRef = await db.collection(EMAIL_TEMPLATES_COLLECTION).add(template);
     console.log('✅ Document created with ID:', docRef.id);
     
     const result = { id: docRef.id, ...template };
@@ -157,13 +143,13 @@ export const updateEmailTemplate = async (templateId, updateData) => {
       throw new Error('Trainer must be authenticated to update templates');
     }
 
-    const templateRef = doc(db, EMAIL_TEMPLATES_COLLECTION, templateId);
+    const templateRef = db.collection(EMAIL_TEMPLATES_COLLECTION).doc(templateId);
     const updates = {
       ...updateData,
-      updatedAt: serverTimestamp()
+      updatedAt: db.FieldValue.serverTimestamp()
     };
 
-    await updateDoc(templateRef, updates);
+    await templateRef.update(updates);
   } catch (error) {
     console.error('Error updating email template:', error);
     throw error;
@@ -182,8 +168,8 @@ export const deleteEmailTemplate = async (templateId) => {
       throw new Error('Trainer must be authenticated to delete templates');
     }
 
-    const templateRef = doc(db, EMAIL_TEMPLATES_COLLECTION, templateId);
-    await deleteDoc(templateRef);
+    const templateRef = db.collection(EMAIL_TEMPLATES_COLLECTION).doc(templateId);
+    await templateRef.delete();
   } catch (error) {
     console.error('Error deleting email template:', error);
     throw error;

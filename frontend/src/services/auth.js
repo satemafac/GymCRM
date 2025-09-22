@@ -1,16 +1,33 @@
 import { 
-  createUserWithEmailAndPassword,
+  auth, 
+  db, 
+  COLLECTIONS, 
+  AUTH_ERROR_CODES 
+} from '../config/firebase';
+import { 
+  onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
-  updateProfile,
-  onAuthStateChanged,
+  updatePassword,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
   setPersistence,
-  browserLocalPersistence,
-  browserSessionPersistence
+  browserSessionPersistence,
+  browserLocalPersistence
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
-import { auth, db, COLLECTIONS, AUTH_ERROR_CODES } from '../config/firebase';
+import { 
+  doc, 
+  setDoc, 
+  getDoc, 
+  updateDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+  serverTimestamp
+} from 'firebase/firestore';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000; // 1 second
@@ -51,6 +68,7 @@ class AuthService {
         // Handle Firebase configuration errors
         if (!auth) {
           console.error('Firebase auth not initialized');
+          console.warn('⚠️ Continuing without Firebase auth');
           this.initialized = true;
           resolve(null);
           return;
@@ -148,7 +166,7 @@ class AuthService {
       const user = userCredential.user;
       
       // Update user profile
-      await updateProfile(user, {
+      await user.updateProfile({
         displayName: userData.name
       });
       
@@ -185,14 +203,12 @@ class AuthService {
       
       // If there's an invitation token, validate it first
       if (userData.invitationToken) {
-        const invitationsRef = collection(db, COLLECTIONS.INVITATIONS);
-        const q = query(
-          invitationsRef,
-          where('token', '==', userData.invitationToken),
-          where('status', '==', 'pending')
-        );
-        
-        const snapshot = await getDocs(q);
+              const invitationsRef = collection(db, COLLECTIONS.INVITATIONS);
+      const q = query(invitationsRef,
+        where('token', '==', userData.invitationToken),
+        where('status', '==', 'pending'));
+      
+      const snapshot = await getDocs(q);
         if (snapshot.empty) {
           throw new Error('invalid-invitation');
         }
@@ -218,7 +234,7 @@ class AuthService {
       const user = userCredential.user;
       
       // Update user profile
-      await updateProfile(user, {
+      await user.updateProfile({
         displayName: `${userData.firstName} ${userData.lastName}`.trim()
       });
       
@@ -256,11 +272,9 @@ class AuthService {
       // If this was an invited registration, update the invitation and link to trainer
       if (userData.invitationToken) {
         const invitationsRef = collection(db, COLLECTIONS.INVITATIONS);
-        const q = query(
-          invitationsRef,
+        const q = query(invitationsRef,
           where('token', '==', userData.invitationToken),
-          where('status', '==', 'pending')
-        );
+          where('status', '==', 'pending'));
         
         const snapshot = await getDocs(q);
         const invitationDoc = snapshot.docs[0];
@@ -270,7 +284,8 @@ class AuthService {
         clientProfileData.trainerId = invitation.invitedBy;
         
         // Update invitation status
-        await updateDoc(doc(invitationsRef, invitationDoc.id), {
+        const invitationDocRef = doc(db, COLLECTIONS.INVITATIONS, invitationDoc.id);
+        await updateDoc(invitationDocRef, {
           status: 'accepted',
           clientId: user.uid,
           acceptedAt: new Date().toISOString()
@@ -363,8 +378,8 @@ class AuthService {
   async createUserProfile(uid, userData) {
     try {
       return await retryOperation(async () => {
-        const userRef = doc(db, COLLECTIONS.USERS, uid);
-        await setDoc(userRef, userData);
+              const userRef = doc(db, COLLECTIONS.USERS, uid);
+      await setDoc(userRef, userData);
         return userData;
       });
     } catch (error) {
@@ -377,8 +392,8 @@ class AuthService {
   async getUserProfile(uid) {
     try {
       return await retryOperation(async () => {
-        const userRef = doc(db, COLLECTIONS.USERS, uid);
-        const userDoc = await getDoc(userRef);
+              const userRef = doc(db, COLLECTIONS.USERS, uid);
+      const userDoc = await getDoc(userRef);
         
         if (userDoc.exists()) {
           return { id: userDoc.id, ...userDoc.data() };

@@ -1,14 +1,22 @@
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
+import { finalizeSignup } from '@/lib/finalize-signup'
 import { signOut } from '@/app/actions/auth'
 import { InviteClientForm } from '@/components/invite-client-form'
+import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
 
 // Minimal role-aware landing for Phase 0 — the real trainer/client shells land in the
 // app-shell step. Its job here is to prove the auth + tenant + role chain works.
 export default async function DashboardPage() {
-  const ctx = await getSessionContext()
+  let ctx = await getSessionContext()
   if (!ctx) redirect('/login')
+
+  // Catch any pending signup intent that the confirmation flow didn't finish.
+  if (!ctx.active) {
+    await finalizeSignup()
+    ctx = (await getSessionContext()) ?? ctx
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-16">
@@ -27,11 +35,12 @@ export default async function DashboardPage() {
           </>
         ) : (
           <>
-            <h1 className="text-2xl font-medium text-fg">No workspace yet</h1>
-            <p className="mt-2 text-muted">
-              You don&apos;t belong to a training workspace. If your trainer invited you, open the
-              invite link they sent. Otherwise, ask them to add you.
+            <h1 className="text-2xl font-medium text-fg">Set up your workspace</h1>
+            <p className="mb-6 mt-2 text-muted">
+              Name your training business to get started. (Joining as a client? Open the invite link
+              your trainer sent instead.)
             </p>
+            <CreateWorkspaceForm />
           </>
         )}
 

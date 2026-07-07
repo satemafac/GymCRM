@@ -6,7 +6,8 @@ import { config } from 'dotenv'
 config({ path: '.env.local' })
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+const anon = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)!
 
 function client() {
   return createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } })

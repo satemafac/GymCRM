@@ -1,9 +1,7 @@
 import { createBrowserClient } from '@supabase/ssr'
+import { supabaseUrl, supabasePublicKey } from './config'
 
-// Browser-side Supabase client (anon key). RLS enforces access.
+// Browser-side Supabase client (publishable/anon key). RLS enforces access.
 export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-  )
+  return createBrowserClient(supabaseUrl, supabasePublicKey)
 }

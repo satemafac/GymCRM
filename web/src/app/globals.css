@@ -1,26 +1,27 @@
 @import "tailwindcss";
 
 /*
-  Dark-first brand theme (Untapped Potential). Placeholder palette — swap the brand
-  colors once real assets land (PRD open item). The app is dark-only by design.
+  Brand theme — Untapped Potential. Palette lifted from untappedpotential.fit:
+  near-black canvas, neon green primary (#73DB00), cyan accent (#00D9E8), white/gray text.
+  Dark-only by design; the site (and this app) use Geist.
 */
 @theme {
-  --color-canvas: #0a0b0d;
-  --color-card: #121417;
-  --color-elevated: #1a1d21;
-  --color-border: #262a30;
-  --color-border-strong: #363b42;
+  --color-canvas: #0d0d0d;
+  --color-card: #161616;
+  --color-elevated: #1e1e1e;
+  --color-border: #2a2a2a;
+  --color-border-strong: #3a3a3a;
 
-  --color-fg: #f2f4f5;
-  --color-muted: #a9b0b8;
+  --color-fg: #fafafa;
+  --color-muted: #9ca3af;
   --color-subtle: #6b7280;
 
-  --color-brand: #00e08a;
-  --color-brand-foreground: #04140d;
-  --color-accent: #3b9dff;
+  --color-brand: #73db00;
+  --color-brand-foreground: #0d0d0d;
+  --color-accent: #00d9e8;
 
-  --color-danger: #ff5c5c;
-  --color-success: #00e08a;
+  --color-danger: #ef4444;
+  --color-success: #73db00;
   --color-warning: #ffb020;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;

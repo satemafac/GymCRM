@@ -375,5 +375,11 @@ dev-debug.log
 
 # Task files
 # tasks.json
-# tasks/ 
+# tasks/
 .gstack/
+
+# Claude Code local state
+.claude/
+
+# Installed agent skills (reinstall via `npx skills install`; recorded in skills-lock.json)
+.agents/

@@ -4,7 +4,7 @@ import { supabaseUrl, supabasePublicKey } from './config'
 
 // Refreshes the Supabase session on every request and guards app routes.
 // Public routes: /, /login, /signup, /forgot-password, /invite/*, /auth/*, and static assets.
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/invite', '/auth', '/api/webhooks', '/api/cron']
+const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/api/webhooks', '/api/cron']
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })

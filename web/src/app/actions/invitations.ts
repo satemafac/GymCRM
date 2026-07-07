@@ -65,14 +65,19 @@ export async function acceptInvite(_prev: ActionState, formData: FormData): Prom
   if (invite.status !== 'pending') return { error: `Invitation is ${invite.status}` }
   if (new Date(invite.expires_at) < new Date()) return { error: 'Invitation expired' }
 
+  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
   const { data: signUp, error: signUpError } = await supabase.auth.signUp({
     email: invite.email,
     password: parsed.data.password,
-    options: { data: { full_name: parsed.data.fullName } },
+    options: {
+      emailRedirectTo: `${origin}/auth/callback`,
+      // Carried so the join completes after email confirmation (callback / first login).
+      data: { full_name: parsed.data.fullName, pending_invite_token: parsed.data.token },
+    },
   })
   if (signUpError) return { error: signUpError.message }
   if (!signUp.session) {
-    // Confirmations on (prod): they confirm, then accept on first login.
+    // Confirmations on (prod): they confirm, then the join runs via the callback.
     redirect('/check-email')
   }
 

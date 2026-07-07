@@ -2,10 +2,13 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { finalizeSignup } from '@/lib/finalize-signup'
 import { signInSchema, signUpTrainerSchema, emailSchema } from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 export type ActionState = { error?: string } | undefined
+
+const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
 export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = signInSchema.safeParse({
@@ -16,7 +19,14 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword(parsed.data)
-  if (error) return { error: error.message }
+  if (error) {
+    if (/not confirmed|confirm/i.test(error.message)) {
+      return { error: 'Please confirm your email first — check your inbox for the confirmation link.' }
+    }
+    return { error: error.message }
+  }
+
+  await finalizeSignup() // safety net if the tenant/invite wasn't set up yet
 
   const next = (formData.get('next') as string) || '/dashboard'
   redirect(next)
@@ -35,22 +45,25 @@ export async function signUpTrainer(_prev: ActionState, formData: FormData): Pro
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: { data: { full_name: parsed.data.fullName } },
+    options: {
+      emailRedirectTo: `${siteUrl()}/auth/callback`,
+      data: {
+        full_name: parsed.data.fullName,
+        pending_tenant_name: parsed.data.businessName,
+        pending_tenant_slug: slugify(parsed.data.businessName),
+      },
+    },
   })
   if (error) return { error: error.message }
 
-  // With email confirmations off (local dev) a session exists immediately; create the tenant now.
+  // Email confirmation off -> session now: finish setup and go in.
   if (data.session) {
-    const { error: rpcError } = await supabase.rpc('create_tenant', {
-      _name: parsed.data.businessName,
-      _slug: slugify(parsed.data.businessName),
-      _branding: { theme: 'dark' },
-    })
-    if (rpcError) return { error: `Account created but tenant setup failed: ${rpcError.message}` }
+    await finalizeSignup()
     redirect('/dashboard')
   }
 
-  // Confirmations on (prod): finish tenant setup after the user confirms + first login.
+  // Email confirmation on -> no session yet. Tenant is created after they confirm
+  // (via the callback / first login). Tell them to check their email.
   redirect('/check-email')
 }
 
@@ -68,9 +81,8 @@ export async function requestPasswordReset(
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 
   const supabase = await createClient()
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/auth/callback?next=/account/password`,
+    redirectTo: `${siteUrl()}/auth/callback?next=/account/password`,
   })
   if (error) return { error: error.message }
   redirect('/check-email')

@@ -3,12 +3,11 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { finalizeSignup } from '@/lib/finalize-signup'
+import { getOrigin } from '@/lib/origin'
 import { signInSchema, signUpTrainerSchema, emailSchema } from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 export type ActionState = { error?: string } | undefined
-
-const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
 export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = signInSchema.safeParse({
@@ -46,7 +45,7 @@ export async function signUpTrainer(_prev: ActionState, formData: FormData): Pro
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
-      emailRedirectTo: `${siteUrl()}/auth/callback`,
+      emailRedirectTo: `${await getOrigin()}/auth/callback`,
       data: {
         full_name: parsed.data.fullName,
         pending_tenant_name: parsed.data.businessName,
@@ -82,7 +81,7 @@ export async function requestPasswordReset(
 
   const supabase = await createClient()
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${siteUrl()}/auth/callback?next=/account/password`,
+    redirectTo: `${await getOrigin()}/auth/callback?next=/account/password`,
   })
   if (error) return { error: error.message }
   redirect('/check-email')

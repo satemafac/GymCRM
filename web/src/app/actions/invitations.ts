@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
+import { getOrigin } from '@/lib/origin'
 import { sendInviteEmail } from '@/lib/email'
 import { inviteSchema, acceptInviteSchema } from '@/lib/validators'
 
@@ -32,7 +33,7 @@ export async function createInvite(_prev: ActionState, formData: FormData): Prom
     .single()
   if (error) return { error: error.message }
 
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+  const origin = await getOrigin()
   const result = await sendInviteEmail({
     to: parsed.data.email,
     tenantName: ctx.active.tenants?.name ?? 'your trainer',
@@ -65,7 +66,7 @@ export async function acceptInvite(_prev: ActionState, formData: FormData): Prom
   if (invite.status !== 'pending') return { error: `Invitation is ${invite.status}` }
   if (new Date(invite.expires_at) < new Date()) return { error: 'Invitation expired' }
 
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+  const origin = await getOrigin()
   const { data: signUp, error: signUpError } = await supabase.auth.signUp({
     email: invite.email,
     password: parsed.data.password,

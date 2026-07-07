@@ -2,6 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Product Documentation (read first for product decisions)
+
+- `docs/PRD.md` — requirements v2.0 (2026-07-03), prioritized P0–P2 with non-goals; the source of truth for scope
+- `docs/roadmap.md` — the north-star product roadmap: features, phases, UX, technical priorities, business/retention/scale capabilities
+- `docs/build-phases.md` — tactical engineering companion to the roadmap: phases mapped onto the codebase with exit criteria
+- `docs/market-research.md` — verified competitive analysis (My PT Hub, Acuity, Trainerize, TrueCoach, Everfit, PT Distinction + landscape)
+- `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
+- `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
+- `docs/data-model.md` — Firestore schema (predates the PRD v2.0 multi-tenant redesign; update during Phase 0)
+
+Raw client-provided competitor captures (screenshots + strategy PDF) live outside the repo at `/Volumes/Developing/GymCRM Competitor Captures/`.
+
 ## Development Commands
 
 ### Starting the Development Environment

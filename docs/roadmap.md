@@ -1,0 +1,264 @@
+# Product Roadmap — Hybrid Trainer Platform
+
+**Version 1.0 — 2026-07-06** · Working title: *Untapped Potential* (app name TBD — see [PRD §6](PRD.md))
+
+This is the north-star roadmap: what we're building, in what order, and why each piece wins. It ties together the [client meeting](../CLAUDE.md), the [market research](market-research.md), the [UX teardown](competitor-ux-notes.md) of My PT Hub/Vagaro, and the live account walkthroughs. It is the strategic layer; [build-phases.md](build-phases.md) is the tactical engineering companion (same phase numbering, with per-phase exit criteria). Scope authority remains [PRD.md](PRD.md).
+
+---
+
+## 1. North star
+
+**Build the hybrid personal trainer's own platform** — one branded, installable app that runs both sides of a modern training business: in-person session scheduling with package credits, and online coaching with programmed workouts and accountability check-ins. Owned outright, not rented from a SaaS vendor.
+
+The market research proved this intersection is unserved. Coaching platforms (Trainerize, TrueCoach, Everfit, My PT Hub, PT Distinction) have weak-to-no appointment booking; schedulers (Acuity, Square, Vagaro) have zero coaching features. A trainer running both sides today pays for 2–3 tools ($90–216/mo), gives clients 2–3 logins, and *still* can't get approval-gated booking, per-location links, or automated credit forfeiture. We deliver that combination in a single owned PWA.
+
+**Who we're building for first:** Terrence — trains in Frederick, MD and Vienna, VA; in-person now, scaling into $500–2,000/mo online/hybrid packages. Everything below is validated against his real workflow. The architecture is multi-tenant from day one so the same platform can later serve other trainers under their own branding.
+
+### The five wedges (a combination no competitor offers)
+
+1. **Approval-gated client booking** — clients request, the trainer approves. Absent from all six researched platforms.
+2. **Fully automated session-credit lifecycle** — buy → deduct on booking → refund on timely cancel → forfeit on late-cancel/no-show. Every competitor leaves at least one step manual.
+3. **Multi-location booking links inside a coaching app** — a Maryland calendar and a Virginia calendar, each with its own shareable link. Scheduler-only territory today.
+4. **Real mass email to grouped client lists** — the sub-$100 coaching tier only does in-app push.
+5. **PWA delivery** — installable, offline-tolerant, owned. Branded native apps rent for $99–275/mo across competitors; ours has no per-month platform rent and no app-store gatekeeping.
+
+---
+
+## 2. What trainers actually need (jobs-to-be-done → our answer)
+
+The roadmap is organized around the real jobs a trainer does, each grounded in the meeting and the research. This is the demand we're building against.
+
+| The trainer's job | The pain today | What we deliver | Phase |
+|---|---|---|---|
+| **Manage clients** | Client data scattered across Acuity, spreadsheets, texts | One client record: profile, goals, injuries, packages, programs, check-ins, history | 0–1 |
+| **Schedule sessions** | Acuity killed its client app (Feb 2026) — clients can't see appointments or sessions left; no approval control | Client-visible calendar, request→approve flow, per-location links, block-outs, Google Calendar feed | 1 |
+| **Get paid & track packages** | Manual spreadsheet credit tallies; Square bolted to Acuity; loses one, loses both | Stripe packages + subscriptions, automated credit ledger, sessions-remaining always visible | 1 |
+| **Deliver workouts** | My PT Hub's 8,000-exercise library can't be hidden; supersets can't reorder | Curated 127-exercise library, superset pairings that reorder, one video link each | 2 |
+| **Track progress** | No structured way to see actuals vs prescribed, or trend weight/photos | Actuals logging per set, progress history, check-in metrics feeding one timeline | 2 |
+| **Drive accountability** *(his #1)* | Between sessions, clients drift; it's all on him | Recurring check-ins (food/activity/photos/notes both ways), reminders, overdue triage | 2 |
+| **Communicate** | No way to email "all Maryland clients" at once | Tag/group clients, one-click mass email (free), transactional SMS/push | 3 |
+| **Sell & acquire** | No place to sell $10–50 programs; growth is all DMs | Paywalled program sales, public booking pages, TikTok-funnel-ready links | 3 |
+| **Retain clients** | Retention is manual effort and memory | Accountability engine, streaks, renewal radar, progress a client can see | 2–3 |
+| **Scale the business** | In-person hours cap income; online is where the money is | Async online coaching leverage, automation, later multi-tenant SaaS | 2–4 |
+
+---
+
+## 3. Product principles
+
+These are the tenets that make us better, not just cheaper. Every design and build decision defers to them.
+
+1. **Client-facing visibility is first-class.** The thing Acuity's shutdown broke — a client seeing her appointments and sessions-remaining on her phone — is our home screen. We optimize the client experience first; the trainer side can stay lean.
+2. **Reliability is a feature.** The category's worst reviews are lost workout logs and mid-session crashes. Our workout logging is offline-tolerant and **never loses a set**.
+3. **One credit currency.** My PT Hub confusingly runs parallel "Sessions" and "Credits" balances. We have exactly one ledger with typed transactions — no ambiguity about what pays for what.
+4. **Curated, not bloated.** Seed only his 127 exercises. No unhideable stock library, ever. Less is the feature.
+5. **Owned and branded.** Dark theme matching his site, zero vendor chrome, no "Upgrade Now" upsells, never label a client "Customer." His business, his brand, his data.
+6. **No busywork, no lock-in.** Automate the credit lifecycle so he never touches a spreadsheet. When multi-tenant arrives: flat pricing, no add-on sprawl, no payment skim, own-Stripe.
+7. **Design for the phone in the gym.** PWA, mobile-first, big tap targets, one-exercise-at-a-time logging, installable to the home screen.
+
+---
+
+## 4. Core feature set
+
+The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = fast-follow after MVP, **P2** = post-launch. Each notes how we beat the competition.
+
+### 4.1 Client management & onboarding (P0)
+- Invite-driven or self-signup from a booking/program link (invitation flow already built).
+- Profile: name, phone, email, gender, age, height, weight, goals, limitations/injury history, training frequency, client type (in-person / virtual / hybrid). No address or preferred-times (his explicit call).
+- One unified client record surfacing packages, credits, programs, check-ins, and progress in one place.
+- **Edge over competitors:** a single record spanning scheduling *and* coaching — neither the schedulers nor the coaching apps have both.
+
+### 4.2 Scheduling & booking (P0)
+- Multiple **location calendars** (Frederick / Virginia), each with its own shareable booking link and independent availability.
+- **Request → trainer approval** flow (approve/decline with note); trainer-created bookings skip approval. Block-out times; real-time availability; min-notice and cancellation-cutoff policies.
+- Client sees upcoming + past appointments and **sessions remaining**.
+- **Google Calendar** visibility via a per-trainer iCal feed (Acuity-style); two-way API sync is P2.
+- **Edge:** approval-gated booking + multi-location links exist in no competitor coaching app.
+
+### 4.3 Packages, credits & payments (P0)
+- Package products (N sessions for $X) via Stripe Checkout; recurring **subscriptions** with auto-billing.
+- **Credit ledger** with a full state machine: purchase → deduct on booking → restore on timely cancel → forfeit on late-cancel/no-show (trainer override), with configurable policy window and manual adjustments (comps, legacy imports).
+- Balance always visible: a **sessions-remaining ring** on the client home and inside the booking flow.
+- Legacy Acuity balances importable at launch.
+- **Edge:** the industry's first fully-automated credit lifecycle; Everfit's ledger design + Trainerize's cancellation logic, wired to client-initiated booking that neither supports.
+
+### 4.4 Workout programming & delivery (P0)
+- **Curated exercise library** seeded from his 127-exercise list (6 categories); each exercise carries name, category/muscle group, equipment, one **YouTube video link** (auto-suggest + manual paste), and cues. "Create/Custom" for additions; recently/frequently-used accelerators.
+- **Workout builder**: prescribed sets × reps × weight, with **rep ranges** (min/max) and a **per-exercise metric template** (strength = weight/reps/rest; cardio = time/incline/speed; isometric = work-time; bodyweight = reps). **Supersets as reorderable A1/A2 groups** — beating My PT Hub, which groups by checkbox but can't reorder.
+- **Client workout player** (designed better than any competitor's): one-exercise-at-a-time, prescribed values pre-filled to edit into **actuals** per set, last-session performance inline, inline video, rest timer, superset navigation, and **offline-queued logging** that never loses a set.
+- **Edge:** TrueCoach's loved builder ergonomics + a curated library + reorderable supersets + reliable offline logging — no single competitor has all four.
+
+### 4.5 Progress tracking & check-ins — the accountability engine (P0, his #1)
+- Trainer-defined **check-in forms** (text, number, scale, yes/no, photo), recurring schedules, no question cap.
+- A check-in is a first-class object with a **two-way timeline**: submission + photos + trainer reply + notes.
+- **Reminders** (push + email) for check-ins, weigh-ins, and tasks; missed ones flagged.
+- Trainer **Inbox / Overdue** triage queues; compliance/streak indicators.
+- Progress history (weight, photos, measurements) accumulates on the client profile — charts open straight to data, never a "pick a report type" gate.
+- **Edge:** beats Trainerize's 10-question/no-photo cap; surfaces the accountability triage My PT Hub buried.
+
+### 4.6 Communication (P1)
+- **Mass email** to tag/group-segmented lists ("all Maryland clients") over SendGrid — a genuine differentiator in the sub-$100 tier. Template manager already built.
+- Transactional SMS (Twilio) for booking approvals/reminders; in-app + push notifications for requests, approvals, check-in nudges.
+- **Edge:** real segmented email where competitors only do in-app broadcast.
+
+### 4.7 Program & content sales (P1)
+- One-off "cookie-cutter" programs at $10–50 behind a Stripe paywall: public product page → Checkout → auto-provisioned account + program. Draft/publish with preview.
+- **Edge:** self-serve public checkout for digital products, feeding the same payment history — a gap in TrueCoach and PT Distinction.
+
+### 4.8 Trainer dashboard & business ops (P0→P1)
+- Today's schedule, booking-request inbox, check-in compliance, and a **"running low" radar** (clients at ≤2 credits or packages expiring in 7/14 days → one-tap renewal nudge).
+- Basic revenue/session reporting (P1).
+- **Edge:** the renewal radar turns retention from memory into a worklist.
+
+### 4.9 Nutrition (P2)
+- Meal plans with food-database macro auto-lookup (USDA FoodData Central or Nutritionix), targets on the profile, food logging folded into check-ins. Deprioritized in the meeting but present in his written top desires — revisit at each sync.
+
+### 4.10 Multi-tenant / white-label platform (P2)
+- Self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing, tenant admin. The SaaS play (see §8.4).
+
+---
+
+## 5. Phased development plan
+
+Timeline assumes the part-time build cadence (~$300/mo engagement, ~$4–5K total incl. maintenance). MVP target 2–3 months; production rollout during his slow season (mid-August 2026 onward). Client sync every ~2 weeks. Each phase names the **business capability** it unlocks, not just the features.
+
+### Phase 0 — Foundation & re-architecture · ~2 weeks
+**Goal:** do the multi-tenant surgery once, before wiring any feature.
+- Tenant scoping on every collection; Firestore security rules rewritten per-tenant; branding (dark theme, logo, colors).
+- PWA shell (manifest, service worker, install, offline write-queue plumbing).
+- Stripe wiring (test mode) + webhook scaffold; onboarding profile fields; data-model alignment.
+**Business capability unlocked:** none client-facing yet — but every later phase is cheaper and the multi-tenant future is free. **Exit:** existing auth/invite/messaging work under tenant scoping; PWA installs; test charge succeeds.
+
+### Phase 1 — Scheduling + credits engine · ~3–4 weeks → *replaces Acuity + Square*
+**Goal:** fix the live pain for the in-person clients he has today, and build the Stripe plumbing every later phase reuses.
+- Location calendars + shareable links; request→approve booking; credit ledger + state machine; packages + subscriptions via Stripe; client portal (appointments, sessions-remaining, request UI); trainer calendar + request inbox; Google Calendar feed; legacy credit import.
+**Business capability unlocked:** automated recurring revenue; end of spreadsheet credit-tracking; clients can self-serve their schedule and balance. **Retention lever:** sessions-remaining visibility + renewal radar. **Exit:** a real client buys a package, books, cancels (credit restored), no-shows (forfeited) — all without the trainer touching a spreadsheet; he cancels Acuity + Square.
+
+### Phase 2 — Coaching core · ~3–4 weeks → *replaces My PT Hub; his #1 & #2 wants* → **≈ MVP**
+**Goal:** the online-coaching engine that unlocks $500–2,000/mo packages.
+- Exercise library (127-seed import + YouTube linking); workout builder (metric templates, rep ranges, reorderable supersets); client **workout player** (offline actuals logging, pre-filled prescriptions, inline video, rest timer); check-in forms + two-way timeline + reminders + Inbox/Overdue; progress history.
+**Business capability unlocked:** he can sell and deliver full online/hybrid coaching. **Retention lever:** the accountability engine — the core reason clients stay and get results. **Exit:** a full online loop — assign program → client logs actuals (incl. offline) → checks in with photo → trainer replies — end-to-end on the PWA.
+
+**MVP = Phases 0–2, ~8–10 weeks, landing September–early October 2026** — inside the 2–3-month expectation, launched in slow season.
+
+### Phase 3 — Growth features · ~2–3 weeks
+**Goal:** acquisition and communication leverage.
+- Client tags/groups + mass email composer; one-off program sales (public page → Checkout → auto-provision); notification polish; basic revenue/session reporting.
+**Business capability unlocked:** a public acquisition funnel (program sales + booking links for his TikTok audience) and one-to-many client communication.
+
+### Phase 4 — Scale · post-launch
+**Goal:** deepen the product and open the SaaS opportunity.
+- Nutrition + macro lookup; **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin); two-way Google Calendar sync; advanced analytics.
+**Business capability unlocked:** recurring revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
+
+---
+
+## 6. User experience blueprint
+
+The UX is drawn directly from the [18 design directives](competitor-ux-notes.md) — copy what My PT Hub does well, fix what it does badly, avoid vendor bloat.
+
+### Client PWA — five destinations, today-first
+- **Home:** never empty. Today's Workout, due Check-In, Next Session, and the **sessions-remaining ring**. When nothing's due, a next-action prompt ("Request your next session — 4 credits left"), never a bare empty state.
+- **Workouts:** clean list with real completion state and a "New" badge; opening one launches the **player** — one exercise at a time, prescribed values pre-filled as editable actuals, deviation shown green/red, inline video, rest timer, bracketed A1/A2 superset navigation, offline-safe.
+- **Check-Ins:** Pending vs History; pill-toggle and photo inputs; charts open straight to data.
+- **Book:** agenda list + "Request a session" + credit ring; location picker filters availability; requests go to the approval queue.
+- **Account:** profile, packages/credits, messages, settings, installable-app prompt.
+- **Style:** one coherent **dark theme** matching his brand; single high-contrast primary CTA per screen; US date + imperial units; zero vendor chrome.
+
+### Trainer portal — six-item nav, lean by design
+- **Dashboard:** today's schedule, booking-request inbox, check-in compliance, and the running-low renewal radar.
+- **Clients / Workouts / Calendar / Check-Ins / Packages** — the six that matter. Exercises live inside the workout builder, not as separate nav. No Programs module in v1 (his own usage proved it unnecessary).
+- Builders show a **live phone-frame preview** of what the client will see.
+- Trainer-side can stay simple: he's happy keeping his Google Sheet for *planning*; the product must nail client-side *delivery and logging*.
+
+### Signature flows to get right
+1. **Book → approve → credit deducts** (the wedge): request notification → one-tap approve/decline → ledger updates → client sees it.
+2. **Assign → log → check-in → reply** (the retention loop): the full online-coaching cycle, offline-tolerant.
+3. **Buy package → credits appear → book against them** (the money loop): Stripe Checkout → ledger batch → visible balance.
+
+---
+
+## 7. Technical priorities
+
+Stack: React 18 + Vite PWA, Node/Express, Firebase (Firestore + Auth), Stripe, SendGrid, Twilio. Priorities in order:
+
+1. **Multi-tenancy from day one.** Every domain collection carries `tenantId`; security rules enforce isolation; v1 runs one active tenant. Doing this in Phase 0 makes the SaaS future free and avoids a painful retrofit.
+2. **Offline-tolerant workout logging.** The "never lose a set" principle: optimistic UI + a local write queue (IndexedDB) that syncs to Firestore on reconnect. Scoped to workout logs, not a full offline app.
+3. **Flexible exercise/prescription schema.** Per-exercise **metric templates** (not a fixed sets×reps×weight everywhere) and prescriptions supporting fixed reps *or* rep ranges — a direct finding from the live walkthrough.
+4. **One credit ledger.** Typed transactions `{purchased, gifted, deducted, restored, forfeited, adjusted}`, batch expiry, deduct-soonest-first, full audit trail. Subscriptions grant a batch each cycle through the same code path.
+5. **Payments.** Stripe Checkout + subscriptions now; Stripe **Connect** at multi-tenant. Webhooks are the source of truth for payment/credit state.
+6. **Notifications.** Push (PWA) + email (SendGrid) + transactional SMS (Twilio), on one reminder engine shared by check-ins, weigh-ins, tasks, and bookings.
+7. **Data-sensitive by design.** Health data (weight, photos, injury history) drives strict per-tenant, per-role Firestore rules and considered retention/consent — flag privacy early.
+8. **Performance.** React Query caching, lazy/code-split routes, indexed queries, compression. The PWA must feel instant on a phone.
+
+New collections (detailed in [data-model.md](data-model.md), rewritten in Phase 0): `tenants`, `packages`, `creditLedger`, `bookingRequests`, `checkInForms`, `checkIns`, `exercises`, `programs`, `workouts`, `workoutLogs`, `products`, plus `tenantId` on existing collections and client `tags`.
+
+---
+
+## 8. Business capabilities & growth
+
+### 8.1 Revenue & payments
+Packages, recurring subscriptions, and one-off program sales through Stripe, with the automated credit ledger removing the manual reconciliation that eats his time today. When multi-tenant: **own-Stripe, no payment skim** — TrueCoach's 5% and Everfit's markup are loudly resented and a stated selling point to undercut.
+
+### 8.2 Retention (the product's job, not the trainer's)
+Retention is engineered into the product so it doesn't depend on his memory or effort:
+- **Accountability engine** — recurring check-ins keep clients engaged between sessions (his #1, and the reason online clients get results and stay).
+- **Sessions-remaining visibility** — the feature Acuity's shutdown removed; keeps clients aware and re-purchasing.
+- **Streaks & compliance** — visible progress motivates continuation.
+- **Renewal radar** — the trainer gets a worklist of clients running low, turning churn-prevention into one tap.
+- **Progress history** — a client who can *see* her weight trend and PRs is a client who renews.
+- **Milestone auto-messages** (pre-enabled, humane send windows) — celebrate 1st/5th/10th/25th logged workout.
+
+### 8.3 Acquisition & scale
+- **Online-coaching leverage** — async delivery + check-ins let him serve many more clients than in-person hours allow; this is where the $10K/mo online-coach economics live.
+- **Public funnel** — paywalled program sales and shareable per-location booking links, ready for the TikTok audience he plans to build (his stated first-client channel).
+- **Automation** — the credit lifecycle, reminders, and milestone messages run without him.
+
+### 8.4 The multi-tenant SaaS opportunity
+Architected in from day one, switched on in Phase 4. The platform he owns becomes an asset he can rent to other trainers under their own branding. Market-validated pricing (see [market research §7](market-research.md)):
+- **$39–49/mo flat, unlimited clients**, deliberately anti-add-on (add-on sprawl and per-client tier jumps are the top documented churn drivers across competitors).
+- A **branded-PWA tier at $79–99/mo** undercuts the cheapest true white-label (Kahunas $99) while shipping in days, not the 4–6 weeks an app-store white-label needs.
+- **No payment skim** as a headline differentiator.
+
+---
+
+## 9. Success metrics
+
+| Phase | What "working" looks like |
+|---|---|
+| 0 | PWA installs on a phone; test charge succeeds; existing features work tenant-scoped |
+| 1 | Zero "how many sessions do I have left?" texts; he cancels Acuity + Square; no double-bookings; credit lifecycle fully automated |
+| 2 | A client completes assign→log→check-in→reply unassisted; a set is never lost, even offline in a gym basement; he cancels My PT Hub |
+| 3 | He emails a location group in one action; a program sells and auto-provisions without him |
+| 4 | A second trainer onboards under their own branding and pays a subscription |
+
+North-star outcome: he runs his entire business — in-person *and* online — on one owned app, and cancels every third-party subscription.
+
+---
+
+## 10. Risks & open decisions
+
+| Risk / open item | Handling |
+|---|---|
+| Multi-tenant complexity delays visible progress | Phase 0 strictly time-boxed to 2 weeks; single-tenant shortcuts allowed where cheap to lift later, as long as data is scoped |
+| Offline logging is genuinely hard | Scope = queued writes + optimistic UI for workout logs only, not a full offline app |
+| Busy season limits his feedback (through ~mid-Aug) | Phases 0–1 need little client input; batch questions for biweekly syncs; demo Phase 1 when slow season starts |
+| The mobile workout player he praised was never captured | We design our own, better one (§4.4, §6); a 30-sec phone screen-record from him would still help — sole open UX item |
+| Naming / branding pending | Working title "Untapped Potential"; need logo, colors, app name, subdomain, DNS (PRD §6) |
+| Nutrition priority ambiguous | Meeting said "later," written notes list it among top desires — confirm at next sync |
+| Stripe activation & seed data | Activate his dormant Stripe; confirm package prices ($1,500/10, $1,800/12, $600/4…) and cancellation window |
+
+Full open-question list lives in [PRD §6](PRD.md); design questions in [UX notes §7](competitor-ux-notes.md).
+
+---
+
+## 11. Timeline at a glance
+
+| Phase | Focus | Duration | Lands | Replaces | Business unlock |
+|---|---|---|---|---|---|
+| 0 | Foundation | ~2 wk | Jul–Aug 2026 | — | Multi-tenant base, PWA, Stripe |
+| 1 | Scheduling + credits | ~3–4 wk | Aug–Sep 2026 | Acuity + Square | Automated recurring revenue |
+| 2 | Coaching core | ~3–4 wk | Sep–early Oct 2026 | My PT Hub | Online/hybrid coaching (**MVP**) |
+| 3 | Growth | ~2–3 wk | Oct 2026 | — | Acquisition funnel + mass comms |
+| 4 | Scale | post-launch | late 2026+ | — | Nutrition + multi-tenant SaaS |
+
+**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the meeting asked for ships by Phase 3; the SaaS upside is Phase 4.

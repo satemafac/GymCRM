@@ -1,5 +1,7 @@
 # Firestore Data Model
 
+> ⚠️ **Stale — July 2025 prototype schema.** Superseded by [PRD.md](PRD.md) §4: the v2.0 redesign adds `tenantId` scoping and new collections (`tenants`, `packages`, `creditLedger`, `bookingRequests`, `checkInForms`, `checkIns`, `exercises`, `programs`, `workouts`, `workoutLogs`, `products`) and drops `address`/`emergencyContact` from onboarding. This document gets rewritten during Phase 0 ([build-phases.md](build-phases.md)). Until then, trust the PRD over anything below.
+
 This document outlines the complete data model for the Fitness CRM application using Firebase Firestore.
 
 ## Collections Overview

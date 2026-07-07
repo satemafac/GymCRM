@@ -4,24 +4,23 @@
 
 ## Where the codebase stands today
 
-Working and kept: Firebase auth + roles, invitation flow (email/SMS via Cloud Functions), Twilio SMS + messaging service, SendGrid config + email template manager UI, trainer/client portal layouts, dashboards, emulator setup.
-Stubbed and replaced by this plan: `/api/clients`, `/api/sessions`, `/api/invoices`, `/api/dashboard`, `/api/communications`; "Coming Soon" trainer pages (Calendar, Invoicing, Reports, Settings).
-Dropped: Coinbase/crypto payments, PDF invoicing as the payment centerpiece (Stripe-first now), address/emergency-contact onboarding fields.
+**2026-07-07 re-platform:** the app is being rebuilt in `web/` on Next.js + Supabase + Vercel (decision recorded in [roadmap.md §7](roadmap.md)). The legacy Firebase prototype (`frontend/`, `backend/`, `functions/`, Firebase config) is superseded and pending removal once the new stack is runtime-verified. Reusable ideas ported: auth + invite flow, Twilio/SendGrid→Resend messaging, phone validation, Tailwind design system, product docs.
+Dropped: Firebase/Firestore/Cloud Functions, Coinbase/crypto payments, PDF invoicing as the payment centerpiece (Stripe-first now), address/emergency-contact onboarding fields, the stubbed Express routes.
 
 ---
 
-## Phase 0 — Foundation & re-architecture (~2 weeks)
+## Phase 0 — Foundation & re-platform (~2 weeks) — **built 2026-07-07**
 
-The multi-tenant surgery, done once, before wiring any feature to the stubbed routes.
+Re-platform to Vercel/Supabase/Next.js and do the multi-tenant surgery once, before wiring any feature. Delivered in `web/`:
 
-- `tenants` collection: branding (logo, colors, dark default), scheduling policies, locations
-- Add `tenantId` scoping to all collections; rewrite `firestore.rules` around tenant isolation; update indexes
-- Onboarding profile changes: add height/weight/goals/limitations/frequency; drop address requirements
-- PWA shell: manifest, service worker, install prompt, offline write queue plumbing
-- Stripe account activation + SDK wiring (test mode), webhook endpoint scaffold
-- Prune dead scope (crypto payments) and align `docs/data-model.md` with the new schema
+- Next.js (App Router, TS) scaffold; Tailwind v4 dark-brand theme; pnpm.
+- Supabase Postgres schema (`tenants`, `profiles` with onboarding fields, `tenant_members`, `invitations`) + enums, `tenant_id` scoping, **RLS policies**, and transactional RPCs (`create_tenant`, `accept_invitation`, `invitation_details`, `expire_invitations`); Drizzle typed mirror; seed script.
+- Supabase Auth (SSR clients, `proxy.ts` route guard, login/signup/reset); invite flow (Resend email + Vercel Cron expiry).
+- PWA: Serwist manifest + service worker + generated icons + install prompt; IndexedDB offline write-queue foundation.
+- Stripe test-mode client + verified webhook route.
+- Docs realigned (`data-model.md` → Postgres; CLAUDE.md dev commands).
 
-**Exit criteria:** existing auth/invite/messaging features still work under tenant scoping; PWA installs on a phone; Stripe test-mode charge succeeds.
+**Exit criteria:** trainer signup + client invite/accept work under RLS tenant isolation; PWA installs; Stripe test event verifies; Vercel preview deploys. *(Static checks pass: typecheck, lint, production build. Runtime DB verification pending Docker/hosted Supabase.)*
 
 ## Phase 1 — Scheduling + credits engine (~3–4 weeks) → *the Acuity/Square replacement*
 

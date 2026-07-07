@@ -10,11 +10,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/market-research.md` — verified competitive analysis (My PT Hub, Acuity, Trainerize, TrueCoach, Everfit, PT Distinction + landscape)
 - `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
 - `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
-- `docs/data-model.md` — Firestore schema (predates the PRD v2.0 multi-tenant redesign; update during Phase 0)
+- `docs/data-model.md` — **Postgres/Supabase** data model (v2.1, 2026-07-07) for the re-platformed app
 
 Raw client-provided competitor captures (screenshots + strategy PDF) live outside the repo at `/Volumes/Developing/GymCRM Competitor Captures/`.
 
-## Development Commands
+## ⚠️ Active app is `web/` (Next.js + Supabase + Vercel)
+
+As of 2026-07-07 (Phase 0), the app is being rebuilt in **`web/`** on Next.js (App Router, TS) + Supabase (Postgres/Auth/Storage/RLS) + Stripe, deployed on Vercel. The legacy Firebase prototype (`frontend/`, `backend/`, `functions/`, `firebase.*`, `firestore.*`, `storage.rules`, `emulator-data/`) is **superseded and pending removal** once the new stack is runtime-verified. The stack details and command sections below marked "legacy" describe the old prototype — ignore them for new work.
+
+### Active app — `web/`
+```bash
+cd web
+pnpm install
+supabase start          # local Postgres/Auth (needs Docker); copy printed keys into .env.local
+pnpm db:reset           # apply migrations in supabase/migrations
+pnpm seed               # first tenant + dev trainer/client
+pnpm dev                # Next.js dev (webpack) at http://localhost:3000
+pnpm typecheck && pnpm lint && pnpm build
+```
+Env: copy `web/.env.example` to `web/.env.local`. Supabase owns migrations (`web/supabase/migrations/`); Drizzle (`web/src/db/`) is the typed query layer. PWA via Serwist (service worker at `web/public/sw.js`).
+
+## Development Commands (legacy — Firebase prototype, pending removal)
 
 ### Starting the Development Environment
 ```bash

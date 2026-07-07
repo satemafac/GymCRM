@@ -121,12 +121,12 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 
 Timeline assumes the part-time build cadence (~$300/mo engagement, ~$4–5K total incl. maintenance). MVP target 2–3 months; production rollout during his slow season (mid-August 2026 onward). Client sync every ~2 weeks. Each phase names the **business capability** it unlocks, not just the features.
 
-### Phase 0 — Foundation & re-architecture · ~2 weeks
-**Goal:** do the multi-tenant surgery once, before wiring any feature.
-- Tenant scoping on every collection; Firestore security rules rewritten per-tenant; branding (dark theme, logo, colors).
-- PWA shell (manifest, service worker, install, offline write-queue plumbing).
-- Stripe wiring (test mode) + webhook scaffold; onboarding profile fields; data-model alignment.
-**Business capability unlocked:** none client-facing yet — but every later phase is cheaper and the multi-tenant future is free. **Exit:** existing auth/invite/messaging work under tenant scoping; PWA installs; test charge succeeds.
+### Phase 0 — Foundation & re-platform · ~2 weeks
+**Goal:** re-platform to Vercel/Supabase/Next.js and do the multi-tenant surgery once, before wiring any feature.
+- Next.js (App Router, TS) app in `web/`; Supabase Postgres schema (`tenants`, `profiles`, `tenant_members`, `invitations`) with `tenant_id` + RLS policies; Supabase Auth + the invite flow (Resend + Vercel Cron); branding (dark theme).
+- PWA shell (Serwist manifest, service worker, install, IndexedDB offline write-queue foundation).
+- Stripe wiring (test mode) + verified webhook route; onboarding profile fields.
+**Business capability unlocked:** none client-facing yet — but every later phase is cheaper and the multi-tenant future is free. **Exit:** trainer signup + client invite/accept work under RLS tenant isolation; PWA installs; Stripe test event verifies; Vercel preview deploys.
 
 ### Phase 1 — Scheduling + credits engine · ~3–4 weeks → *replaces Acuity + Square*
 **Goal:** fix the live pain for the in-person clients he has today, and build the Stripe plumbing every later phase reuses.
@@ -179,18 +179,18 @@ The UX is drawn directly from the [18 design directives](competitor-ux-notes.md)
 
 ## 7. Technical priorities
 
-Stack: React 18 + Vite PWA, Node/Express, Firebase (Firestore + Auth), Stripe, SendGrid, Twilio. Priorities in order:
+**Stack (chosen 2026-07-07, Phase 0):** Next.js (App Router, TypeScript) PWA + serverless API, Supabase (Postgres + Auth + Storage + Row-Level Security + Realtime), Drizzle (typed queries), Stripe, Resend (email), all deployed on **Vercel**. This replaces the original Firebase/Vite/Express prototype — the relational, transactional domain (credit ledger, bookings, packages) fits Postgres far better than Firestore, and Vercel is the client's chosen platform. Priorities in order:
 
-1. **Multi-tenancy from day one.** Every domain collection carries `tenantId`; security rules enforce isolation; v1 runs one active tenant. Doing this in Phase 0 makes the SaaS future free and avoids a painful retrofit.
-2. **Offline-tolerant workout logging.** The "never lose a set" principle: optimistic UI + a local write queue (IndexedDB) that syncs to Firestore on reconnect. Scoped to workout logs, not a full offline app.
+1. **Multi-tenancy from day one.** Every domain table carries `tenant_id`; **RLS policies** enforce isolation (the Postgres analog of Firestore rules); v1 runs one active tenant. Established in Phase 0 so the SaaS future is free.
+2. **Offline-tolerant workout logging.** The "never lose a set" principle: optimistic UI + a local IndexedDB write-queue that drains to Postgres on reconnect. Foundation shipped in Phase 0 (`web/src/lib/offline-queue.ts`); wired to logging in Phase 2.
 3. **Flexible exercise/prescription schema.** Per-exercise **metric templates** (not a fixed sets×reps×weight everywhere) and prescriptions supporting fixed reps *or* rep ranges — a direct finding from the live walkthrough.
-4. **One credit ledger.** Typed transactions `{purchased, gifted, deducted, restored, forfeited, adjusted}`, batch expiry, deduct-soonest-first, full audit trail. Subscriptions grant a batch each cycle through the same code path.
-5. **Payments.** Stripe Checkout + subscriptions now; Stripe **Connect** at multi-tenant. Webhooks are the source of truth for payment/credit state.
-6. **Notifications.** Push (PWA) + email (SendGrid) + transactional SMS (Twilio), on one reminder engine shared by check-ins, weigh-ins, tasks, and bookings.
-7. **Data-sensitive by design.** Health data (weight, photos, injury history) drives strict per-tenant, per-role Firestore rules and considered retention/consent — flag privacy early.
-8. **Performance.** React Query caching, lazy/code-split routes, indexed queries, compression. The PWA must feel instant on a phone.
+4. **One credit ledger.** Typed transactions `{purchased, gifted, deducted, restored, forfeited, adjusted}`, batch expiry, deduct-soonest-first, full audit trail. A Postgres transaction makes credit-deduct atomic with booking — the core reason for the relational move. Subscriptions grant a batch each cycle through the same code path.
+5. **Payments.** Stripe Checkout + subscriptions now; Stripe **Connect** at multi-tenant. A verified webhook route (`web/src/app/api/webhooks/stripe/`) is the source of truth for payment/credit state.
+6. **Notifications.** Push (PWA) + email (Resend) + transactional SMS (Twilio, rebuilt stateless), on one reminder engine shared by check-ins, weigh-ins, tasks, and bookings.
+7. **Data-sensitive by design.** Health data (weight, photos, injury history) drives strict per-tenant, per-role **RLS** and considered retention/consent — flag privacy early.
+8. **Performance.** Server Components + React Query where needed, route-level code splitting, indexed queries, edge caching. The PWA must feel instant on a phone.
 
-New collections (detailed in [data-model.md](data-model.md), rewritten in Phase 0): `tenants`, `packages`, `creditLedger`, `bookingRequests`, `checkInForms`, `checkIns`, `exercises`, `programs`, `workouts`, `workoutLogs`, `products`, plus `tenantId` on existing collections and client `tags`.
+Data model (detailed in [data-model.md](data-model.md)): Phase 0 ships `tenants`, `profiles`, `tenant_members`, `invitations` with RLS. Later phases add `packages`, `credit_ledger`, `bookings`/`booking_requests`, `exercises`, `programs`, `workouts`, `workout_logs`, `check_in_forms`, `check_ins`, `products` — each applying the same `tenant_id` + RLS pattern.
 
 ---
 

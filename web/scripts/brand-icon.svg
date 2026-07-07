@@ -1,0 +1,11 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" rx="112" fill="#0a0b0d"/>
+  <!-- placeholder mark: neon dumbbell. Replace with real brand asset. -->
+  <g stroke="#00e08a" stroke-width="34" stroke-linecap="round" fill="none">
+    <line x1="176" y1="256" x2="336" y2="256"/>
+    <line x1="150" y1="200" x2="150" y2="312"/>
+    <line x1="362" y1="200" x2="362" y2="312"/>
+    <line x1="196" y1="220" x2="196" y2="292"/>
+    <line x1="316" y1="220" x2="316" y2="292"/>
+  </g>
+</svg>

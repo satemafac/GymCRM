@@ -1,18 +1,14 @@
 {
-  "name": "fitness-crm",
-  "version": "1.0.0",
-  "description": "Modern CRM for fitness trainers and clients",
-  "scripts": {
-    "firebase:emulators": "firebase emulators:start",
-    "firebase:deploy": "firebase deploy",
-    "firebase:deploy:rules": "firebase deploy --only firestore:rules,storage:rules",
-    "firebase:deploy:indexes": "firebase deploy --only firestore:indexes",
-    "firebase:deploy:hosting": "firebase deploy --only hosting",
-    "firebase:backup": "firebase firestore:export gs://your-bucket-name/backups/$(date +%Y%m%d-%H%M%S)",
-    "dev:full": "concurrently \"npm run firebase:emulators\" \"cd backend && npm run dev\" \"cd frontend && npm run dev\""
-  },
+  "name": "gymcrm",
+  "version": "2.0.0",
+  "description": "Hybrid personal-trainer platform. Active app in web/ (Next.js + Supabase, deployed on Vercel).",
   "private": true,
-  "devDependencies": {
-    "concurrently": "^8.2.2"
+  "scripts": {
+    "dev": "pnpm --dir web dev",
+    "build": "pnpm --dir web build",
+    "db:start": "pnpm --dir web db:start",
+    "db:reset": "pnpm --dir web db:reset",
+    "seed": "pnpm --dir web seed",
+    "verify": "pnpm --dir web verify"
   }
 }

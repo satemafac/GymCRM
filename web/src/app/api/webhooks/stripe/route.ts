@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import type Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { fulfillOrder, fulfillSubscriptionCycle } from '@/lib/stripe-fulfill'
 
-// Stripe webhook receiver. Phase 0 verifies signatures and acknowledges events;
-// Phase 1 handles checkout/subscription events to grant package credits.
+// Stripe webhook receiver. Verifies signatures, then fulfills paid checkouts and
+// subscription renewals by granting package credits (idempotently — Stripe retries).
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET
   const signature = request.headers.get('stripe-signature')
@@ -18,18 +20,83 @@ export async function POST(request: NextRequest) {
     event = getStripe().webhooks.constructEvent(rawBody, signature, secret)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'invalid signature'
-    return NextResponse.json({ error: `Webhook signature verification failed: ${message}` }, { status: 400 })
+    return NextResponse.json(
+      { error: `Webhook signature verification failed: ${message}` },
+      { status: 400 },
+    )
   }
 
+  const admin = createAdminClient()
+
   switch (event.type) {
-    case 'checkout.session.completed':
-      // Phase 1: grant package credits / activate a subscription for the tenant.
+    case 'checkout.session.completed': {
+      const session = event.data.object as Stripe.Checkout.Session
+      const meta = session.metadata ?? {}
+      if (meta.order_id) {
+        await fulfillOrder(admin, meta.order_id) // grants the package's credits once
+
+        // Record the subscription so renewals can grant per-cycle credits.
+        if (session.mode === 'subscription' && session.subscription && meta.tenant_id) {
+          await admin.from('subscriptions').upsert(
+            {
+              tenant_id: meta.tenant_id,
+              client_id: meta.client_id,
+              package_id: meta.package_id || null,
+              sessions_per_cycle: Number(meta.session_count ?? 0),
+              status: 'active',
+              stripe_subscription_id: String(session.subscription),
+              stripe_customer_id: session.customer ? String(session.customer) : null,
+            },
+            { onConflict: 'stripe_subscription_id' },
+          )
+        }
+      }
       break
-    case 'invoice.paid':
+    }
+
+    case 'invoice.paid': {
+      // Recurring renewal. Skip the first invoice (that cycle is granted at checkout).
+      const invoice = event.data.object as Stripe.Invoice & { subscription?: string }
+      const subId = typeof invoice.subscription === 'string' ? invoice.subscription : null
+      if (subId && invoice.billing_reason === 'subscription_cycle') {
+        const { data: sub } = await admin
+          .from('subscriptions')
+          .select('tenant_id, client_id, package_id, sessions_per_cycle, id')
+          .eq('stripe_subscription_id', subId)
+          .maybeSingle()
+        if (sub) {
+          await fulfillSubscriptionCycle(admin, {
+            tenantId: sub.tenant_id,
+            clientId: sub.client_id,
+            packageId: sub.package_id,
+            subscriptionId: sub.id,
+            sessions: sub.sessions_per_cycle,
+            invoiceId: invoice.id as string,
+          })
+        }
+      }
+      break
+    }
+
     case 'customer.subscription.updated':
-    case 'customer.subscription.deleted':
-      // Phase 1: reconcile subscription-driven credit batches.
+    case 'customer.subscription.deleted': {
+      const sub = event.data.object as Stripe.Subscription
+      const status = event.type === 'customer.subscription.deleted' ? 'canceled' : sub.status
+      const mapped =
+        status === 'active' || status === 'trialing'
+          ? 'active'
+          : status === 'past_due'
+            ? 'past_due'
+            : status === 'paused'
+              ? 'paused'
+              : 'canceled'
+      await admin
+        .from('subscriptions')
+        .update({ status: mapped })
+        .eq('stripe_subscription_id', sub.id)
       break
+    }
+
     default:
       break
   }

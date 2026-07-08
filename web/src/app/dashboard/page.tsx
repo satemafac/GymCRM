@@ -8,11 +8,13 @@ import {
   getClientBalance,
   getClientBookings,
   getBookableSlots,
+  getPackages,
   getPendingRequests,
   getUpcomingConfirmed,
   getClientCredits,
   type BookingRow,
 } from '@/lib/scheduling-data'
+import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
 import {
   approveBooking,
@@ -26,6 +28,7 @@ import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
+import { BuyPackages } from '@/components/booking/buy-packages'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 
@@ -57,7 +60,12 @@ function When({ row }: { row: BookingRow }) {
   )
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string }>
+}) {
+  const { checkout } = await searchParams
   let ctx = await getSessionContext()
   if (!ctx) redirect('/login')
 
@@ -129,7 +137,12 @@ export default async function DashboardPage() {
       {ctx.isCoach ? (
         <TrainerView supabase={supabase} tenantId={tenantId} tenantName={tenantName} />
       ) : (
-        <ClientView supabase={supabase} tenantId={tenantId} userId={ctx.user.id} />
+        <ClientView
+          supabase={supabase}
+          tenantId={tenantId}
+          userId={ctx.user.id}
+          checkout={checkout}
+        />
       )}
     </main>
   )
@@ -141,19 +154,35 @@ async function ClientView({
   supabase,
   tenantId,
   userId,
+  checkout,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
   userId: string
+  checkout?: string
 }) {
-  const [balance, { upcoming, past }, { slots, configured }] = await Promise.all([
+  const [balance, { upcoming, past }, { slots, configured }, allPackages] = await Promise.all([
     getClientBalance(supabase, tenantId, userId),
     getClientBookings(supabase, userId),
     getBookableSlots(supabase, tenantId),
+    getPackages(supabase, tenantId),
   ])
+  const packages = allPackages.filter((p) => p.is_active)
+  const paymentsEnabled = isStripeConfigured()
 
   return (
     <>
+      {checkout === 'success' && (
+        <p className="rounded-lg border border-border bg-elevated px-4 py-3 text-sm text-brand">
+          Payment received — your credits will appear here shortly.
+        </p>
+      )}
+      {checkout === 'cancelled' && (
+        <p className="rounded-lg border border-border bg-elevated px-4 py-3 text-sm text-muted">
+          Checkout cancelled — no charge was made.
+        </p>
+      )}
+
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-medium text-fg">Sessions remaining</h2>
@@ -161,10 +190,17 @@ async function ClientView({
         </div>
         {balance <= 0 && (
           <p className="mt-2 text-sm text-muted">
-            You&apos;re out of session credits. Ask your trainer to add a package.
+            You&apos;re out of session credits. Buy a package below or ask your trainer.
           </p>
         )}
       </section>
+
+      {packages.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-lg font-medium text-fg">Buy sessions</h2>
+          <BuyPackages packages={packages} paymentsEnabled={paymentsEnabled} />
+        </section>
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium text-fg">Request a session</h2>

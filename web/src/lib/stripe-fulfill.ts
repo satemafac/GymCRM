@@ -1,0 +1,94 @@
+import type { createAdminClient } from '@/lib/supabase/admin'
+
+type Admin = ReturnType<typeof createAdminClient>
+
+// Idempotently fulfill a paid order: atomically flip pending -> paid (so only ONE
+// webhook delivery wins), then grant the package's credits. Stripe retries webhooks,
+// so this MUST be safe to call multiple times for the same order.
+export async function fulfillOrder(
+  admin: Admin,
+  orderId: string,
+): Promise<{ granted: boolean; reason?: string }> {
+  // The conditional update is the idempotency gate: a second delivery matches no
+  // row (status already 'paid') and returns nothing, so credits are granted once.
+  const { data: order } = await admin
+    .from('orders')
+    .update({ status: 'paid' })
+    .eq('id', orderId)
+    .eq('status', 'pending')
+    .select('id, tenant_id, client_id, package_id, session_count')
+    .maybeSingle()
+
+  if (!order) return { granted: false, reason: 'already fulfilled or not found' }
+  if (!order.session_count || order.session_count <= 0) return { granted: false, reason: 'no sessions' }
+
+  const { error } = await admin.rpc('grant_credits', {
+    _tenant: order.tenant_id,
+    _client: order.client_id,
+    _amount: order.session_count,
+    _type: 'purchase',
+    _note: 'Package purchase',
+    _order: order.id,
+    _package: order.package_id,
+    _expires_at: null,
+  })
+  if (error) {
+    // Roll the order back so a retry can try again rather than silently losing credits.
+    await admin.from('orders').update({ status: 'pending' }).eq('id', order.id)
+    return { granted: false, reason: error.message }
+  }
+  return { granted: true }
+}
+
+// Grant a subscription's per-cycle credits idempotently, keyed by the Stripe invoice
+// id (recorded as a paid order so a retry is a no-op).
+export async function fulfillSubscriptionCycle(
+  admin: Admin,
+  params: {
+    tenantId: string
+    clientId: string
+    packageId: string | null
+    subscriptionId: string | null
+    sessions: number
+    invoiceId: string
+  },
+): Promise<{ granted: boolean; reason?: string }> {
+  const { tenantId, clientId, packageId, subscriptionId, sessions, invoiceId } = params
+  if (sessions <= 0) return { granted: false, reason: 'no sessions' }
+
+  // Has this invoice already been fulfilled?
+  const { data: existing } = await admin
+    .from('orders')
+    .select('id')
+    .eq('stripe_payment_intent_id', invoiceId)
+    .maybeSingle()
+  if (existing) return { granted: false, reason: 'invoice already processed' }
+
+  const { data: order, error: insErr } = await admin
+    .from('orders')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      package_id: packageId,
+      session_count: sessions,
+      status: 'paid',
+      stripe_payment_intent_id: invoiceId,
+    })
+    .select('id')
+    .single()
+  if (insErr || !order) return { granted: false, reason: insErr?.message ?? 'order insert failed' }
+
+  const { error } = await admin.rpc('grant_credits', {
+    _tenant: tenantId,
+    _client: clientId,
+    _amount: sessions,
+    _type: 'subscription_grant',
+    _note: 'Subscription renewal',
+    _order: order.id,
+    _subscription: subscriptionId,
+    _package: packageId,
+    _expires_at: null,
+  })
+  if (error) return { granted: false, reason: error.message }
+  return { granted: true }
+}

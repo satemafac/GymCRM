@@ -11,3 +11,10 @@ export function getStripe(): Stripe {
   }
   return instance
 }
+
+// True only when a real Stripe secret key is present (not the setup placeholder),
+// so the UI can degrade gracefully until the trainer wires up payments.
+export function isStripeConfigured(): boolean {
+  const key = process.env.STRIPE_SECRET_KEY
+  return !!key && !/placeholder/i.test(key) && key.startsWith('sk_')
+}

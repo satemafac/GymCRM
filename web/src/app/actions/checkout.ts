@@ -1,0 +1,89 @@
+'use server'
+
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { getSessionContext } from '@/lib/auth-context'
+import { getOrigin } from '@/lib/origin'
+import { getStripe, isStripeConfigured } from '@/lib/stripe'
+
+export type ActionState = { error?: string; ok?: string } | undefined
+
+// Client buys a package. Creates a pending order (service-role — orders are RPC/
+// service-write only), opens a Stripe Checkout Session, and redirects to it. The
+// webhook grants the credits on checkout.session.completed (see stripe-fulfill.ts).
+export async function startCheckout(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!isStripeConfigured()) return { error: "Payments aren't set up yet — ask your trainer." }
+
+  const packageId = formData.get('packageId')
+  if (typeof packageId !== 'string' || !packageId) return { error: 'Pick a package.' }
+
+  const supabase = await createClient()
+  // Member-select RLS ensures the package is in the client's tenant.
+  const { data: pkg } = await supabase
+    .from('packages')
+    .select('id, tenant_id, name, kind, session_count, price_cents, currency, interval, is_active')
+    .eq('id', packageId)
+    .eq('is_active', true)
+    .maybeSingle()
+  if (!pkg || pkg.tenant_id !== ctx.active.tenant_id) return { error: 'Package not available.' }
+
+  const admin = createAdminClient()
+  const { data: order, error: orderErr } = await admin
+    .from('orders')
+    .insert({
+      tenant_id: pkg.tenant_id,
+      client_id: ctx.user.id,
+      package_id: pkg.id,
+      session_count: pkg.session_count,
+      amount_cents: pkg.price_cents,
+      currency: pkg.currency,
+      status: 'pending',
+    })
+    .select('id')
+    .single()
+  if (orderErr || !order) return { error: 'Could not start checkout.' }
+
+  const origin = await getOrigin()
+  const isSub = pkg.kind === 'subscription'
+  let url: string | null = null
+  try {
+    const session = await getStripe().checkout.sessions.create({
+      mode: isSub ? 'subscription' : 'payment',
+      client_reference_id: ctx.user.id,
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: pkg.currency,
+            product_data: { name: pkg.name },
+            unit_amount: pkg.price_cents,
+            ...(isSub
+              ? { recurring: { interval: (pkg.interval as 'week' | 'month') ?? 'month' } }
+              : {}),
+          },
+        },
+      ],
+      metadata: {
+        order_id: order.id,
+        tenant_id: pkg.tenant_id,
+        client_id: ctx.user.id,
+        package_id: pkg.id,
+        session_count: String(pkg.session_count),
+        kind: pkg.kind,
+      },
+      success_url: `${origin}/dashboard?checkout=success`,
+      cancel_url: `${origin}/dashboard?checkout=cancelled`,
+    })
+    url = session.url
+    await admin.from('orders').update({ stripe_checkout_session_id: session.id }).eq('id', order.id)
+  } catch (e) {
+    await admin.from('orders').update({ status: 'failed' }).eq('id', order.id)
+    return { error: e instanceof Error ? e.message : 'Stripe error' }
+  }
+
+  if (!url) return { error: 'Could not open checkout.' }
+  redirect(url)
+}

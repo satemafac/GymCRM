@@ -1,17 +1,30 @@
 'use client'
 
-import { useActionState } from 'react'
+import { Suspense, useActionState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { signIn, type ActionState } from '@/app/actions/auth'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
 
-export default function LoginPage() {
+function LoginForm() {
   const [state, action] = useActionState<ActionState, FormData>(signIn, undefined)
+  const params = useSearchParams()
+  const notice = params.get('confirmed')
+    ? 'Email confirmed — log in to continue.'
+    : params.get('error')
+      ? "We couldn't sign you in automatically. Please log in."
+      : undefined
 
   return (
     <div className="rounded-2xl border border-border bg-card p-8">
       <h1 className="text-xl font-medium text-fg">Log in</h1>
       <p className="mt-1 text-sm text-muted">Welcome back.</p>
+
+      {notice && (
+        <p className="mt-4 rounded-lg border border-border bg-elevated px-3 py-2 text-sm text-brand">
+          {notice}
+        </p>
+      )}
 
       <form action={action} className="mt-6 space-y-4">
         <div>
@@ -35,5 +48,13 @@ export default function LoginPage() {
         </Link>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   )
 }

@@ -2,10 +2,13 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
+import { getOrigin } from '@/lib/origin'
+import { signFeedToken } from '@/lib/ical'
 import { getLocations, getAvailabilityRules, getPackages } from '@/lib/scheduling-data'
 import { LocationManager } from '@/components/scheduling/location-manager'
 import { AvailabilityManager } from '@/components/scheduling/availability-manager'
 import { PackageManager } from '@/components/scheduling/package-manager'
+import { CopyField } from '@/components/scheduling/copy-field'
 
 // Trainer-only setup: locations, weekly availability, and sellable packages.
 export default async function SchedulingPage() {
@@ -15,11 +18,14 @@ export default async function SchedulingPage() {
 
   const supabase = await createClient()
   const t = ctx.active.tenant_id
-  const [locations, rules, packages] = await Promise.all([
+  const [locations, rules, packages, origin] = await Promise.all([
     getLocations(supabase, t),
     getAvailabilityRules(supabase, t),
     getPackages(supabase, t),
+    getOrigin(),
   ])
+  const feedToken = signFeedToken(ctx.user.id)
+  const feedUrl = feedToken ? `${origin}/api/ical/${feedToken}` : null
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
@@ -58,6 +64,22 @@ export default async function SchedulingPage() {
           Session packs and subscriptions clients can buy. Credits are added on purchase.
         </p>
         <PackageManager packages={packages} />
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Calendar feed</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          Subscribe to your confirmed sessions in Google Calendar (or any calendar app) with
+          this private link. Add it via “From URL” — don’t share it.
+        </p>
+        {feedUrl ? (
+          <CopyField value={feedUrl} />
+        ) : (
+          <p className="text-sm text-muted">
+            Set <code className="text-subtle">ICAL_SECRET</code> (or{' '}
+            <code className="text-subtle">CRON_SECRET</code>) to enable the calendar feed.
+          </p>
+        )}
       </section>
     </main>
   )

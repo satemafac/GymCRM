@@ -4,7 +4,9 @@ import { supabaseUrl, supabasePublicKey } from './config'
 
 // Refreshes the Supabase session on every request and guards app routes.
 // Public routes: /, /login, /signup, /forgot-password, /invite/*, /auth/*, and static assets.
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/api/webhooks', '/api/cron']
+// /api/ical is token-authed (signed feed URL), so it must bypass the session guard —
+// calendar apps subscribe without cookies.
+const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/api/webhooks', '/api/cron', '/api/ical']
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })

@@ -5,12 +5,18 @@ export const signInSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
 })
 
-export const signUpTrainerSchema = z.object({
-  fullName: z.string().min(2, 'Enter your name'),
-  businessName: z.string().min(2, 'Enter your business name'),
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-})
+export const signUpTrainerSchema = z
+  .object({
+    fullName: z.string().min(2, 'Enter your name'),
+    businessName: z.string().min(2, 'Enter your business name'),
+    email: z.string().email('Enter a valid email'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
 
 export const acceptInviteSchema = z.object({
   token: z.string().uuid('Invalid invitation'),

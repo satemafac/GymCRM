@@ -37,6 +37,7 @@ export async function signUpTrainer(_prev: ActionState, formData: FormData): Pro
     businessName: formData.get('businessName'),
     email: formData.get('email'),
     password: formData.get('password'),
+    confirmPassword: formData.get('confirmPassword'),
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 

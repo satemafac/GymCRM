@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { acceptInvite, type ActionState } from '@/app/actions/invitations'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
+import { PasswordInput } from '@/components/ui/password-input'
 
 export function AcceptInviteForm({ token, email }: { token: string; email: string }) {
   const [state, action] = useActionState<ActionState, FormData>(acceptInvite, undefined)
@@ -20,7 +21,7 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
       </div>
       <div>
         <Label htmlFor="password">Create a password</Label>
-        <Input id="password" name="password" type="password" autoComplete="new-password" required />
+        <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} required />
       </div>
       <FieldError message={state?.error} />
       <SubmitButton>Accept & join</SubmitButton>

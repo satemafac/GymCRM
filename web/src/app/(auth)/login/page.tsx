@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { signIn, type ActionState } from '@/app/actions/auth'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
+import { PasswordInput } from '@/components/ui/password-input'
 
 function LoginForm() {
   const [state, action] = useActionState<ActionState, FormData>(signIn, undefined)
@@ -33,7 +34,7 @@ function LoginForm() {
         </div>
         <div>
           <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </div>
         <FieldError message={state?.error} />
         <SubmitButton>Log in</SubmitButton>

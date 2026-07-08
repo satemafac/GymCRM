@@ -4,6 +4,7 @@ import { useActionState } from 'react'
 import Link from 'next/link'
 import { signUpTrainer, type ActionState } from '@/app/actions/auth'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
+import { PasswordInput } from '@/components/ui/password-input'
 
 export default function SignupPage() {
   const [state, action] = useActionState<ActionState, FormData>(signUpTrainer, undefined)
@@ -28,7 +29,16 @@ export default function SignupPage() {
         </div>
         <div>
           <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="new-password" required />
+          <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} required />
+        </div>
+        <div>
+          <Label htmlFor="confirmPassword">Confirm password</Label>
+          <PasswordInput
+            id="confirmPassword"
+            name="confirmPassword"
+            autoComplete="new-password"
+            required
+          />
         </div>
         <FieldError message={state?.error} />
         <SubmitButton>Create account</SubmitButton>

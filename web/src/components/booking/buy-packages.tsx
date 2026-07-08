@@ -35,7 +35,7 @@ export function BuyPackages({
         >
           <div>
             <span className="text-sm text-fg">{p.name}</span>
-            <span className="ml-2 text-xs text-muted">
+            <span className="ml-2 text-xs tabular-nums text-muted">
               {p.session_count} sessions · {formatMoney(p.price_cents, p.currency)}
               {p.kind === 'subscription' ? ` / ${p.interval ?? 'month'}` : ''}
             </span>

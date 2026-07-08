@@ -52,7 +52,8 @@ Env: copy `web/.env.example` to `web/.env.local`. Root-level `pnpm dev` / `pnpm 
 
 - **Multi-tenancy:** every domain table carries `tenant_id`; access is granted via `tenant_members` (role lives on the membership). Chicken-and-egg writes go through SECURITY DEFINER RPCs (`create_tenant`, `accept_invitation`, `expire_invitations`, `invitation_details`) rather than raw inserts.
 - **Units:** store canonical metric (`height_cm`, `weight_kg`); convert to imperial in the UI.
-- **Theme:** dark-first brand tokens in `app/globals.css` (Tailwind v4 `@theme`). Placeholder brand colors/icons until real assets land.
+- **Theme:** dark-first brand tokens in `app/globals.css` (Tailwind v4 `@theme`) — near-black canvas, neon-green `--color-brand`, cyan accent. Use token classes (`bg-card`, `text-brand`, …); never hardcode hex.
+- **Design system (apply every phase):** `design-system/untapped-potential/MASTER.md` is the UI source of truth (tokens, spacing, component patterns, motion, a11y). Generated via the `ui-ux-pro-max` skill and tailored to our brand. Before building a screen, read MASTER (and any `pages/<page>.md` override); reuse `components/ui/` primitives; run its Pre-Delivery Checklist (tabular-nums on data, visible focus rings, `cursor-pointer` + `transition` + `active:scale` on controls, one primary CTA, SVG icons not emoji, responsive at 375/768/1024, `prefers-reduced-motion`). Re-run the skill (`search.py … --design-system`) when starting a materially new surface.
 - **Auth:** Supabase Auth. Local dev auto-confirms email; production uses the confirm/`check-email` path. New signups get a `profiles` row via a DB trigger; app code sets up tenant membership.
 - **Validation:** Zod schemas in `lib/validators.ts`, shared by forms and server actions.
 - **Never commit** `.env.local` (gitignored) or the generated `public/sw.js`.

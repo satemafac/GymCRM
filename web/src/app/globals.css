@@ -26,6 +26,9 @@
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Entrance easing (design-system MASTER). Usable as the `ease-brand` utility. */
+  --ease-brand: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
@@ -36,4 +39,37 @@ body {
   background: var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- Base interaction + a11y (see design-system/untapped-potential/MASTER.md) --- */
+
+/* Brand-tinted text selection */
+::selection {
+  background: color-mix(in oklab, var(--color-brand) 30%, transparent);
+  color: var(--color-fg);
+}
+
+/* Every clickable button gets a pointer cursor */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+/* Always-visible keyboard focus (never rely on removed rings) */
+:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-brand) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

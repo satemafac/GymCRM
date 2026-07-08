@@ -186,7 +186,7 @@ async function ClientView({
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-medium text-fg">Sessions remaining</h2>
-          <span className="text-3xl font-semibold text-brand">{balance}</span>
+          <span className="text-3xl font-semibold tabular-nums text-brand">{balance}</span>
         </div>
         {balance <= 0 && (
           <p className="mt-2 text-sm text-muted">
@@ -284,7 +284,8 @@ async function TrainerView({
     <>
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium text-fg">
-          Requests{pending.length > 0 && <span className="ml-2 text-brand">{pending.length}</span>}
+          Requests
+          {pending.length > 0 && <span className="ml-2 tabular-nums text-brand">{pending.length}</span>}
         </h2>
         {pending.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No pending requests.</p>
@@ -351,7 +352,7 @@ async function TrainerView({
               >
                 <div className="flex flex-col">
                   <span className="text-sm font-medium text-fg">{c.name ?? c.email ?? 'Client'}</span>
-                  <span className="text-xs text-muted">{c.balance} credit(s)</span>
+                  <span className="text-xs tabular-nums text-muted">{c.balance} credit(s)</span>
                 </div>
                 <AdjustCreditsForm clientId={c.client_id} />
               </li>

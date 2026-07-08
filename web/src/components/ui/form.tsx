@@ -35,7 +35,7 @@ export function SubmitButton({ children }: { children: React.ReactNode }) {
     <button
       type="submit"
       disabled={pending}
-      className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+      className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? 'Working…' : children}
     </button>
@@ -56,7 +56,7 @@ export function MiniSubmit({
       type="submit"
       disabled={pending}
       className={cn(
-        'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50',
+        'rounded-lg px-3 py-1.5 text-sm font-medium transition-[transform,opacity,background-color,border-color] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
         className,
       )}
     >

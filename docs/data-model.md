@@ -37,9 +37,29 @@ Chicken-and-egg writes go through SECURITY DEFINER functions rather than raw ins
 - `invitation_details(token)` — safe, public-readable invite fields for the acceptance page (invitee isn't a member yet).
 - `expire_invitations()` — idempotent expiry sweep, called by the Vercel Cron route.
 
+## Phase 1 tables (scheduling + credits) — **added 2026-07-08**
+
+Migration `20260708000001_phase1_scheduling_credits.sql`. Same `tenant_id` + RLS pattern; money tables are **read-only under RLS** and mutated exclusively through SECURITY DEFINER RPCs.
+
+| Table | Purpose | Notes |
+|---|---|---|
+| `locations` | training locations | `slug`, `timezone` (IANA); availability + bookings reference them |
+| `availability_rules` | weekly recurring availability | `weekday`, `start_time`/`end_time`, `slot_minutes`; `location_id`/`trainer_id` null = tenant-wide |
+| `availability_blocks` | one-off time off | carves out of the rules |
+| `packages` | sellable products | `kind` (package/subscription), `session_count`, `price_cents`, `stripe_*` |
+| `orders` | one-off Stripe purchases | fulfilled → `grant_credits`; idempotent via `pending`→`paid` flip |
+| `subscriptions` | recurring plans mirrored from Stripe | `sessions_per_cycle`, `stripe_subscription_id` unique |
+| `bookings` | appointments | state machine: requested→confirmed→completed / cancelled / declined / no_show |
+| `credit_balances` | authoritative per-client counter | one row per (tenant, client); locked `FOR UPDATE` on every change |
+| `credit_ledger` | **append-only** audit trail | every balance change; `balance_after` snapshot; forfeits logged as 0-amount markers |
+
+**Enums:** `booking_status`, `credit_txn_type`, `product_kind`, `subscription_status`, `payment_status`.
+
+**Credit engine RPCs (SECURITY DEFINER):** `_apply_credit` (internal, atomic lock+ledger), `grant_credits`, `adjust_credits`, `request_booking` (holds a credit), `approve_/decline_/cancel_/mark_no_show/complete_booking`. Deduct on request; restore on decline/timely-cancel/staff-cancel; forfeit on late-cancel/no-show.
+
 ## Later phases (not yet modeled)
 
-Phase 1 adds `locations`/`availability`, `packages`, `credit_ledger`, `bookings`/`booking_requests`, `subscriptions`. Phase 2 adds `exercises`, `programs`, `workouts`, `workout_logs`, `check_in_forms`, `check_ins`, progress metrics. Phase 3 adds `products` (program sales) and client `tags`/groups. Each new table applies the same `tenant_id` + RLS pattern established here.
+Phase 2 adds `exercises`, `programs`, `workouts`, `workout_logs`, `check_in_forms`, `check_ins`, progress metrics. Phase 3 adds `products` (program sales) and client `tags`/groups. Each new table applies the same `tenant_id` + RLS pattern established here.
 
 ## Storage
 

@@ -22,9 +22,11 @@ Re-platform to Vercel/Supabase/Next.js and do the multi-tenant surgery once, bef
 
 **Exit criteria:** trainer signup + client invite/accept work under RLS tenant isolation; PWA installs; Stripe test event verifies; Vercel preview deploys. *(Static checks pass: typecheck, lint, production build. Runtime DB verification pending Docker/hosted Supabase.)*
 
-## Phase 1 — Scheduling + credits engine (~3–4 weeks) → *the Acuity/Square replacement*
+## Phase 1 — Scheduling + credits engine (~3–4 weeks) → *the Acuity/Square replacement* — **built 2026-07-08 (local, verified)**
 
 Recommended first feature phase: it fixes the live pain (Acuity's dead client app) for the in-person clients he has **today**, and builds the Stripe plumbing every later phase reuses. (Swappable with Phase 2 if the client prefers coaching first — confirm at next sync, PRD open question #9. Note: market-research §6's "lead with check-ins" is positioning advice — what to market — not a build-order constraint.)
+
+**Build status (2026-07-08):** delivered in `web/` and verified against local Postgres, not yet on production. Migration `20260708000001` adds `locations`, `availability_rules`, `availability_blocks`, `packages`, `orders`, `subscriptions`, `bookings`, and an append-only `credit_ledger` + locked `credit_balances` counter, with the booking state machine + credit engine as SECURITY DEFINER RPCs (money tables have no write RLS policies). UI: client portal (balance, availability-driven slot picker with a free-form fallback, upcoming/history, buy-packages), trainer inbox + schedule + client-credit adjust, and a `/dashboard/scheduling` setup page (locations, weekly availability, packages, iCal feed URL). Stripe purchase → idempotent webhook credit grants. Per-trainer iCal feed. Verified: credit engine 23/23 (incl. a real 2-connection double-spend race), RLS/data 15/15 + 8/8, slot engine 10/10 + availability e2e 6/6, iCal 11/11 + 8/8 live, Stripe fulfillment 11/11. **Two gates before ship:** apply the migration to hosted Supabase + deploy (needs user authorization), and real Stripe test keys for the live purchase path (UI degrades to "Payments coming soon" until then).
 
 - Location calendars (Frederick / Virginia) with independent availability, block-outs, shareable booking links
 - Booking request → trainer approval/decline flow, with SMS/email/in-app notifications

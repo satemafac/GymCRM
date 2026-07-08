@@ -7,11 +7,18 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-// Shows an "Install app" button when the browser offers a PWA install.
+// Optional PWA install button. Only appears in a browser that offers install AND when
+// not already running as an installed app (standalone display mode). The app works
+// fully in the browser regardless — installing is never required.
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
 
   useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true
+    if (isStandalone) return // already installed — never offer install
+
     const handler = (e: Event) => {
       e.preventDefault()
       setDeferred(e as BeforeInstallPromptEvent)

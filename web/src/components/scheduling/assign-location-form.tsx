@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { assignClientLocation, type ActionState } from '@/app/actions/scheduling'
 import { MiniSubmit } from '@/components/ui/form'
+import { useActionRefresh } from '@/lib/use-action-refresh'
 
 export function AssignLocationForm({
   clientId,
@@ -14,6 +15,7 @@ export function AssignLocationForm({
   locations: { id: string; name: string }[]
 }) {
   const [state, action] = useActionState<ActionState, FormData>(assignClientLocation, undefined)
+  useActionRefresh(state)
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="clientId" value={clientId} />

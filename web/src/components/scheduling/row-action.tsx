@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { MiniSubmit } from '@/components/ui/form'
+import { useActionRefresh } from '@/lib/use-action-refresh'
 import type { ActionState } from '@/app/actions/scheduling'
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>
@@ -21,6 +22,7 @@ export function RowAction({
   extra?: Record<string, string>
 }) {
   const [state, formAction] = useActionState<ActionState, FormData>(action, undefined)
+  useActionRefresh(state)
   const cls =
     tone === 'danger'
       ? 'border border-border text-danger hover:border-danger'

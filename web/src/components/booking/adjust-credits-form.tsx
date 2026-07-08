@@ -3,11 +3,13 @@
 import { useActionState } from 'react'
 import { adjustCredits, type ActionState } from '@/app/actions/booking'
 import { Input, MiniSubmit } from '@/components/ui/form'
+import { useActionRefresh } from '@/lib/use-action-refresh'
 
 // Trainer nudges a client's credit balance by +/- N (corrections, Acuity imports).
 // adjust_credits() re-checks the staff role in the database.
 export function AdjustCreditsForm({ clientId }: { clientId: string }) {
   const [state, action] = useActionState<ActionState, FormData>(adjustCredits, undefined)
+  useActionRefresh(state)
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="clientId" value={clientId} />

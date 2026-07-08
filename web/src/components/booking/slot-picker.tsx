@@ -2,12 +2,13 @@
 
 import { useActionState, useState } from 'react'
 import { useFormStatus } from 'react-dom'
-import { requestBooking, type ActionState } from '@/app/actions/booking'
+import { requestBookings, type ActionState } from '@/app/actions/booking'
 import { FieldError } from '@/components/ui/form'
+import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
 import type { Slot } from '@/lib/slots'
 
-function Submit({ disabled }: { disabled: boolean }) {
+function Submit({ count, disabled }: { count: number; disabled: boolean }) {
   const { pending } = useFormStatus()
   return (
     <button
@@ -15,12 +16,11 @@ function Submit({ disabled }: { disabled: boolean }) {
       disabled={pending || disabled}
       className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
     >
-      {pending ? 'Requesting…' : 'Request session'}
+      {pending ? 'Requesting…' : count === 0 ? 'Request session' : `Request ${count} session${count === 1 ? '' : 's'}`}
     </button>
   )
 }
 
-// Format a slot's instant in ITS OWN timezone (availability is location-local).
 const fmt = (iso: string, tz: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }).format(new Date(iso))
 const dateKey = (s: Slot) =>
@@ -32,10 +32,16 @@ const dateKey = (s: Slot) =>
   }).format(new Date(s.startsAt))
 const slotKey = (s: Slot) => `${s.startsAt}|${s.locationId ?? ''}`
 
-// Day-first booking: pick a date, then a time — far less overwhelming than a flat
-// wall of every slot. Slots arrive already sorted ascending, so groups stay in order.
+const btn =
+  'rounded-lg border transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.98]'
+const on = 'border-brand bg-brand/10 text-fg'
+const off = 'border-border bg-elevated text-muted hover:border-border-strong hover:text-fg'
+
+// Day-first, MULTI-SELECT booking: pick a date, tap one or more times (selections
+// persist across dates), then request them all at once. Each request holds a credit
+// until the trainer approves (declines restore it).
 export function SlotPicker({ slots }: { slots: Slot[] }) {
-  const [state, action] = useActionState<ActionState, FormData>(requestBooking, undefined)
+  const [state, action] = useActionState<ActionState, FormData>(requestBookings, undefined)
 
   const groups: { key: string; sample: Slot; slots: Slot[] }[] = []
   const byKey = new Map<string, (typeof groups)[number]>()
@@ -51,35 +57,32 @@ export function SlotPicker({ slots }: { slots: Slot[] }) {
   }
 
   const [activeKey, setActiveKey] = useState(groups[0]?.key ?? '')
-  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  useActionRefresh(state) // repaint balance / upcoming after a request
   const activeGroup = groups.find((g) => g.key === activeKey) ?? groups[0]
   const multiLocation = new Set(slots.map((s) => s.locationId)).size > 1
-  const chosen = slots.find((s) => slotKey(s) === selectedKey) ?? null
+
+  // Derive from the CURRENT slots: after a request + refresh the booked slots drop
+  // out of `slots`, so the count/payload self-correct without clearing state.
+  const chosenSlots = slots
+    .filter((s) => selected.has(slotKey(s)))
+    .map((s) => ({ startsAt: s.startsAt, endsAt: s.endsAt, locationId: s.locationId }))
+  const count = chosenSlots.length
 
   if (slots.length === 0) return null
 
   return (
     <form action={action} className="space-y-4">
-      <input type="hidden" name="startsAt" value={chosen?.startsAt ?? ''} />
-      <input type="hidden" name="endsAt" value={chosen?.endsAt ?? ''} />
-      <input type="hidden" name="locationId" value={chosen?.locationId ?? ''} />
+      <input type="hidden" name="slots" value={JSON.stringify(chosenSlots)} />
 
-      {/* Date selector */}
+      {/* Date selector (selections persist when you switch days) */}
       <div className="flex flex-wrap gap-2">
         {groups.map((g) => (
           <button
             type="button"
             key={g.key}
-            onClick={() => {
-              setActiveKey(g.key)
-              setSelectedKey(null)
-            }}
-            className={cn(
-              'rounded-lg border px-3 py-2 text-center text-sm leading-tight transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.98]',
-              g.key === activeKey
-                ? 'border-brand bg-brand/10 text-fg'
-                : 'border-border bg-elevated text-muted hover:border-border-strong hover:text-fg',
-            )}
+            onClick={() => setActiveKey(g.key)}
+            className={cn(btn, 'px-3 py-2 text-center text-sm leading-tight', g.key === activeKey ? on : off)}
           >
             <div>{fmt(g.sample.startsAt, g.sample.timezone, { weekday: 'short' })}</div>
             <div className="tabular-nums">
@@ -89,33 +92,45 @@ export function SlotPicker({ slots }: { slots: Slot[] }) {
         ))}
       </div>
 
-      {/* Times for the active date */}
+      {/* Times for the active date — tap to toggle */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {(activeGroup?.slots ?? []).map((s) => (
-          <button
-            type="button"
-            key={slotKey(s)}
-            onClick={() => setSelectedKey(slotKey(s))}
-            className={cn(
-              'rounded-lg border px-3 py-2 text-left text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.98]',
-              selectedKey === slotKey(s)
-                ? 'border-brand bg-brand/10 text-fg'
-                : 'border-border bg-elevated text-muted hover:border-border-strong hover:text-fg',
-            )}
-          >
-            <div className="tabular-nums text-fg">
-              {fmt(s.startsAt, s.timezone, { hour: 'numeric', minute: '2-digit' })}
-            </div>
-            {multiLocation && s.locationName && (
-              <div className="text-xs text-muted">{s.locationName}</div>
-            )}
-          </button>
-        ))}
+        {(activeGroup?.slots ?? []).map((s) => {
+          const key = slotKey(s)
+          const isSelected = selected.has(key)
+          return (
+            <button
+              type="button"
+              key={key}
+              onClick={() =>
+                setSelected((prev) => {
+                  const next = new Set(prev)
+                  if (next.has(key)) next.delete(key)
+                  else next.add(key)
+                  return next
+                })
+              }
+              className={cn(btn, 'px-3 py-2 text-left text-sm', isSelected ? on : off)}
+            >
+              <div className="tabular-nums text-fg">
+                {fmt(s.startsAt, s.timezone, { hour: 'numeric', minute: '2-digit' })}
+              </div>
+              {multiLocation && s.locationName && (
+                <div className="text-xs text-muted">{s.locationName}</div>
+              )}
+            </button>
+          )
+        })}
       </div>
+
+      {count > 0 && (
+        <p className="text-sm text-muted">
+          {count} time{count === 1 ? '' : 's'} selected
+        </p>
+      )}
 
       <FieldError message={state?.error} />
       {state?.ok && <p className="text-sm text-brand">{state.ok}</p>}
-      <Submit disabled={!chosen} />
+      <Submit count={count} disabled={count === 0} />
     </form>
   )
 }

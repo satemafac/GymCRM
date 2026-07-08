@@ -49,6 +49,67 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
   return { ok: 'Session requested — your trainer will confirm it.' }
 }
 
+// Client requests SEVERAL slots at once. Each holds one credit (deduct-on-request),
+// so we require balance >= count up front; the trainer later approves some and
+// declines others (declined ones restore their credit). Non-atomic across slots,
+// but the balance pre-check + distinct picker slots make partial failure rare.
+export async function requestBookings(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(String(formData.get('slots') ?? '[]'))
+  } catch {
+    return { error: 'Could not read your selection.' }
+  }
+  const slots = (Array.isArray(parsed) ? parsed : [])
+    .filter(
+      (s): s is { startsAt: string; endsAt: string; locationId?: string | null; trainerId?: string | null } =>
+        !!s && typeof s.startsAt === 'string' && typeof s.endsAt === 'string',
+    )
+    .slice(0, 20)
+  if (slots.length === 0) return { error: 'Pick at least one time.' }
+
+  const supabase = await createClient()
+  const { data: bal } = await supabase
+    .from('credit_balances')
+    .select('balance')
+    .eq('tenant_id', ctx.active.tenant_id)
+    .eq('client_id', ctx.user.id)
+    .maybeSingle()
+  const balance = bal?.balance ?? 0
+  if (balance < slots.length) {
+    return {
+      error: `You have ${balance} credit(s) but selected ${slots.length}. Each request holds one credit until your trainer approves.`,
+    }
+  }
+
+  let ok = 0
+  let firstError: string | undefined
+  for (const s of slots) {
+    const { error } = await supabase.rpc('request_booking', {
+      _tenant: ctx.active.tenant_id,
+      _location: s.locationId ?? null,
+      _trainer: s.trainerId ?? null,
+      _starts_at: new Date(s.startsAt).toISOString(),
+      _ends_at: new Date(s.endsAt).toISOString(),
+      _note: null,
+    })
+    if (error) firstError ??= friendly(error.message)
+    else ok++
+  }
+
+  revalidatePath('/dashboard')
+  if (ok === 0) return { error: firstError ?? 'Could not request sessions.' }
+  return {
+    ok:
+      ok === slots.length
+        ? `Requested ${ok} session${ok > 1 ? 's' : ''} — your trainer will confirm.`
+        : `Requested ${ok} of ${slots.length}. ${firstError ?? ''}`.trim(),
+  }
+}
+
 // Shared runner for the id-based booking transitions. The RPC enforces the real
 // authorization (staff role, or the owning client for cancels); this only needs a session.
 async function transition(

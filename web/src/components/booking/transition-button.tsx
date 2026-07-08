@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { MiniSubmit } from '@/components/ui/form'
+import { useActionRefresh } from '@/lib/use-action-refresh'
 import type { ActionState } from '@/app/actions/booking'
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>
@@ -20,6 +21,7 @@ export function TransitionButton({
   tone?: 'default' | 'primary' | 'danger'
 }) {
   const [state, formAction] = useActionState<ActionState, FormData>(action, undefined)
+  useActionRefresh(state)
   const cls =
     tone === 'primary'
       ? 'bg-brand text-brand-foreground hover:opacity-90'

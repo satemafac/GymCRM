@@ -10,6 +10,10 @@ import {
   text,
   date,
   numeric,
+  integer,
+  smallint,
+  time,
+  boolean,
   timestamp,
   jsonb,
   uniqueIndex,
@@ -103,3 +107,260 @@ export type Profile = typeof profiles.$inferSelect
 export type Tenant = typeof tenants.$inferSelect
 export type TenantMember = typeof tenantMembers.$inferSelect
 export type Invitation = typeof invitations.$inferSelect
+
+// ---------------------------------------------------------------------------
+// Phase 1: scheduling + credits. Mirrors 20260708000001_phase1_scheduling_credits.sql.
+// The migration is authoritative (CHECK constraints + RPCs live there); this is the
+// typed query surface only. Money tables (bookings/credit_ledger/credit_balances/
+// orders/subscriptions) are written exclusively via the SECURITY DEFINER RPCs.
+// ---------------------------------------------------------------------------
+
+export const bookingStatus = pgEnum('booking_status', [
+  'requested',
+  'confirmed',
+  'cancelled',
+  'declined',
+  'completed',
+  'no_show',
+])
+export const creditTxnType = pgEnum('credit_txn_type', [
+  'purchase',
+  'subscription_grant',
+  'booking_deduct',
+  'cancel_restore',
+  'decline_restore',
+  'late_cancel_forfeit',
+  'no_show_forfeit',
+  'manual_adjust',
+  'import',
+  'expire',
+  'refund',
+])
+export const productKind = pgEnum('product_kind', ['package', 'subscription'])
+export const subscriptionStatus = pgEnum('subscription_status', [
+  'active',
+  'past_due',
+  'canceled',
+  'paused',
+])
+export const paymentStatus = pgEnum('payment_status', ['pending', 'paid', 'failed', 'refunded'])
+
+export const locations = pgTable(
+  'locations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    timezone: text('timezone').notNull().default('America/New_York'),
+    address: text('address'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('locations_tenant_slug_unique').on(t.tenantId, t.slug),
+    index('locations_tenant_idx').on(t.tenantId),
+  ],
+)
+
+export const availabilityRules = pgTable(
+  'availability_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'cascade' }),
+    trainerId: uuid('trainer_id').references(() => profiles.id, { onDelete: 'cascade' }),
+    weekday: smallint('weekday').notNull(),
+    startTime: time('start_time').notNull(),
+    endTime: time('end_time').notNull(),
+    slotMinutes: integer('slot_minutes').notNull().default(60),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('availability_rules_tenant_idx').on(t.tenantId)],
+)
+
+export const availabilityBlocks = pgTable(
+  'availability_blocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'cascade' }),
+    trainerId: uuid('trainer_id').references(() => profiles.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('availability_blocks_tenant_time_idx').on(t.tenantId, t.startsAt)],
+)
+
+export const packages = pgTable(
+  'packages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    kind: productKind('kind').notNull().default('package'),
+    sessionCount: integer('session_count').notNull(),
+    priceCents: integer('price_cents').notNull(),
+    currency: text('currency').notNull().default('usd'),
+    interval: text('interval'),
+    creditValidityDays: integer('credit_validity_days'),
+    stripeProductId: text('stripe_product_id'),
+    stripePriceId: text('stripe_price_id'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('packages_tenant_idx').on(t.tenantId)],
+)
+
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    packageId: uuid('package_id').references(() => packages.id, { onDelete: 'set null' }),
+    sessionCount: integer('session_count').notNull().default(0),
+    amountCents: integer('amount_cents'),
+    currency: text('currency').notNull().default('usd'),
+    status: paymentStatus('status').notNull().default('pending'),
+    stripeCheckoutSessionId: text('stripe_checkout_session_id'),
+    stripePaymentIntentId: text('stripe_payment_intent_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('orders_tenant_idx').on(t.tenantId), index('orders_client_idx').on(t.clientId)],
+)
+
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    packageId: uuid('package_id').references(() => packages.id, { onDelete: 'set null' }),
+    sessionsPerCycle: integer('sessions_per_cycle').notNull().default(0),
+    status: subscriptionStatus('status').notNull().default('active'),
+    stripeSubscriptionId: text('stripe_subscription_id').unique(),
+    stripeCustomerId: text('stripe_customer_id'),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('subscriptions_tenant_idx').on(t.tenantId),
+    index('subscriptions_client_idx').on(t.clientId),
+  ],
+)
+
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    trainerId: uuid('trainer_id').references(() => profiles.id, { onDelete: 'set null' }),
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    status: bookingStatus('status').notNull().default('requested'),
+    clientNote: text('client_note'),
+    declineReason: text('decline_reason'),
+    cancelReason: text('cancel_reason'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledBy: uuid('cancelled_by').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('bookings_tenant_status_idx').on(t.tenantId, t.status),
+    index('bookings_client_idx').on(t.clientId),
+    index('bookings_trainer_time_idx').on(t.trainerId, t.startsAt),
+  ],
+)
+
+export const creditBalances = pgTable(
+  'credit_balances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    balance: integer('balance').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('credit_balances_tenant_client_unique').on(t.tenantId, t.clientId),
+    index('credit_balances_tenant_idx').on(t.tenantId),
+  ],
+)
+
+export const creditLedger = pgTable(
+  'credit_ledger',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    type: creditTxnType('type').notNull(),
+    balanceAfter: integer('balance_after').notNull(),
+    bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'set null' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    subscriptionId: uuid('subscription_id').references(() => subscriptions.id, {
+      onDelete: 'set null',
+    }),
+    packageId: uuid('package_id').references(() => packages.id, { onDelete: 'set null' }),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('credit_ledger_client_idx').on(t.tenantId, t.clientId, t.createdAt),
+    index('credit_ledger_booking_idx').on(t.bookingId),
+  ],
+)
+
+export type Location = typeof locations.$inferSelect
+export type AvailabilityRule = typeof availabilityRules.$inferSelect
+export type AvailabilityBlock = typeof availabilityBlocks.$inferSelect
+export type Package = typeof packages.$inferSelect
+export type Order = typeof orders.$inferSelect
+export type Subscription = typeof subscriptions.$inferSelect
+export type Booking = typeof bookings.$inferSelect
+export type CreditBalance = typeof creditBalances.$inferSelect
+export type CreditLedger = typeof creditLedger.$inferSelect

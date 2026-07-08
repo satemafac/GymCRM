@@ -1,0 +1,266 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { createClient } from '@/lib/supabase/server'
+import { getSessionContext } from '@/lib/auth-context'
+import { slugify } from '@/lib/utils'
+import {
+  locationSchema,
+  availabilityRuleSchema,
+  availabilityBlockSchema,
+  packageSchema,
+} from '@/lib/validators'
+
+export type ActionState = { error?: string; ok?: string } | undefined
+
+// Every mutation here is staff-only. RLS enforces it at the database (has_tenant_role),
+// this guard just returns friendly copy before we hit the DB.
+async function requireCoach() {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return null
+  return ctx
+}
+
+function refresh() {
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/scheduling')
+}
+
+// --- Locations -------------------------------------------------------------
+
+export async function createLocation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can manage locations.' }
+
+  const parsed = locationSchema.safeParse({
+    name: formData.get('name'),
+    slug: formData.get('slug') || undefined,
+    timezone: formData.get('timezone') || undefined,
+    address: formData.get('address') || undefined,
+    isActive: formData.get('isActive') ?? true,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  const base = parsed.data.slug ? slugify(parsed.data.slug) : slugify(parsed.data.name)
+  const row = {
+    tenant_id: ctx.active.tenant_id,
+    name: parsed.data.name,
+    timezone: parsed.data.timezone,
+    address: parsed.data.address ?? null,
+    is_active: parsed.data.isActive,
+  }
+
+  let { error } = await supabase.from('locations').insert({ ...row, slug: base })
+  if (error && /duplicate|unique/i.test(error.message)) {
+    const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`
+    ;({ error } = await supabase.from('locations').insert({ ...row, slug }))
+  }
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Location added.' }
+}
+
+export async function updateLocation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can manage locations.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing location.' }
+
+  // Build the update set from only the fields actually present, so we never
+  // clobber unspecified columns with schema defaults.
+  const updates: Record<string, unknown> = {}
+  const name = formData.get('name')
+  if (typeof name === 'string' && name) updates.name = name
+  const timezone = formData.get('timezone')
+  if (typeof timezone === 'string' && timezone) updates.timezone = timezone
+  const address = formData.get('address')
+  if (address !== null) updates.address = (address as string) || null
+  const isActive = formData.get('isActive')
+  if (isActive !== null) updates.is_active = isActive === 'true' || isActive === 'on'
+  if (Object.keys(updates).length === 0) return { error: 'Nothing to update.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('locations').update(updates).eq('id', id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Location updated.' }
+}
+
+export async function deleteLocation(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can manage locations.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing location.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('locations').delete().eq('id', id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Location removed.' }
+}
+
+// --- Availability rules (weekly recurring) ---------------------------------
+
+export async function createAvailabilityRule(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can set availability.' }
+
+  const parsed = availabilityRuleSchema.safeParse({
+    locationId: formData.get('locationId') || undefined,
+    trainerId: formData.get('trainerId') || undefined,
+    weekday: formData.get('weekday'),
+    startTime: formData.get('startTime'),
+    endTime: formData.get('endTime'),
+    slotMinutes: formData.get('slotMinutes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  if (parsed.data.startTime >= parsed.data.endTime)
+    return { error: 'End time must be after start time.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('availability_rules').insert({
+    tenant_id: ctx.active.tenant_id,
+    location_id: parsed.data.locationId ?? null,
+    trainer_id: parsed.data.trainerId ?? null,
+    weekday: parsed.data.weekday,
+    start_time: parsed.data.startTime,
+    end_time: parsed.data.endTime,
+    slot_minutes: parsed.data.slotMinutes,
+  })
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Availability added.' }
+}
+
+export async function deleteAvailabilityRule(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can set availability.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing rule.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('availability_rules').delete().eq('id', id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Availability removed.' }
+}
+
+// --- Availability blocks (one-off time off) --------------------------------
+
+export async function createAvailabilityBlock(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can block time off.' }
+
+  const parsed = availabilityBlockSchema.safeParse({
+    locationId: formData.get('locationId') || undefined,
+    startsAt: formData.get('startsAt'),
+    endsAt: formData.get('endsAt'),
+    reason: formData.get('reason') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const startsAt = new Date(parsed.data.startsAt)
+  const endsAt = new Date(parsed.data.endsAt)
+  if (endsAt <= startsAt) return { error: 'End must be after start.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('availability_blocks').insert({
+    tenant_id: ctx.active.tenant_id,
+    location_id: parsed.data.locationId ?? null,
+    starts_at: startsAt.toISOString(),
+    ends_at: endsAt.toISOString(),
+    reason: parsed.data.reason ?? null,
+  })
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Time off blocked.' }
+}
+
+export async function deleteAvailabilityBlock(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can block time off.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing block.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('availability_blocks').delete().eq('id', id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Block removed.' }
+}
+
+// --- Packages (sellable products) ------------------------------------------
+
+export async function createPackage(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can manage packages.' }
+
+  const parsed = packageSchema.safeParse({
+    name: formData.get('name'),
+    description: formData.get('description') || undefined,
+    kind: formData.get('kind') || undefined,
+    sessionCount: formData.get('sessionCount'),
+    priceCents: formData.get('priceCents'),
+    currency: formData.get('currency') || undefined,
+    interval: formData.get('interval') || undefined,
+    creditValidityDays: formData.get('creditValidityDays') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  if (parsed.data.kind === 'subscription' && !parsed.data.interval)
+    return { error: 'Subscriptions need a billing interval.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('packages').insert({
+    tenant_id: ctx.active.tenant_id,
+    name: parsed.data.name,
+    description: parsed.data.description ?? null,
+    kind: parsed.data.kind,
+    session_count: parsed.data.sessionCount,
+    price_cents: parsed.data.priceCents,
+    currency: parsed.data.currency,
+    interval: parsed.data.interval ?? null,
+    credit_validity_days: parsed.data.creditValidityDays ?? null,
+  })
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Package created.' }
+}
+
+export async function setPackageActive(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can manage packages.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing package.' }
+  const isActive = formData.get('isActive') === 'true'
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('packages').update({ is_active: isActive }).eq('id', id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: isActive ? 'Package activated.' : 'Package archived.' }
+}

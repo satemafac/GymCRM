@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { generateSlots, type Slot } from '@/lib/slots'
 
 type DB = Awaited<ReturnType<typeof createClient>>
 
@@ -104,6 +105,60 @@ export async function getPackages(db: DB, tenantId: string): Promise<PackageRow[
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: true })
   return (data ?? []) as PackageRow[]
+}
+
+// Bookable slots for a client over the next two weeks, derived from availability
+// rules minus block-outs minus already-taken (active) bookings. `configured` is
+// false when the trainer hasn't set any availability yet (UI falls back to free-form).
+export async function getBookableSlots(
+  db: DB,
+  tenantId: string,
+): Promise<{ slots: Slot[]; configured: boolean }> {
+  const nowIso = new Date().toISOString()
+  const [locsRes, rulesRes, blocksRes, bookingsRes] = await Promise.all([
+    db.from('locations').select('id, name, timezone').eq('tenant_id', tenantId).eq('is_active', true),
+    db
+      .from('availability_rules')
+      .select('location_id, weekday, start_time, end_time, slot_minutes')
+      .eq('tenant_id', tenantId)
+      .eq('is_active', true),
+    db
+      .from('availability_blocks')
+      .select('location_id, starts_at, ends_at')
+      .eq('tenant_id', tenantId)
+      .gte('ends_at', nowIso),
+    db
+      .from('bookings')
+      .select('starts_at, ends_at')
+      .eq('tenant_id', tenantId)
+      .in('status', ['requested', 'confirmed'])
+      .gte('ends_at', nowIso),
+  ])
+
+  const rules = (rulesRes.data ?? []) as {
+    location_id: string | null
+    weekday: number
+    start_time: string
+    end_time: string
+    slot_minutes: number
+  }[]
+  if (rules.length === 0) return { slots: [], configured: false }
+
+  const locRows = (locsRes.data ?? []) as { id: string; name: string; timezone: string }[]
+  const locations =
+    locRows.length > 0
+      ? locRows.map((l) => ({ id: l.id as string | null, name: l.name as string | null, timezone: l.timezone }))
+      : [{ id: null, name: null, timezone: 'America/New_York' }]
+
+  const slots = generateSlots({
+    locations,
+    rules,
+    blocks: (blocksRes.data ?? []) as { location_id: string | null; starts_at: string; ends_at: string }[],
+    bookings: (bookingsRes.data ?? []) as { starts_at: string; ends_at: string }[],
+    nowMs: Date.now(),
+    days: 14,
+  })
+  return { slots, configured: true }
 }
 
 export async function getClientBalance(db: DB, tenantId: string, userId: string): Promise<number> {

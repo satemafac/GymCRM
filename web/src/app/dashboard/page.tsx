@@ -7,6 +7,7 @@ import { formatDateTime } from '@/lib/utils'
 import {
   getClientBalance,
   getClientBookings,
+  getBookableSlots,
   getPendingRequests,
   getUpcomingConfirmed,
   getClientCredits,
@@ -24,6 +25,7 @@ import { InviteClientForm } from '@/components/invite-client-form'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
+import { SlotPicker } from '@/components/booking/slot-picker'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 
@@ -144,9 +146,10 @@ async function ClientView({
   tenantId: string
   userId: string
 }) {
-  const [balance, { upcoming, past }] = await Promise.all([
+  const [balance, { upcoming, past }, { slots, configured }] = await Promise.all([
     getClientBalance(supabase, tenantId, userId),
     getClientBookings(supabase, userId),
+    getBookableSlots(supabase, tenantId),
   ])
 
   return (
@@ -165,12 +168,23 @@ async function ClientView({
 
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium text-fg">Request a session</h2>
-        {balance > 0 ? (
+        {balance <= 0 ? (
+          <p className="mt-2 text-sm text-muted">Add credits to book a session.</p>
+        ) : configured ? (
+          slots.length > 0 ? (
+            <div className="mt-4">
+              <p className="mb-3 text-sm text-muted">Pick an open time:</p>
+              <SlotPicker slots={slots} />
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              No open times in the next two weeks. Check back soon.
+            </p>
+          )
+        ) : (
           <div className="mt-4">
             <RequestSessionForm />
           </div>
-        ) : (
-          <p className="mt-2 text-sm text-muted">Add credits to book a session.</p>
         )}
       </section>
 

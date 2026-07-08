@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import Link from 'next/link'
 import { getSessionContext } from '@/lib/auth-context'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { createClient } from '@/lib/supabase/server'
@@ -103,6 +104,14 @@ export default async function DashboardPage() {
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          {ctx.isCoach && (
+            <Link
+              href="/dashboard/scheduling"
+              className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+            >
+              Scheduling setup
+            </Link>
+          )}
           <InstallPrompt />
           <form action={signOut}>
             <button

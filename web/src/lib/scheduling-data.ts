@@ -42,6 +42,70 @@ async function attachLocationNames(db: DB, rows: BookingRow[]): Promise<BookingR
   return rows.map((r) => ({ ...r, locationName: r.location_id ? byId.get(r.location_id) ?? null : null }))
 }
 
+export type LocationRow = {
+  id: string
+  name: string
+  slug: string
+  timezone: string
+  address: string | null
+  is_active: boolean
+}
+
+export type AvailabilityRuleRow = {
+  id: string
+  location_id: string | null
+  weekday: number
+  start_time: string
+  end_time: string
+  slot_minutes: number
+  locationName?: string | null
+}
+
+export type PackageRow = {
+  id: string
+  name: string
+  description: string | null
+  kind: string
+  session_count: number
+  price_cents: number
+  currency: string
+  interval: string | null
+  is_active: boolean
+}
+
+export async function getLocations(db: DB, tenantId: string): Promise<LocationRow[]> {
+  const { data } = await db
+    .from('locations')
+    .select('id, name, slug, timezone, address, is_active')
+    .eq('tenant_id', tenantId)
+    .order('name', { ascending: true })
+  return (data ?? []) as LocationRow[]
+}
+
+export async function getAvailabilityRules(db: DB, tenantId: string): Promise<AvailabilityRuleRow[]> {
+  const { data } = await db
+    .from('availability_rules')
+    .select('id, location_id, weekday, start_time, end_time, slot_minutes')
+    .eq('tenant_id', tenantId)
+    .order('weekday', { ascending: true })
+    .order('start_time', { ascending: true })
+  const rows = (data ?? []) as AvailabilityRuleRow[]
+  const ids = [...new Set(rows.map((r) => r.location_id).filter(Boolean))] as string[]
+  if (ids.length === 0) return rows
+  const { data: locs } = await db.from('locations').select('id, name').in('id', ids)
+  const byId = new Map((locs ?? []).map((l) => [l.id, l.name]))
+  return rows.map((r) => ({ ...r, locationName: r.location_id ? byId.get(r.location_id) ?? null : null }))
+}
+
+export async function getPackages(db: DB, tenantId: string): Promise<PackageRow[]> {
+  const { data } = await db
+    .from('packages')
+    .select('id, name, description, kind, session_count, price_cents, currency, interval, is_active')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: true })
+  return (data ?? []) as PackageRow[]
+}
+
 export async function getClientBalance(db: DB, tenantId: string, userId: string): Promise<number> {
   const { data } = await db
     .from('credit_balances')

@@ -26,3 +26,11 @@ export function formatDateTime(iso: string, timeZone?: string): string {
     timeZone,
   }).format(new Date(iso))
 }
+
+// Cents → currency string, e.g. 12000 → "$120.00".
+export function formatMoney(cents: number, currency = 'usd'): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency.toUpperCase(),
+  }).format(cents / 100)
+}

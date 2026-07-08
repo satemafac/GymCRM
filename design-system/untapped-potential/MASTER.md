@@ -40,17 +40,17 @@ Defined in `globals.css @theme`. **Never hardcode hex in components — use the 
 **Status colors** (booking badges): requested = elevated/muted, confirmed = `brand/15` + `text-brand`,
 completed = subtle, no_show = `danger/15` + `text-danger`. Color is never the *only* signal — always pair with a text label.
 
-## Typography
+## Typography — athletic Barlow system (adopted 2026-07-08)
 
-- **Body/UI:** Geist (brand-site font) — `font-sans`. Base 16px, line-height 1.5–1.6.
+- **Display/headings:** **Barlow Condensed** via `--font-display`. Applied to all `h1–h4`
+  through a base rule in `globals.css` (weights 500/600/700). Condensed = athletic energy.
+- **Body/UI:** **Barlow** via `--font-sans` (`font-sans`, weights 300–700). Base 16px, line-height 1.5–1.6.
+- **Mono:** Geist Mono (`--font-mono`), rarely used.
+- Fonts are self-hosted through `next/font/google` in `web/src/app/layout.tsx` (no external CDN).
 - **Numerals:** use `tabular-nums` for all data — balances, credits, prices, times, counts —
   so figures don't jitter between values.
 - **Weight hierarchy:** page titles `text-2xl font-semibold`, section titles `text-lg font-medium`,
-  body 400, labels `text-sm text-muted` (500 weight where emphasis helps).
-- **Recommended (pending brand sign-off):** the skill's fitness pairing is **Barlow Condensed**
-  (display/headings) + **Barlow** (body) — athletic, condensed, energetic. Adopt only if the brand
-  approves diverging from Geist; wire via `next/font/google` behind a `--font-display` var so only
-  headings change.
+  body 400, labels `text-sm text-muted` (500 where emphasis helps).
 
 ## Spacing, radius, layout
 

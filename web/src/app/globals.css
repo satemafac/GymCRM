@@ -3,7 +3,7 @@
 /*
   Brand theme — Untapped Potential. Palette lifted from untappedpotential.fit:
   near-black canvas, neon green primary (#73DB00), cyan accent (#00D9E8), white/gray text.
-  Dark-only by design; the site (and this app) use Geist.
+  Dark-only by design. Athletic type system: Barlow (body) + Barlow Condensed (display).
 */
 @theme {
   --color-canvas: #0d0d0d;
@@ -24,7 +24,8 @@
   --color-success: #73db00;
   --color-warning: #ffb020;
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   /* Entrance easing (design-system MASTER). Usable as the `ease-brand` utility. */
@@ -40,6 +41,15 @@ body {
   color: var(--color-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Headings use the athletic condensed display face (Barlow Condensed). */
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
 }
 
 /* --- Base interaction + a11y (see design-system/untapped-potential/MASTER.md) --- */

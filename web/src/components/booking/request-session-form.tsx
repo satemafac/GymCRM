@@ -1,0 +1,70 @@
+'use client'
+
+import { useActionState, useState } from 'react'
+import { requestBooking, type ActionState } from '@/app/actions/booking'
+import { Input, Label, FieldError } from '@/components/ui/form'
+import { useFormStatus } from 'react-dom'
+
+function Submit() {
+  const { pending } = useFormStatus()
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+    >
+      {pending ? 'Requesting…' : 'Request session'}
+    </button>
+  )
+}
+
+// Client picks a start + duration; endsAt is derived client-side so the server
+// action receives a concrete window. The trainer then approves or declines.
+export function RequestSessionForm() {
+  const [state, action] = useActionState<ActionState, FormData>(requestBooking, undefined)
+  const [start, setStart] = useState('')
+  const [duration, setDuration] = useState('60')
+
+  const startValid = start && !Number.isNaN(new Date(start).getTime())
+  const endsAt = startValid
+    ? new Date(new Date(start).getTime() + Number(duration) * 60000).toISOString()
+    : ''
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="startsAt" value={start} />
+      <input type="hidden" name="endsAt" value={endsAt} />
+      <div>
+        <Label htmlFor="start">Date &amp; time</Label>
+        <Input
+          id="start"
+          type="datetime-local"
+          required
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </div>
+      <div>
+        <Label htmlFor="duration">Duration</Label>
+        <select
+          id="duration"
+          value={duration}
+          onChange={(e) => setDuration(e.target.value)}
+          className="w-full rounded-lg border border-border bg-elevated px-3 py-2 text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand"
+        >
+          <option value="30">30 minutes</option>
+          <option value="45">45 minutes</option>
+          <option value="60">60 minutes</option>
+          <option value="90">90 minutes</option>
+        </select>
+      </div>
+      <div>
+        <Label htmlFor="note">Note (optional)</Label>
+        <Input id="note" name="note" placeholder="Anything your trainer should know?" />
+      </div>
+      <FieldError message={state?.error} />
+      {state?.ok && <p className="text-sm text-brand">{state.ok}</p>}
+      <Submit />
+    </form>
+  )
+}

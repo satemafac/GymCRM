@@ -1,50 +1,109 @@
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { finalizeSignup } from '@/lib/finalize-signup'
+import { createClient } from '@/lib/supabase/server'
+import { formatDateTime } from '@/lib/utils'
+import {
+  getClientBalance,
+  getClientBookings,
+  getPendingRequests,
+  getUpcomingConfirmed,
+  getClientCredits,
+  type BookingRow,
+} from '@/lib/scheduling-data'
 import { signOut } from '@/app/actions/auth'
+import {
+  approveBooking,
+  declineBooking,
+  cancelBooking,
+  markNoShow,
+  completeBooking,
+} from '@/app/actions/booking'
 import { InviteClientForm } from '@/components/invite-client-form'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
+import { RequestSessionForm } from '@/components/booking/request-session-form'
+import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
+import { TransitionButton } from '@/components/booking/transition-button'
 
-// Minimal role-aware landing for Phase 0 — the real trainer/client shells land in the
-// app-shell step. Its job here is to prove the auth + tenant + role chain works.
+const STATUS_TONE: Record<string, string> = {
+  requested: 'bg-elevated text-muted',
+  confirmed: 'bg-brand/15 text-brand',
+  completed: 'bg-elevated text-subtle',
+  cancelled: 'bg-elevated text-subtle',
+  declined: 'bg-elevated text-subtle',
+  no_show: 'bg-danger/15 text-danger',
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_TONE[status] ?? 'bg-elevated text-muted'}`}
+    >
+      {status.replace('_', ' ')}
+    </span>
+  )
+}
+
+function When({ row }: { row: BookingRow }) {
+  return (
+    <span className="text-sm text-fg">
+      {formatDateTime(row.starts_at)}
+      {row.locationName ? <span className="text-muted"> · {row.locationName}</span> : null}
+    </span>
+  )
+}
+
 export default async function DashboardPage() {
   let ctx = await getSessionContext()
   if (!ctx) redirect('/login')
 
-  // Catch any pending signup intent that the confirmation flow didn't finish.
+  // Catch any pending signup intent the confirmation flow didn't finish.
   if (!ctx.active) {
     await finalizeSignup()
     ctx = (await getSessionContext()) ?? ctx
   }
 
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
-      <div className="rounded-2xl border border-border bg-card p-8">
-        {ctx.active ? (
-          <>
-            <p className="text-sm text-muted">{ctx.active.tenants?.name}</p>
-            <h1 className="mt-1 text-2xl font-medium text-fg">
-              Welcome{ctx.user.email ? `, ${ctx.user.email}` : ''}
-            </h1>
-            <p className="mt-2 text-muted">
-              You&apos;re signed in as{' '}
-              <span className="font-medium text-brand">{ctx.active.role}</span>. The{' '}
-              {ctx.isCoach ? 'trainer' : 'client'} workspace is coming next.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="text-2xl font-medium text-fg">Set up your workspace</h1>
-            <p className="mb-6 mt-2 text-muted">
-              Name your training business to get started. (Joining as a client? Open the invite link
-              your trainer sent instead.)
-            </p>
-            <CreateWorkspaceForm />
-          </>
-        )}
+  if (!ctx.active) {
+    return (
+      <main className="mx-auto max-w-2xl px-6 py-16">
+        <div className="rounded-2xl border border-border bg-card p-8">
+          <h1 className="text-2xl font-medium text-fg">Set up your workspace</h1>
+          <p className="mb-6 mt-2 text-muted">
+            Name your training business to get started. (Joining as a client? Open the invite link
+            your trainer sent instead.)
+          </p>
+          <CreateWorkspaceForm />
+          <div className="mt-8">
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+              >
+                Sign out
+              </button>
+            </form>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
-        <div className="mt-8 flex items-center gap-3">
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+  const tenantName = ctx.active.tenants?.name
+
+  return (
+    <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
+      <header className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-muted">{tenantName}</p>
+          <h1 className="text-2xl font-medium text-fg">
+            {ctx.isCoach ? 'Trainer dashboard' : 'My sessions'}
+          </h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <InstallPrompt />
           <form action={signOut}>
             <button
               type="submit"
@@ -53,19 +112,202 @@ export default async function DashboardPage() {
               Sign out
             </button>
           </form>
-          <InstallPrompt />
         </div>
-      </div>
+      </header>
 
-      {ctx.isCoach && ctx.active && (
-        <div className="mt-6 rounded-2xl border border-border bg-card p-8">
-          <h2 className="text-lg font-medium text-fg">Invite a client</h2>
-          <p className="mb-4 mt-1 text-sm text-muted">
-            They&apos;ll get a link to join {ctx.active.tenants?.name}.
-          </p>
-          <InviteClientForm />
-        </div>
+      {ctx.isCoach ? (
+        <TrainerView supabase={supabase} tenantId={tenantId} tenantName={tenantName} />
+      ) : (
+        <ClientView supabase={supabase} tenantId={tenantId} userId={ctx.user.id} />
       )}
     </main>
+  )
+}
+
+// --- Client -----------------------------------------------------------------
+
+async function ClientView({
+  supabase,
+  tenantId,
+  userId,
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>
+  tenantId: string
+  userId: string
+}) {
+  const [balance, { upcoming, past }] = await Promise.all([
+    getClientBalance(supabase, tenantId, userId),
+    getClientBookings(supabase, userId),
+  ])
+
+  return (
+    <>
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-lg font-medium text-fg">Sessions remaining</h2>
+          <span className="text-3xl font-semibold text-brand">{balance}</span>
+        </div>
+        {balance <= 0 && (
+          <p className="mt-2 text-sm text-muted">
+            You&apos;re out of session credits. Ask your trainer to add a package.
+          </p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Request a session</h2>
+        {balance > 0 ? (
+          <div className="mt-4">
+            <RequestSessionForm />
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-muted">Add credits to book a session.</p>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Upcoming</h2>
+        {upcoming.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No upcoming sessions yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {upcoming.map((b) => (
+              <li
+                key={b.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
+              >
+                <div className="flex flex-col gap-1">
+                  <When row={b} />
+                  <StatusBadge status={b.status} />
+                </div>
+                <TransitionButton action={cancelBooking} bookingId={b.id} label="Cancel" tone="danger" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {past.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-lg font-medium text-fg">History</h2>
+          <ul className="mt-4 space-y-2">
+            {past.map((b) => (
+              <li key={b.id} className="flex items-center justify-between px-1 py-1.5">
+                <When row={b} />
+                <StatusBadge status={b.status} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}
+
+// --- Trainer ----------------------------------------------------------------
+
+async function TrainerView({
+  supabase,
+  tenantId,
+  tenantName,
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>
+  tenantId: string
+  tenantName?: string
+}) {
+  const [pending, confirmed, credits] = await Promise.all([
+    getPendingRequests(supabase, tenantId),
+    getUpcomingConfirmed(supabase, tenantId),
+    getClientCredits(supabase, tenantId),
+  ])
+
+  return (
+    <>
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">
+          Requests{pending.length > 0 && <span className="ml-2 text-brand">{pending.length}</span>}
+        </h2>
+        {pending.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No pending requests.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {pending.map((b) => (
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
+              >
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-fg">{b.clientName ?? 'Client'}</span>
+                  <When row={b} />
+                  {b.client_note && <span className="text-xs text-muted">“{b.client_note}”</span>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <TransitionButton action={approveBooking} bookingId={b.id} label="Approve" tone="primary" />
+                  <TransitionButton action={declineBooking} bookingId={b.id} label="Decline" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Upcoming sessions</h2>
+        {confirmed.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No confirmed sessions yet.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {confirmed.map((b) => (
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
+              >
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium text-fg">{b.clientName ?? 'Client'}</span>
+                  <When row={b} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <TransitionButton action={completeBooking} bookingId={b.id} label="Complete" tone="primary" />
+                  <TransitionButton action={markNoShow} bookingId={b.id} label="No-show" tone="danger" />
+                  <TransitionButton action={cancelBooking} bookingId={b.id} label="Cancel" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Client credits</h2>
+        {credits.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">
+            No clients with credits yet. Invite a client, then add a package or adjust their balance.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {credits.map((c) => (
+              <li
+                key={c.client_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
+              >
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-fg">{c.name ?? c.email ?? 'Client'}</span>
+                  <span className="text-xs text-muted">{c.balance} credit(s)</span>
+                </div>
+                <AdjustCreditsForm clientId={c.client_id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="text-lg font-medium text-fg">Invite a client</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          They&apos;ll get a link to join {tenantName}.
+        </p>
+        <InviteClientForm />
+      </section>
+    </>
   )
 }

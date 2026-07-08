@@ -41,3 +41,26 @@ export function SubmitButton({ children }: { children: React.ReactNode }) {
     </button>
   )
 }
+
+// Compact submit for inline action buttons (booking transitions, credit adjust).
+export function MiniSubmit({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
+  const { pending } = useFormStatus()
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className={cn(
+        'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50',
+        className,
+      )}
+    >
+      {pending ? '…' : children}
+    </button>
+  )
+}

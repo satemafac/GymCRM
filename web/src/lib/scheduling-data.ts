@@ -1,0 +1,124 @@
+import { createClient } from '@/lib/supabase/server'
+
+type DB = Awaited<ReturnType<typeof createClient>>
+
+export type BookingRow = {
+  id: string
+  starts_at: string
+  ends_at: string
+  status: string
+  client_note: string | null
+  location_id: string | null
+  client_id: string
+  trainer_id: string | null
+  clientName?: string | null
+  locationName?: string | null
+}
+
+export type ClientCredit = {
+  client_id: string
+  balance: number
+  name: string | null
+  email: string | null
+}
+
+const ACTIVE = ['requested', 'confirmed']
+
+// Resolve display names for a set of client ids in one query (RLS lets staff and
+// tenant-mates read these profiles). Avoids fragile PostgREST FK-hint embeds.
+async function attachClientNames(db: DB, rows: BookingRow[]): Promise<BookingRow[]> {
+  const ids = [...new Set(rows.map((r) => r.client_id))]
+  if (ids.length === 0) return rows
+  const { data } = await db.from('profiles').select('id, full_name, email').in('id', ids)
+  const byId = new Map((data ?? []).map((p) => [p.id, p.full_name || p.email]))
+  return rows.map((r) => ({ ...r, clientName: byId.get(r.client_id) ?? null }))
+}
+
+async function attachLocationNames(db: DB, rows: BookingRow[]): Promise<BookingRow[]> {
+  const ids = [...new Set(rows.map((r) => r.location_id).filter(Boolean))] as string[]
+  if (ids.length === 0) return rows
+  const { data } = await db.from('locations').select('id, name').in('id', ids)
+  const byId = new Map((data ?? []).map((l) => [l.id, l.name]))
+  return rows.map((r) => ({ ...r, locationName: r.location_id ? byId.get(r.location_id) ?? null : null }))
+}
+
+export async function getClientBalance(db: DB, tenantId: string, userId: string): Promise<number> {
+  const { data } = await db
+    .from('credit_balances')
+    .select('balance')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', userId)
+    .maybeSingle()
+  return data?.balance ?? 0
+}
+
+// A client's own bookings, split into upcoming (active + future) and history.
+export async function getClientBookings(
+  db: DB,
+  userId: string,
+): Promise<{ upcoming: BookingRow[]; past: BookingRow[] }> {
+  const { data } = await db
+    .from('bookings')
+    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .eq('client_id', userId)
+    .order('starts_at', { ascending: true })
+  let rows = (data ?? []) as BookingRow[]
+  rows = await attachLocationNames(db, rows)
+  const now = Date.now()
+  const upcoming = rows.filter((r) => ACTIVE.includes(r.status) && new Date(r.ends_at).getTime() >= now)
+  const past = rows
+    .filter((r) => !upcoming.includes(r))
+    .sort((a, b) => new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime())
+  return { upcoming, past }
+}
+
+// Trainer inbox: pending requests awaiting approval.
+export async function getPendingRequests(db: DB, tenantId: string): Promise<BookingRow[]> {
+  const { data } = await db
+    .from('bookings')
+    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'requested')
+    .order('starts_at', { ascending: true })
+  let rows = (data ?? []) as BookingRow[]
+  rows = await attachClientNames(db, rows)
+  rows = await attachLocationNames(db, rows)
+  return rows
+}
+
+// Trainer schedule: confirmed sessions from now forward.
+export async function getUpcomingConfirmed(db: DB, tenantId: string): Promise<BookingRow[]> {
+  const nowIso = new Date().toISOString()
+  const { data } = await db
+    .from('bookings')
+    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'confirmed')
+    .gte('ends_at', nowIso)
+    .order('starts_at', { ascending: true })
+  let rows = (data ?? []) as BookingRow[]
+  rows = await attachClientNames(db, rows)
+  rows = await attachLocationNames(db, rows)
+  return rows
+}
+
+// Every client's credit balance in the tenant (for the trainer credits panel).
+export async function getClientCredits(db: DB, tenantId: string): Promise<ClientCredit[]> {
+  const { data } = await db
+    .from('credit_balances')
+    .select('client_id, balance')
+    .eq('tenant_id', tenantId)
+  const rows = (data ?? []) as { client_id: string; balance: number }[]
+  const ids = rows.map((r) => r.client_id)
+  if (ids.length === 0) return []
+  const { data: profs } = await db.from('profiles').select('id, full_name, email').in('id', ids)
+  const byId = new Map((profs ?? []).map((p) => [p.id, p]))
+  return rows
+    .map((r) => ({
+      client_id: r.client_id,
+      balance: r.balance,
+      name: byId.get(r.client_id)?.full_name ?? null,
+      email: byId.get(r.client_id)?.email ?? null,
+    }))
+    .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''))
+}

@@ -221,6 +221,56 @@ export async function getUpcomingConfirmed(db: DB, tenantId: string): Promise<Bo
   return rows
 }
 
+export type ClientRow = {
+  client_id: string
+  name: string | null
+  email: string | null
+  balance: number
+  joinedAt: string
+}
+
+// Every active client of the tenant (the roster) with their credit balance — includes
+// clients who have 0 credits, unlike getClientCredits (which only lists credit_balances rows).
+export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]> {
+  const { data: members } = await db
+    .from('tenant_members')
+    .select('user_id, created_at')
+    .eq('tenant_id', tenantId)
+    .eq('role', 'client')
+    .eq('status', 'active')
+  const rows = (members ?? []) as { user_id: string; created_at: string }[]
+  const ids = rows.map((m) => m.user_id)
+  if (ids.length === 0) return []
+
+  const [profilesRes, balancesRes] = await Promise.all([
+    db.from('profiles').select('id, full_name, email').in('id', ids),
+    db.from('credit_balances').select('client_id, balance').eq('tenant_id', tenantId).in('client_id', ids),
+  ])
+
+  const profileById = new Map(
+    ((profilesRes.data ?? []) as { id: string; full_name: string | null; email: string | null }[]).map((p) => [
+      p.id,
+      p,
+    ]),
+  )
+  const balanceByClientId = new Map(
+    ((balancesRes.data ?? []) as { client_id: string; balance: number }[]).map((b) => [b.client_id, b.balance]),
+  )
+
+  return rows
+    .map((m) => {
+      const p = profileById.get(m.user_id)
+      return {
+        client_id: m.user_id,
+        name: p?.full_name ?? null,
+        email: p?.email ?? null,
+        balance: balanceByClientId.get(m.user_id) ?? 0,
+        joinedAt: m.created_at,
+      }
+    })
+    .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''))
+}
+
 // Every client's credit balance in the tenant (for the trainer credits panel).
 export async function getClientCredits(db: DB, tenantId: string): Promise<ClientCredit[]> {
   const { data } = await db

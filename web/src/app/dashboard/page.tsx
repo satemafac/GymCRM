@@ -11,7 +11,7 @@ import {
   getPackages,
   getPendingRequests,
   getUpcomingConfirmed,
-  getClientCredits,
+  getClients,
   type BookingRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
@@ -274,10 +274,10 @@ async function TrainerView({
   tenantId: string
   tenantName?: string
 }) {
-  const [pending, confirmed, credits] = await Promise.all([
+  const [pending, confirmed, clients] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
-    getClientCredits(supabase, tenantId),
+    getClients(supabase, tenantId),
   ])
 
   return (
@@ -338,21 +338,24 @@ async function TrainerView({
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="text-lg font-medium text-fg">Client credits</h2>
-        {credits.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">
-            No clients with credits yet. Invite a client, then add a package or adjust their balance.
-          </p>
+        <h2 className="text-lg font-medium text-fg">
+          Clients
+          {clients.length > 0 && <span className="ml-2 tabular-nums text-brand">{clients.length}</span>}
+        </h2>
+        {clients.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No clients yet. Invite one below to get started.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {credits.map((c) => (
+            {clients.map((c) => (
               <li
                 key={c.client_id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
               >
                 <div className="flex flex-col">
                   <span className="text-sm font-medium text-fg">{c.name ?? c.email ?? 'Client'}</span>
-                  <span className="text-xs tabular-nums text-muted">{c.balance} credit(s)</span>
+                  <span className="text-xs tabular-nums text-muted">
+                    {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
+                  </span>
                 </div>
                 <AdjustCreditsForm clientId={c.client_id} />
               </li>

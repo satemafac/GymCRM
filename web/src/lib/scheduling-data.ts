@@ -113,6 +113,7 @@ export async function getPackages(db: DB, tenantId: string): Promise<PackageRow[
 export async function getBookableSlots(
   db: DB,
   tenantId: string,
+  assignedLocationId?: string | null,
 ): Promise<{ slots: Slot[]; configured: boolean }> {
   const nowIso = new Date().toISOString()
   const [locsRes, rulesRes, blocksRes, bookingsRes] = await Promise.all([
@@ -144,11 +145,15 @@ export async function getBookableSlots(
   }[]
   if (rules.length === 0) return { slots: [], configured: false }
 
-  const locRows = (locsRes.data ?? []) as { id: string; name: string; timezone: string }[]
+  let locRows = (locsRes.data ?? []) as { id: string; name: string; timezone: string }[]
+  // If the client is pinned to a location, only offer that location's slots.
+  if (assignedLocationId) locRows = locRows.filter((l) => l.id === assignedLocationId)
   const locations =
     locRows.length > 0
       ? locRows.map((l) => ({ id: l.id as string | null, name: l.name as string | null, timezone: l.timezone }))
-      : [{ id: null, name: null, timezone: 'America/New_York' }]
+      : assignedLocationId
+        ? [] // pinned to a location with no active row → no slots
+        : [{ id: null, name: null, timezone: 'America/New_York' }]
 
   const slots = generateSlots({
     locations,
@@ -227,24 +232,30 @@ export type ClientRow = {
   email: string | null
   balance: number
   joinedAt: string
+  locationId: string | null
+  locationName: string | null
 }
 
-// Every active client of the tenant (the roster) with their credit balance — includes
-// clients who have 0 credits, unlike getClientCredits (which only lists credit_balances rows).
+// Every active client of the tenant (the roster) with their credit balance + assigned
+// location — includes clients who have 0 credits, unlike getClientCredits.
 export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]> {
   const { data: members } = await db
     .from('tenant_members')
-    .select('user_id, created_at')
+    .select('user_id, created_at, location_id')
     .eq('tenant_id', tenantId)
     .eq('role', 'client')
     .eq('status', 'active')
-  const rows = (members ?? []) as { user_id: string; created_at: string }[]
+  const rows = (members ?? []) as { user_id: string; created_at: string; location_id: string | null }[]
   const ids = rows.map((m) => m.user_id)
   if (ids.length === 0) return []
+  const locIds = [...new Set(rows.map((m) => m.location_id).filter(Boolean))] as string[]
 
-  const [profilesRes, balancesRes] = await Promise.all([
+  const [profilesRes, balancesRes, locsRes] = await Promise.all([
     db.from('profiles').select('id, full_name, email').in('id', ids),
     db.from('credit_balances').select('client_id, balance').eq('tenant_id', tenantId).in('client_id', ids),
+    locIds.length
+      ? db.from('locations').select('id, name').in('id', locIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
   ])
 
   const profileById = new Map(
@@ -256,6 +267,7 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
   const balanceByClientId = new Map(
     ((balancesRes.data ?? []) as { client_id: string; balance: number }[]).map((b) => [b.client_id, b.balance]),
   )
+  const locById = new Map(((locsRes.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]))
 
   return rows
     .map((m) => {
@@ -266,9 +278,26 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
         email: p?.email ?? null,
         balance: balanceByClientId.get(m.user_id) ?? 0,
         joinedAt: m.created_at,
+        locationId: m.location_id ?? null,
+        locationName: m.location_id ? locById.get(m.location_id) ?? null : null,
       }
     })
     .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''))
+}
+
+// The client's own assigned home location for this tenant (null if unassigned).
+export async function getAssignedLocationId(
+  db: DB,
+  tenantId: string,
+  userId: string,
+): Promise<string | null> {
+  const { data } = await db
+    .from('tenant_members')
+    .select('location_id')
+    .eq('tenant_id', tenantId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  return (data?.location_id as string | null) ?? null
 }
 
 // Every client's credit balance in the tenant (for the trainer credits panel).

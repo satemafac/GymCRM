@@ -264,3 +264,31 @@ export async function setPackageActive(
   refresh()
   return { ok: isActive ? 'Package activated.' : 'Package archived.' }
 }
+
+// --- Client → location assignment ------------------------------------------
+
+// Pin a client to a home location (or clear it with an empty value). Staff only;
+// the members_manage RLS policy enforces this at the database too.
+export async function assignClientLocation(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can assign locations.' }
+  const clientId = formData.get('clientId')
+  if (typeof clientId !== 'string' || !clientId) return { error: 'Missing client.' }
+  const locationId = formData.get('locationId')
+  const value = typeof locationId === 'string' && locationId ? locationId : null
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('tenant_members')
+    .update({ location_id: value })
+    .eq('tenant_id', ctx.active.tenant_id)
+    .eq('user_id', clientId)
+    .eq('role', 'client')
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: value ? 'Location assigned.' : 'Location cleared.' }
+}

@@ -72,6 +72,8 @@ export const tenantMembers = pgTable(
       .references(() => profiles.id, { onDelete: 'cascade' }),
     role: appRole('role').notNull(),
     status: memberStatus('status').notNull().default('active'),
+    // Client's assigned home location for scheduling (nullable; clients only).
+    locationId: uuid('location_id').references(() => locations.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -79,6 +81,7 @@ export const tenantMembers = pgTable(
     uniqueIndex('tenant_members_tenant_user_unique').on(t.tenantId, t.userId),
     index('tenant_members_tenant_idx').on(t.tenantId),
     index('tenant_members_user_idx').on(t.userId),
+    index('tenant_members_location_idx').on(t.locationId),
   ],
 )
 

@@ -8,7 +8,9 @@ import {
   getClientBalance,
   getClientBookings,
   getBookableSlots,
+  getAssignedLocationId,
   getPackages,
+  getLocations,
   getPendingRequests,
   getUpcomingConfirmed,
   getClients,
@@ -30,6 +32,7 @@ import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
+import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 
 const STATUS_TONE: Record<string, string> = {
@@ -161,10 +164,11 @@ async function ClientView({
   userId: string
   checkout?: string
 }) {
+  const assignedLocationId = await getAssignedLocationId(supabase, tenantId, userId)
   const [balance, { upcoming, past }, { slots, configured }, allPackages] = await Promise.all([
     getClientBalance(supabase, tenantId, userId),
     getClientBookings(supabase, userId),
-    getBookableSlots(supabase, tenantId),
+    getBookableSlots(supabase, tenantId, assignedLocationId),
     getPackages(supabase, tenantId),
   ])
   const packages = allPackages.filter((p) => p.is_active)
@@ -274,10 +278,11 @@ async function TrainerView({
   tenantId: string
   tenantName?: string
 }) {
-  const [pending, confirmed, clients] = await Promise.all([
+  const [pending, confirmed, clients, locations] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
     getClients(supabase, tenantId),
+    getLocations(supabase, tenantId),
   ])
 
   return (
@@ -355,9 +360,17 @@ async function TrainerView({
                   <span className="text-sm font-medium text-fg">{c.name ?? c.email ?? 'Client'}</span>
                   <span className="text-xs tabular-nums text-muted">
                     {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
+                    {c.locationName ? ` · ${c.locationName}` : ''}
                   </span>
                 </div>
-                <AdjustCreditsForm clientId={c.client_id} />
+                <div className="flex flex-col items-end gap-2">
+                  <AdjustCreditsForm clientId={c.client_id} />
+                  <AssignLocationForm
+                    clientId={c.client_id}
+                    currentLocationId={c.locationId}
+                    locations={locations}
+                  />
+                </div>
               </li>
             ))}
           </ul>

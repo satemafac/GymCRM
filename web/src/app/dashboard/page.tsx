@@ -173,6 +173,8 @@ async function ClientView({
   ])
   const packages = allPackages.filter((p) => p.is_active)
   const paymentsEnabled = isStripeConfigured()
+  // Credits held against not-yet-approved requests (restored if the trainer declines).
+  const pendingCount = upcoming.filter((b) => b.status === 'requested').length
 
   return (
     <>
@@ -192,7 +194,16 @@ async function ClientView({
           <h2 className="text-lg font-medium text-fg">Sessions remaining</h2>
           <span className="text-3xl font-semibold tabular-nums text-brand">{balance}</span>
         </div>
-        {balance <= 0 && (
+        {pendingCount > 0 && (
+          <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
+            <span>
+              <span className="tabular-nums text-warning">{pendingCount}</span> held for pending
+              approval — restored if your trainer declines.
+            </span>
+          </p>
+        )}
+        {balance <= 0 && pendingCount === 0 && (
           <p className="mt-2 text-sm text-muted">
             You&apos;re out of session credits. Buy a package below or ask your trainer.
           </p>
@@ -366,6 +377,7 @@ async function TrainerView({
                 <div className="flex flex-col items-end gap-2">
                   <AdjustCreditsForm clientId={c.client_id} />
                   <AssignLocationForm
+                    key={c.locationId ?? 'none'}
                     clientId={c.client_id}
                     currentLocationId={c.locationId}
                     locations={locations}

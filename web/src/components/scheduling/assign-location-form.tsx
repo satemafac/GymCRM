@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { assignClientLocation, type ActionState } from '@/app/actions/scheduling'
 import { MiniSubmit } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
@@ -16,12 +16,17 @@ export function AssignLocationForm({
 }) {
   const [state, action] = useActionState<ActionState, FormData>(assignClientLocation, undefined)
   useActionRefresh(state)
+  // Controlled so the choice never drifts on re-render; the parent keys this form by
+  // the server-side location, so a refresh re-seeds it to the persisted value.
+  const [value, setValue] = useState(currentLocationId ?? '')
+
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="clientId" value={clientId} />
       <select
         name="locationId"
-        defaultValue={currentLocationId ?? ''}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
         className="rounded-lg border border-border bg-elevated px-2 py-1 text-sm text-fg outline-none transition-colors focus:border-brand"
         aria-label="Assign location"
       >

@@ -25,6 +25,7 @@ import { InstallPrompt } from '@/components/install-prompt'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
+import { BookingHistory } from '@/components/booking/booking-history'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { TransitionButton } from '@/components/booking/transition-button'
@@ -259,14 +260,9 @@ async function ClientView({
       {past.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-6">
           <h2 className="text-lg font-medium text-fg">History</h2>
-          <ul className="mt-4 space-y-2">
-            {past.map((b) => (
-              <li key={b.id} className="flex items-center justify-between px-1 py-1.5">
-                <When row={b} />
-                <StatusBadge status={b.status} />
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2">
+            <BookingHistory bookings={past} />
+          </div>
         </section>
       )}
     </>

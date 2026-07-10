@@ -161,7 +161,8 @@ export async function getBookableSlots(
     blocks: (blocksRes.data ?? []) as { location_id: string | null; starts_at: string; ends_at: string }[],
     bookings: (bookingsRes.data ?? []) as { starts_at: string; ends_at: string }[],
     nowMs: Date.now(),
-    days: 14,
+    days: 56, // ~8 weeks out, so clients can book well in advance via the calendar
+    max: 2500,
   })
   return { slots, configured: true }
 }

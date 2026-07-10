@@ -135,10 +135,49 @@ export async function approveBooking(_prev: ActionState, formData: FormData): Pr
   return transition('approve_booking', formData, 'Session confirmed.')
 }
 
+// Decline a request: always restores the credit. The trainer then decides whether to
+// REOPEN the slot (default — declined bookings free the time again) or BLOCK it, which
+// carves a one-off availability block over that exact time so it isn't offered again.
+type DeclinedBooking = {
+  tenant_id: string
+  starts_at: string
+  ends_at: string
+  location_id: string | null
+}
+
 export async function declineBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return transition('decline_booking', formData, 'Request declined — credit restored.', {
+  const ctx = await getSessionContext()
+  if (!ctx?.user) return { error: 'You are not signed in.' }
+  const bookingId = formData.get('bookingId')
+  if (typeof bookingId !== 'string' || !bookingId) return { error: 'Missing booking.' }
+  const block = formData.get('block') === 'true'
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('decline_booking', {
+    _booking: bookingId,
     _reason: (formData.get('reason') as string) || null,
   })
+  if (error) return { error: friendly(error.message) }
+
+  if (block) {
+    const b = (Array.isArray(data) ? data[0] : data) as DeclinedBooking | null
+    if (b) {
+      const { error: blockErr } = await supabase.from('availability_blocks').insert({
+        tenant_id: b.tenant_id,
+        location_id: b.location_id ?? null,
+        starts_at: b.starts_at,
+        ends_at: b.ends_at,
+        reason: 'Blocked when declining a request',
+      })
+      revalidatePath('/dashboard')
+      return blockErr
+        ? { ok: 'Declined and credit restored, but the time could not be blocked.' }
+        : { ok: 'Declined — credit restored and this time is now blocked.' }
+    }
+  }
+
+  revalidatePath('/dashboard')
+  return { ok: 'Declined — credit restored, slot reopened.' }
 }
 
 export async function cancelBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {

@@ -18,13 +18,7 @@ import {
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
-import {
-  approveBooking,
-  declineBooking,
-  cancelBooking,
-  markNoShow,
-  completeBooking,
-} from '@/app/actions/booking'
+import { approveBooking, cancelBooking, markNoShow, completeBooking } from '@/app/actions/booking'
 import { InviteClientForm } from '@/components/invite-client-form'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
@@ -34,6 +28,7 @@ import { BuyPackages } from '@/components/booking/buy-packages'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { TransitionButton } from '@/components/booking/transition-button'
+import { DeclineChoice } from '@/components/booking/decline-choice'
 
 const STATUS_TONE: Record<string, string> = {
   requested: 'bg-elevated text-muted',
@@ -319,7 +314,7 @@ async function TrainerView({
                 </div>
                 <div className="flex items-center gap-2">
                   <TransitionButton action={approveBooking} bookingId={b.id} label="Approve" tone="primary" />
-                  <TransitionButton action={declineBooking} bookingId={b.id} label="Decline" />
+                  <DeclineChoice bookingId={b.id} />
                 </div>
               </li>
             ))}

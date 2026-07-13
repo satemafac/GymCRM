@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 import { bookingRequestSchema, adjustCreditsSchema } from '@/lib/validators'
+import { notifyBookingRequest, notifyBookingDecision } from '@/lib/notifications'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -45,6 +46,11 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
   })
   if (error) return { error: friendly(error.message) }
 
+  await notifyBookingRequest({
+    tenantId: parsed.data.tenantId,
+    clientId: ctx.user.id,
+    startsAts: [new Date(parsed.data.startsAt).toISOString()],
+  })
   revalidatePath('/dashboard')
   return { ok: 'Session requested — your trainer will confirm it.' }
 }
@@ -85,21 +91,30 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
     }
   }
 
-  let ok = 0
   let firstError: string | undefined
+  const requested: string[] = []
   for (const s of slots) {
+    const startsAt = new Date(s.startsAt).toISOString()
     const { error } = await supabase.rpc('request_booking', {
       _tenant: ctx.active.tenant_id,
       _location: s.locationId ?? null,
       _trainer: s.trainerId ?? null,
-      _starts_at: new Date(s.startsAt).toISOString(),
+      _starts_at: startsAt,
       _ends_at: new Date(s.endsAt).toISOString(),
       _note: null,
     })
     if (error) firstError ??= friendly(error.message)
-    else ok++
+    else requested.push(startsAt)
   }
+  const ok = requested.length
 
+  if (ok > 0) {
+    await notifyBookingRequest({
+      tenantId: ctx.active.tenant_id,
+      clientId: ctx.user.id,
+      startsAts: requested,
+    })
+  }
   revalidatePath('/dashboard')
   if (ok === 0) return { error: firstError ?? 'Could not request sessions.' }
   return {
@@ -132,19 +147,40 @@ async function transition(
 }
 
 export async function approveBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return transition('approve_booking', formData, 'Session confirmed.')
+  const ctx = await getSessionContext()
+  if (!ctx?.user) return { error: 'You are not signed in.' }
+  const bookingId = formData.get('bookingId')
+  if (typeof bookingId !== 'string' || !bookingId) return { error: 'Missing booking.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('approve_booking', { _booking: bookingId })
+  if (error) return { error: friendly(error.message) }
+
+  const b = (Array.isArray(data) ? data[0] : data) as DecisionBooking | null
+  if (b) {
+    await notifyBookingDecision({
+      tenantId: b.tenant_id,
+      clientId: b.client_id,
+      startsAt: b.starts_at,
+      approved: true,
+    })
+  }
+  revalidatePath('/dashboard')
+  return { ok: 'Session confirmed.' }
 }
 
-// Decline a request: always restores the credit. The trainer then decides whether to
-// REOPEN the slot (default — declined bookings free the time again) or BLOCK it, which
-// carves a one-off availability block over that exact time so it isn't offered again.
-type DeclinedBooking = {
+// Full booking row shape returned by the decision RPCs.
+type DecisionBooking = {
   tenant_id: string
+  client_id: string
   starts_at: string
   ends_at: string
   location_id: string | null
 }
 
+// Decline a request: always restores the credit + notifies the client. The trainer then
+// decides whether to REOPEN the slot (default — declined bookings free the time again) or
+// BLOCK it, which carves a one-off availability block over that exact time.
 export async function declineBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const ctx = await getSessionContext()
   if (!ctx?.user) return { error: 'You are not signed in.' }
@@ -159,8 +195,17 @@ export async function declineBooking(_prev: ActionState, formData: FormData): Pr
   })
   if (error) return { error: friendly(error.message) }
 
+  const b = (Array.isArray(data) ? data[0] : data) as DecisionBooking | null
+  if (b) {
+    await notifyBookingDecision({
+      tenantId: b.tenant_id,
+      clientId: b.client_id,
+      startsAt: b.starts_at,
+      approved: false,
+    })
+  }
+
   if (block) {
-    const b = (Array.isArray(data) ? data[0] : data) as DeclinedBooking | null
     if (b) {
       const { error: blockErr } = await supabase.from('availability_blocks').insert({
         tenant_id: b.tenant_id,

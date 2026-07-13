@@ -2,12 +2,18 @@ import { Resend } from 'resend'
 
 const apiKey = process.env.RESEND_API_KEY
 const from = process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'
+const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://untapped-potential-rho.vercel.app'
 
 // Lazily constructed so the app boots without a key (invite still records; email is skipped).
 function client(): Resend | null {
   if (!apiKey || apiKey.startsWith('re_placeholder')) return null
   return new Resend(apiKey)
 }
+
+const button = (href: string, label: string) =>
+  `<a href="${href}" style="display:inline-block;background:#73db00;color:#0d0d0d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">${label}</a>`
+const wrap = (inner: string) =>
+  `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;color:#111">${inner}</div>`
 
 export async function sendInviteEmail(opts: {
   to: string
@@ -30,6 +36,58 @@ export async function sendInviteEmail(opts: {
         <p><a href="${opts.acceptUrl}" style="display:inline-block;background:#00e08a;color:#04140d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Accept invitation</a></p>
         <p style="color:#6b7280;font-size:13px">Or paste this link: ${opts.acceptUrl}</p>
       </div>`,
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
+// A client requested one or more sessions — notify a trainer.
+export async function sendBookingRequestEmail(opts: {
+  to: string
+  clientName: string
+  lines: string[]
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const items = opts.lines.map((l) => `<li>${l}</li>`).join('')
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `New session request from ${opts.clientName}`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">New session request</h2>
+       <p><strong>${opts.clientName}</strong> requested:</p>
+       <ul>${items}</ul>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Review request')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
+// A trainer approved or declined a request — notify the client.
+export async function sendBookingDecisionEmail(opts: {
+  to: string
+  tenantName: string
+  whenText: string
+  approved: boolean
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const verb = opts.approved ? 'confirmed' : 'declined'
+  const note = opts.approved
+    ? 'See you then.'
+    : 'Your session credit has been restored — pick another time whenever you like.'
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `Your session was ${verb}`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">Session ${verb}</h2>
+       <p>Your session on <strong>${opts.whenText}</strong> with ${opts.tenantName} was <strong>${verb}</strong>.</p>
+       <p>${note}</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+    ),
   })
   if (error) return { sent: false, reason: error.message }
   return { sent: true }

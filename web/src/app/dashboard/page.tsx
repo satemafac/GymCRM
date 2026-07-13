@@ -22,6 +22,7 @@ import { approveBooking, cancelBooking, markNoShow, completeBooking } from '@/ap
 import { InviteClientForm } from '@/components/invite-client-form'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { InstallPrompt } from '@/components/install-prompt'
+import { RefreshControls } from '@/components/refresh-controls'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
@@ -113,6 +114,7 @@ export default async function DashboardPage({
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          <RefreshControls />
           {ctx.isCoach && (
             <Link
               href="/dashboard/scheduling"

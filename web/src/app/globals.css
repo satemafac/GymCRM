@@ -48,15 +48,60 @@ body {
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+
+  /* Stops the page itself rubber-banding under the fixed chrome and, more importantly,
+     keeps an overscroll at the top from being swallowed by the browser before our
+     pull-to-refresh gesture sees it. */
+  overscroll-behavior-y: contain;
 }
 
-/* Headings use the athletic condensed display face (Barlow Condensed). */
+/* ---------------------------------------------------------------------------
+   Native feel. These four are what separate "a website in an app icon" from
+   something that reads as an app on iOS, and all of them are invisible until
+   you use it on a phone.
+   --------------------------------------------------------------------------- */
+
+/* iOS paints a grey box over anything tappable on touch. Nothing native does that —
+   our own :active states are the feedback. */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Removes the legacy ~300ms double-tap-to-zoom delay on the input path. Latency is the
+   foundation everything else is built on: if the press lags, no amount of spring fixes it. */
+a,
+button,
+select,
+summary,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+/* Long-pressing a control in a native app does not select its label. Content text stays
+   selectable — only chrome opts out. */
+button,
+label,
+nav,
+summary,
+[role='button'] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Inputs must keep the system's own selection + callout behaviour. */
+input,
+textarea {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* Headings use the athletic condensed display face (Barlow Condensed). Tracking is set
+   per size further down, not here — a single value across h1–h4 is wrong at one end. */
 h1,
 h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  letter-spacing: 0.01em;
 }
 
 /* --- Base interaction + a11y (see design-system/untapped-potential/MASTER.md) --- */
@@ -79,14 +124,75 @@ button:not(:disabled),
   outline-offset: 2px;
 }
 
-/* Respect users who prefer reduced motion */
+/* Reduced motion means a gentler equivalent, not silence. Vestibular triggers are
+   movement and scale — so kill transforms and looping animation, but keep the short
+   colour/opacity transitions that tell you a control responded. Stripping those too
+   makes the UI feel broken rather than calm. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 150ms !important;
+  }
+
+  /* Press feedback becomes a tint instead of a squeeze. */
+  *:active {
+    transform: none !important;
+  }
+}
+
+/* Translucent chrome becomes solid rather than frosted — the blur is the thing being
+   opted out of, so raising opacity and dropping it is the honest translation. */
+@media (prefers-reduced-transparency: reduce) {
+  .app-material {
+    background: var(--color-card) !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .app-material {
+    background: var(--color-card) !important;
+    backdrop-filter: none !important;
+    border-color: var(--color-border-strong) !important;
+  }
+}
+
+/* Tracking is size-specific: large display text reads too loose at its default spacing,
+   body text does not. One global letter-spacing would be wrong at one end or the other. */
+h1 {
+  letter-spacing: -0.02em;
+}
+
+h2,
+h3 {
+  letter-spacing: -0.01em;
+}
+
+/* Dialogs materialise rather than just fading: blur and scale resolve together so the
+   surface reads as glass arriving, not a rectangle appearing. Critically damped — a
+   destructive confirmation should not bounce. motion-safe: gates it for reduced motion,
+   where the dialog simply appears. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }

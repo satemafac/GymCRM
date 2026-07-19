@@ -76,7 +76,7 @@ export function ConfirmDialog({
         // Clicking the backdrop (the dialog element itself, outside its content) dismisses.
         if (e.target === ref.current) onCancel()
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-0 text-fg backdrop:bg-black/60 backdrop:backdrop-blur-sm open:animate-none"
+      className="app-material m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-white/[0.08] bg-card/90 p-0 text-fg shadow-2xl backdrop-blur-xl motion-safe:animate-[dialog-in_260ms_cubic-bezier(0.22,1,0.36,1)] backdrop:bg-black/60 backdrop:backdrop-blur-sm motion-safe:backdrop:animate-[scrim-in_260ms_ease-out]"
     >
       <div className="p-5">
         <div className="flex gap-3">

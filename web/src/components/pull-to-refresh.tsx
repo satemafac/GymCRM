@@ -5,14 +5,28 @@ import { useRouter } from 'next/navigation'
 import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import { cn } from '@/lib/utils'
 
-const THRESHOLD = 72 // px of pull before a release refreshes
-const MAX_PULL = 110 // resistance ceiling, so the sheet never drags arbitrarily far
+const THRESHOLD = 64 // px of *resisted* travel before a release refreshes
+const DIRECTION_LOCK = 8 // px before we decide the gesture is vertical
 
-// Pull-to-refresh, replacing the Refresh button.
+// Apple's rubber-band curve (Designing Fluid Interfaces). The further past the boundary you
+// drag, the less the surface follows — resistance rises continuously instead of stopping
+// dead, which is what makes an edge feel physical rather than frozen.
+function rubberband(overshoot: number, dimension: number, constant = 0.55) {
+  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot))
+}
+
+// Apple's momentum projection — where a flick would come to rest. Deliberately the
+// exponential-decay form they ship, not the v²/2a from physics class, which decelerates
+// wrongly and feels heavy.
+function project(velocity: number, decelerationRate = 0.998) {
+  return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate)
+}
+
+// Pull-to-refresh.
 //
-// Touch only: there is no equivalent gesture with a mouse, and desktop already has browser
-// reload plus the silent 30s poll below. Only engages when the page is genuinely at the top
-// AND the first move is vertical, so it never hijacks a horizontal swipe or a mid-page drag.
+// Touch only: there is no mouse equivalent, and desktop keeps browser reload plus the
+// silent poll below. Engages only at scroll top and once the drag is clearly vertical, so
+// it never hijacks a horizontal swipe.
 export function PullToRefresh({
   children,
   intervalMs = 30000,
@@ -23,11 +37,13 @@ export function PullToRefresh({
   const router = useRouter()
   const [pull, setPull] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const active = useRef(false)
 
-  // The silent poll the Refresh button used to sit beside. Paused while hidden so a
-  // backgrounded tab isn't hammering the database.
+  const start = useRef<{ y: number; x: number } | null>(null)
+  const active = useRef(false)
+  // Short position history — velocity at release needs the recent trend, not the last
+  // two points, which are noisy at 120Hz.
+  const history = useRef<{ y: number; t: number }[]>([])
+
   useEffect(() => {
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') router.refresh()
@@ -39,17 +55,15 @@ export function PullToRefresh({
     setRefreshing(true)
     setPull(0)
     router.refresh()
-    // The refresh is a server round-trip with no completion event we can await here, so
-    // the indicator runs for a fixed beat. Long enough to read as deliberate, short enough
-    // not to feel stuck.
-    window.setTimeout(() => setRefreshing(false), 600)
+    window.setTimeout(() => setRefreshing(false), 550)
   }, [router])
 
   useEffect(() => {
     const onStart = (e: TouchEvent) => {
       if (refreshing || window.scrollY > 0 || e.touches.length !== 1) return
       const t = e.touches[0]
-      start.current = { x: t.clientX, y: t.clientY }
+      start.current = { y: t.clientY, x: t.clientX }
+      history.current = [{ y: t.clientY, t: performance.now() }]
       active.current = false
     }
 
@@ -59,12 +73,14 @@ export function PullToRefresh({
       const dy = t.clientY - start.current.y
       const dx = t.clientX - start.current.x
 
-      // Claim the gesture only once it is clearly a downward drag, not a sideways one.
       if (!active.current) {
-        if (dy < 8 || Math.abs(dx) > Math.abs(dy)) {
-          if (Math.abs(dx) > 8) start.current = null
+        // Detect direction before committing, then cancel the loser — a horizontal swipe
+        // must never be stolen by the refresh gesture.
+        if (Math.abs(dx) > DIRECTION_LOCK && Math.abs(dx) > Math.abs(dy)) {
+          start.current = null
           return
         }
+        if (dy < DIRECTION_LOCK) return
         active.current = true
       }
       if (window.scrollY > 0) {
@@ -73,16 +89,32 @@ export function PullToRefresh({
         setPull(0)
         return
       }
-      // Square-root resistance: the sheet follows the finger closely at first, then
-      // stiffens, which is what makes the gesture feel physical rather than linear.
-      setPull(Math.min(MAX_PULL, Math.sqrt(Math.max(0, dy)) * 7))
+
+      history.current.push({ y: t.clientY, t: performance.now() })
+      if (history.current.length > 6) history.current.shift()
+
+      setPull(rubberband(dy, window.innerHeight))
     }
 
     const onEnd = () => {
-      if (active.current && pull >= THRESHOLD) finish()
-      else setPull(0)
+      if (active.current) {
+        // Velocity over the recent history, then project where the flick was heading.
+        // A fast short flick should trigger; a slow long drag that stopped should not.
+        const h = history.current
+        const first = h[0]
+        const last = h[h.length - 1]
+        const dt = last && first ? last.t - first.t : 0
+        const velocity = dt > 0 ? ((last.y - first.y) / dt) * 1000 : 0
+        const projected = pull + project(velocity) * 0.15
+
+        if (projected >= THRESHOLD) finish()
+        else setPull(0)
+      } else {
+        setPull(0)
+      }
       start.current = null
       active.current = false
+      history.current = []
     }
 
     document.addEventListener('touchstart', onStart, { passive: true })
@@ -99,6 +131,10 @@ export function PullToRefresh({
 
   const armed = pull >= THRESHOLD
   const visible = refreshing || pull > 0
+  // Critically damped settle (bounce 0, ~0.4s response) approximated with a spring-shaped
+  // bezier. No overshoot: releasing a pull that did not arm should feel like the surface
+  // returning home, not springing back.
+  const settle = 'transform 400ms cubic-bezier(0.22, 1, 0.36, 1)'
 
   return (
     <>
@@ -106,22 +142,22 @@ export function PullToRefresh({
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center"
         style={{
-          paddingTop: `calc(env(safe-area-inset-top) + ${refreshing ? 12 : Math.round(pull * 0.5)}px)`,
-          opacity: visible ? 1 : 0,
-          transition: pull > 0 ? 'none' : 'opacity 200ms ease-out, padding-top 200ms ease-out',
+          paddingTop: `calc(env(safe-area-inset-top) + ${refreshing ? 12 : Math.round(pull * 0.45)}px)`,
+          opacity: visible ? Math.min(1, pull / (THRESHOLD * 0.6)) || (refreshing ? 1 : 0) : 0,
+          transition: pull > 0 ? 'none' : 'opacity 200ms ease-out, padding-top 400ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         <span
           className={cn(
-            'flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card shadow-lg',
+            'app-material flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.06] bg-card/80 shadow-lg backdrop-blur-xl',
             armed || refreshing ? 'text-brand' : 'text-muted',
           )}
         >
           <ArrowPathIcon
             className={cn('h-4 w-4', refreshing && 'motion-safe:animate-spin')}
-            style={
-              refreshing ? undefined : { transform: `rotate(${Math.round(pull * 2.4)}deg)` }
-            }
+            // The spinner tracks the finger 1:1 while dragging — feedback during the
+            // gesture, not only at the end.
+            style={refreshing ? undefined : { transform: `rotate(${Math.round(pull * 2.6)}deg)` }}
             aria-hidden
           />
           <span className="sr-only">
@@ -130,12 +166,11 @@ export function PullToRefresh({
         </span>
       </div>
 
-      {/* Follow the finger. transform only — animating height or margin would reflow the
-          whole page on every touchmove. */}
+      {/* transform only — animating height or margin would reflow the page every frame. */}
       <div
         style={{
-          transform: pull > 0 ? `translateY(${Math.round(pull * 0.4)}px)` : undefined,
-          transition: pull > 0 ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: pull > 0 ? `translate3d(0, ${Math.round(pull)}px, 0)` : undefined,
+          transition: pull > 0 ? 'none' : settle,
         }}
       >
         {children}

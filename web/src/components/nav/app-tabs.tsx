@@ -69,7 +69,7 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
           glyph without leaving a dead strip under them. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-5 backdrop-blur lg:hidden"
+        className="app-material fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-card/80 pb-5 backdrop-blur-xl backdrop-saturate-150 lg:hidden"
         style={{
           // Horizontal insets still come from env: in landscape the notch genuinely does
           // eat one side, and that value has behaved correctly.
@@ -92,11 +92,12 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
                     // under iOS's own 83pt tab bar. Still comfortably over the 44px minimum
                     // target. Tightening further has to come out of the inset, which is not
                     // free — see the padding note below.
-                    'flex h-12 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none transition-colors',
-                    active ? 'text-brand' : 'text-muted hover:text-fg',
+                    'group flex h-12 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none',
+                    'transition-colors duration-100 ease-out',
+                    active ? 'text-brand' : 'text-muted hover:text-fg active:text-fg',
                   )}
                 >
-                  <span className="relative">
+                  <span className="relative transition-transform duration-100 ease-out group-active:scale-90">
                     <Icon className="h-5 w-5" aria-hidden />
                     {!!t.badge && (
                       <span

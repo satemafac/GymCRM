@@ -63,8 +63,10 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden"
         style={{
-          // max() so non-notched devices still get a little breathing room instead of the
-          // labels sitting flush on the screen edge.
+          // The full home-indicator inset, deliberately. Trimming it would push the tab
+          // targets into the swipe-up zone, where taps start competing with the system
+          // gesture — a real mis-tap risk, not a cosmetic choice. max() so non-notched
+          // devices still get breathing room instead of labels flush to the screen edge.
           paddingBottom: 'max(env(safe-area-inset-bottom), 0.375rem)',
           paddingLeft: 'env(safe-area-inset-left)',
           paddingRight: 'env(safe-area-inset-right)',
@@ -81,9 +83,11 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                   aria-current={active ? 'page' : undefined}
                   aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
                   className={cn(
-                    // 3.25rem ≈ iOS's own tab-bar content height. Still well over the 44px
-                    // minimum target, and 56px plus a 34px inset read as too tall on device.
-                    'flex h-13 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition-colors',
+                    // 3rem row + the 34px home-indicator inset lands at 82px total, a hair
+                    // under iOS's own 83pt tab bar. Still comfortably over the 44px minimum
+                    // target. Tightening further has to come out of the inset, which is not
+                    // free — see the padding note below.
+                    'flex h-12 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none transition-colors',
                     active ? 'text-brand' : 'text-muted hover:text-fg',
                   )}
                 >

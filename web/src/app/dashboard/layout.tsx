@@ -51,7 +51,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Bottom padding reserves the bar's height plus the home-indicator inset, so the
           last card clears it on every device rather than relying on a guessed constant.
           A utility rather than an inline style, so lg:pb-12 still wins on desktop. */}
-      <div className="mx-auto max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)_+_4rem)] pt-6 sm:px-6 lg:flex lg:gap-8 lg:pb-12 lg:pt-10">
+      <div className="mx-auto max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)_+_3.5rem)] pt-6 sm:px-6 lg:flex lg:gap-8 lg:pb-12 lg:pt-10">
         <AppTabs tabs={tabs} />
 
         <div className="min-w-0 flex-1 space-y-4 sm:space-y-6">

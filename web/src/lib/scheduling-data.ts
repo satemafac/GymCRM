@@ -397,7 +397,14 @@ export async function getNotifications(
     readAt: (n.read_at ?? null) as string | null,
     createdAt: n.created_at as string,
   }))
-  return { items, unread: items.filter((n) => !n.readAt).length }
+  // Count unread across the whole table, not just the page we fetched — deriving it
+  // from `items` capped the badge at `limit` and drifted from what "Mark all read" clears.
+  const { count } = await db
+    .from('notifications')
+    .select('*', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .is('read_at', null)
+  return { items, unread: count ?? 0 }
 }
 
 export type SubscriptionRow = {

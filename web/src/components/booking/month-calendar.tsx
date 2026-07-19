@@ -40,13 +40,21 @@ export function MonthCalendar({
   // — Aug 1 00:30 UTC is still July in Frederick — which is a hydration mismatch on this
   // button's disabled attribute. The earliest bookable date is also the more truthful
   // limit: paging back to a month with no open slots shows the client nothing.
-  const earliestMonth = useMemo(() => {
-    const first = [...availableDates].sort()[0]
-    if (!first) return null
-    const [y, m] = first.split('-').map(Number)
-    return y * 12 + (m - 1)
+  const [earliestMonth, latestMonth] = useMemo(() => {
+    const sorted = [...availableDates].sort()
+    if (sorted.length === 0) return [null, null]
+    const toMonth = (key: string) => {
+      const [y, m] = key.split('-').map(Number)
+      return y * 12 + (m - 1)
+    }
+    return [toMonth(sorted[0]), toMonth(sorted[sorted.length - 1])]
   }, [availableDates])
-  const prevDisabled = earliestMonth === null || year * 12 + month <= earliestMonth
+
+  const viewMonth = year * 12 + month
+  const prevDisabled = earliestMonth === null || viewMonth <= earliestMonth
+  // Bound forward paging too. Without this a client could walk into 2028 through empty
+  // grids with no signal that nothing is bookable and no quick way back.
+  const nextDisabled = latestMonth === null || viewMonth >= latestMonth
 
   const firstWeekday = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
@@ -99,6 +107,7 @@ export function MonthCalendar({
           type="button"
           className={chevron}
           onClick={() => setView((v) => new Date(v.getFullYear(), v.getMonth() + 1, 1))}
+          disabled={nextDisabled}
           aria-label="Next month"
         >
           ›

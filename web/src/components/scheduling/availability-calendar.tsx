@@ -90,16 +90,47 @@ export function AvailabilityCalendar({
     return out
   }, [dayStart, dayEnd])
 
-  const pos = (r: AvailabilityRuleRow) => {
+  // Position a window, splitting the column between any windows it overlaps. Two
+  // locations can legitimately run at the same hour; stacking them at identical
+  // coordinates hid one entirely and made a saved window look like it never saved.
+  const pos = (r: AvailabilityRuleRow, index: number, dayRules: AvailabilityRuleRow[]) => {
     const s = Math.max(dayStart, toMin(r.start_time))
     const e = Math.min(dayEnd, toMin(r.end_time))
-    return { top: `${((s - dayStart) / span) * 100}%`, height: `${Math.max(4, ((e - s) / span) * 100)}%` }
+
+    const overlaps = dayRules.filter(
+      (o) => toMin(o.start_time) < toMin(r.end_time) && toMin(o.end_time) > toMin(r.start_time),
+    )
+    const lane = overlaps.findIndex((o) => o.id === r.id)
+    const lanes = Math.max(1, overlaps.length)
+    const width = 100 / lanes
+
+    return {
+      top: `${((s - dayStart) / span) * 100}%`,
+      height: `${Math.max(4, ((e - s) / span) * 100)}%`,
+      left: `${Math.max(0, lane) * width}%`,
+      width: `${width}%`,
+      zIndex: index,
+    }
   }
 
   const openDay = (weekday: number, atMinutes?: number) => {
     setSelected(weekday)
     setEditing(null)
-    setPrefill(atMinutes != null ? hhmm(Math.round(atMinutes / 30) * 30) : null)
+    // Clamp before formatting: an out-of-bounds click (border hit, synthetic event with
+    // clientY 0) would otherwise produce a negative time like "-5:00", which
+    // <input type="time"> rejects and renders as an empty required field.
+    const clamped =
+      atMinutes == null ? null : Math.min(dayEnd, Math.max(dayStart, atMinutes))
+    setPrefill(clamped == null ? null : hhmm(Math.round(clamped / 30) * 30))
+  }
+
+  // Clicking an existing window opens it for editing. Without this the click bubbles to
+  // the column and opens a blank "add" form, so a trainer aiming to adjust a window
+  // creates an overlapping duplicate instead.
+  const openRule = (weekday: number, ruleId: string) => {
+    setSelected(weekday)
+    setPrefill(null)
+    setEditing(ruleId)
   }
 
   const totalHours = rules.reduce((acc, r) => acc + (toMin(r.end_time) - toMin(r.start_time)) / 60, 0)
@@ -222,22 +253,28 @@ export function AvailabilityCalendar({
                         aria-hidden
                       />
                     ))}
-                    {dayRules.map((r) => {
+                    {dayRules.map((r, i) => {
                       const tone = toneFor(r.location_id)
                       return (
-                        <span
+                        <button
                           key={r.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            openRule(d, r.id)
+                          }}
                           title={`${DAYS[d]} ${pretty(r.start_time)}–${pretty(r.end_time)}${
                             r.locationName ? ` · ${r.locationName}` : ''
-                          }`}
+                          } — edit`}
+                          aria-label={`Edit ${DAYS[d]} ${pretty(r.start_time)} to ${pretty(r.end_time)}`}
                           className={cn(
-                            'absolute inset-x-0.5 overflow-hidden rounded border px-1 py-0.5 text-[10px] leading-tight',
+                            'absolute cursor-pointer overflow-hidden rounded border px-1 py-0.5 text-left text-[10px] leading-tight transition-[filter] hover:brightness-125',
                             tone.block,
                           )}
-                          style={pos(r)}
+                          style={pos(r, i, dayRules)}
                         >
                           <span className="tabular-nums">{pretty(r.start_time)}</span>
-                        </span>
+                        </button>
                       )
                     })}
                     {dayRules.length === 0 && (

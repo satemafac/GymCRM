@@ -35,25 +35,6 @@ export function formatMoney(cents: number, currency = 'usd'): string {
   }).format(cents / 100)
 }
 
-// The IANA timezone list. MUST be called on the server only and the result passed to
-// client components as a prop: Node and the browser ship different tzdata versions, so
-// resolving it on both sides of a render produces a hydration mismatch (America/Coyhaique
-// was the one that caught us). Falls back to the US zones if the runtime lacks the API.
-export function supportedTimezones(): string[] {
-  const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] }
-  try {
-    const zones = intl.supportedValuesOf?.('timeZone')
-    if (zones && zones.length > 0) return zones
-  } catch {
-    // fall through
-  }
-  return [
-    'America/New_York',
-    'America/Chicago',
-    'America/Denver',
-    'America/Phoenix',
-    'America/Los_Angeles',
-    'America/Anchorage',
-    'Pacific/Honolulu',
-  ]
-}
+// NOTE: supportedTimezones() deliberately does NOT live here — see lib/timezones.ts.
+// This module is imported by client components for `cn`, and a server-only function
+// sitting alongside it is how the tzdata hydration mismatch got written in the first place.

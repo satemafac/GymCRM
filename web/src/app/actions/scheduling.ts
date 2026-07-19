@@ -183,7 +183,7 @@ export async function updateAvailabilityRule(
   const supabase = await createClient()
   // Scoped to the caller's tenant as well as the id — availability_rules_manage already
   // enforces this, but the extra predicate keeps a stray id from another tenant inert.
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('availability_rules')
     .update({
       location_id: parsed.data.locationId ?? null,
@@ -194,7 +194,13 @@ export async function updateAvailabilityRule(
     })
     .eq('id', id)
     .eq('tenant_id', ctx.active.tenant_id)
+    .select('id')
   if (error) return { error: error.message }
+  // A zero-row update is not success: the window was deleted in another tab, or the id
+  // belongs to another tenant. Saying "updated" would close the form over a silent no-op.
+  if (!updated || updated.length === 0) {
+    return { error: 'That window no longer exists — refresh and try again.' }
+  }
 
   refresh()
   return { ok: 'Availability updated.' }

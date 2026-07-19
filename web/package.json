@@ -21,7 +21,8 @@
     "verify": "tsx scripts/verify.ts",
     "verify:family": "node --env-file=.env.local scripts/verify-family.mjs && node --env-file=.env.local scripts/verify-family-rpc.mjs",
     "verify:purchase": "tsx scripts/verify-purchase.ts",
-    "verify:notifications": "node --env-file=.env.local scripts/verify-notifications.mjs"
+    "verify:notifications": "node --env-file=.env.local scripts/verify-notifications.mjs",
+    "verify:grants": "node --env-file=.env.local scripts/verify-grants.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",

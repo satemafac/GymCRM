@@ -40,16 +40,22 @@ export type Tab = {
   badge?: number
 }
 
-// Adaptive navigation, per HIG: a bottom tab bar on phones (thumb reach, always visible)
-// and a sidebar from lg up, where a bottom bar would waste a 1024px-wide screen. Capped at
-// five destinations — past that the labels stop being readable and the tap targets shrink.
-export function AppTabs({ tabs }: { tabs: Tab[] }) {
+// Longest matching href wins, so /dashboard/clients doesn't also light up /dashboard.
+function useActiveHref(tabs: Tab[]) {
   const pathname = usePathname()
-
-  // Longest matching href wins, so /dashboard/clients doesn't also light up /dashboard.
-  const activeHref = tabs
+  return tabs
     .filter((t) => pathname === t.href || pathname.startsWith(t.href + '/'))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href
+}
+
+// Phone: the fixed bottom bar.
+//
+// MUST be rendered outside any element carrying a transform. A transformed ancestor becomes
+// the containing block for position:fixed, so the bar stops being viewport-anchored and
+// rides along with it — which is exactly what pull-to-refresh did, dragging the bar into
+// the middle of the screen and leaving black beneath it.
+export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
+  const activeHref = useActiveHref(tabs)
 
   return (
     <>
@@ -108,8 +114,16 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
           })}
         </ul>
       </nav>
+    </>
+  )
+}
 
-      {/* Desktop: sidebar. */}
+// Desktop: sidebar. Part of the normal layout flow, so a transformed ancestor is harmless.
+export function SideTabs({ tabs }: { tabs: Tab[] }) {
+  const activeHref = useActiveHref(tabs)
+
+  return (
+    <>
       <nav
         aria-label="Main"
         className="hidden lg:sticky lg:top-6 lg:block lg:h-fit lg:w-52 lg:shrink-0"

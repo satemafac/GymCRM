@@ -1,6 +1,19 @@
+import type Stripe from 'stripe'
 import type { createAdminClient } from '@/lib/supabase/admin'
 
 type Admin = ReturnType<typeof createAdminClient>
+
+// Which subscription an invoice belongs to. On API 2025-04-30.basil and later this moved
+// off the invoice onto `parent.subscription_details`; the flat `invoice.subscription`
+// only exists on older versions. Read the current shape first and fall back to the legacy
+// one, so a version change on either side can't silently stop renewals from granting.
+export function subscriptionIdOf(invoice: Stripe.Invoice): string | null {
+  const viaParent = invoice.parent?.subscription_details?.subscription
+  if (typeof viaParent === 'string') return viaParent
+  if (viaParent && typeof viaParent === 'object') return viaParent.id
+  const legacy = (invoice as { subscription?: unknown }).subscription
+  return typeof legacy === 'string' ? legacy : null
+}
 
 // Idempotently fulfill a paid order: atomically flip pending -> paid (so only ONE
 // webhook delivery wins), then grant the package's credits. Stripe retries webhooks,

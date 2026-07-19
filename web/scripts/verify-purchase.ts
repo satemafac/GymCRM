@@ -2,7 +2,7 @@
 // retries, and the trainer notification fires only on the delivery that granted.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { fulfillOrder } from '../src/lib/stripe-fulfill'
+import { fulfillOrder, subscriptionIdOf } from '../src/lib/stripe-fulfill'
 
 config({ path: '.env.local' })
 
@@ -87,11 +87,36 @@ async function run() {
   ok('retry returns no order, so no duplicate trainer email', second.order === undefined)
   ok('balance unchanged after retry', (await balance(tenantId, clientId)) === before + 10)
 
+  // Renewal routing. The old code read a flat `invoice.subscription`, which the current
+  // API version does not send — renewals silently granted nothing. Cover both shapes.
+  type Inv = Parameters<typeof subscriptionIdOf>[0]
+  ok(
+    'current API shape: reads parent.subscription_details.subscription',
+    subscriptionIdOf({ parent: { subscription_details: { subscription: 'sub_new' } } } as Inv) === 'sub_new',
+  )
+  ok(
+    'expanded object form resolves to its id',
+    subscriptionIdOf({ parent: { subscription_details: { subscription: { id: 'sub_exp' } } } } as Inv) === 'sub_exp',
+  )
+  ok(
+    'legacy flat invoice.subscription still works',
+    subscriptionIdOf({ subscription: 'sub_old' } as unknown as Inv) === 'sub_old',
+  )
+  ok('one-off invoice (no subscription) yields null', subscriptionIdOf({ parent: null } as Inv) === null)
+
   // cleanup
   await admin.from('credit_ledger').delete().eq('order_id', order!.id)
   await admin.from('orders').delete().eq('id', order!.id)
   await admin.from('packages').delete().eq('id', pkg!.id)
-  await admin.rpc('adjust_credits', { _tenant: tenantId, _client: clientId, _amount: -10, _note: 'test cleanup' })
+  // Restore the balance directly. adjust_credits() authorizes on has_tenant_role(), and
+  // the service-role client has no auth.uid(), so calling it here fails and would leave
+  // the granted credits behind on every run.
+  await admin
+    .from('credit_balances')
+    .update({ balance: before })
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+  ok('cleanup restored the starting balance', (await balance(tenantId, clientId)) === before)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { fulfillOrder, fulfillSubscriptionCycle } from '@/lib/stripe-fulfill'
+import { fulfillOrder, fulfillSubscriptionCycle, subscriptionIdOf } from '@/lib/stripe-fulfill'
 import { notifyPurchase } from '@/lib/notifications'
 
 // Stripe webhook receiver. Verifies signatures, then fulfills paid checkouts and
@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
 
     case 'invoice.paid': {
       // Recurring renewal. Skip the first invoice (that cycle is granted at checkout).
-      const invoice = event.data.object as Stripe.Invoice & { subscription?: string }
-      const subId = typeof invoice.subscription === 'string' ? invoice.subscription : null
+      const invoice = event.data.object as Stripe.Invoice
+      const subId = subscriptionIdOf(invoice)
       if (subId && invoice.billing_reason === 'subscription_cycle') {
         const { data: sub } = await admin
           .from('subscriptions')

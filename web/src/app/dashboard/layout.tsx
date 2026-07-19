@@ -14,6 +14,7 @@ import { AppTabs, type Tab } from '@/components/nav/app-tabs'
 const TRAINER_TABS: Tab[] = [
   { key: 'today', href: '/dashboard', label: 'Today' },
   { key: 'clients', href: '/dashboard/clients', label: 'Clients' },
+  { key: 'library', href: '/dashboard/library', label: 'Library' },
   { key: 'schedule', href: '/dashboard/scheduling', label: 'Schedule' },
 ]
 

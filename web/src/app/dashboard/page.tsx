@@ -199,7 +199,9 @@ export default async function DashboardPage({
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
-      <header className="flex items-center justify-between">
+      {/* Wraps: the title plus four controls do not fit on a 375px phone, and without
+          flex-wrap they widened the whole page and forced horizontal scroll. */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted">{tenantName}</p>
           <h1 className="text-2xl font-medium text-fg">

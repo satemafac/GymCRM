@@ -157,6 +157,49 @@ export async function deleteAvailabilityRule(
   return { ok: 'Availability removed.' }
 }
 
+// Edit one window in place. Adjusting a Tuesday to start half an hour later should not
+// mean deleting and rebuilding it — that loses the row and any future reference to it.
+export async function updateAvailabilityRule(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can set availability.' }
+
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing rule.' }
+
+  const parsed = availabilityRuleSchema.safeParse({
+    locationId: formData.get('locationId') || undefined,
+    weekday: formData.get('weekday'),
+    startTime: formData.get('startTime'),
+    endTime: formData.get('endTime'),
+    slotMinutes: formData.get('slotMinutes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  if (parsed.data.startTime >= parsed.data.endTime)
+    return { error: 'End time must be after start time.' }
+
+  const supabase = await createClient()
+  // Scoped to the caller's tenant as well as the id — availability_rules_manage already
+  // enforces this, but the extra predicate keeps a stray id from another tenant inert.
+  const { error } = await supabase
+    .from('availability_rules')
+    .update({
+      location_id: parsed.data.locationId ?? null,
+      weekday: parsed.data.weekday,
+      start_time: parsed.data.startTime,
+      end_time: parsed.data.endTime,
+      slot_minutes: parsed.data.slotMinutes,
+    })
+    .eq('id', id)
+    .eq('tenant_id', ctx.active.tenant_id)
+  if (error) return { error: error.message }
+
+  refresh()
+  return { ok: 'Availability updated.' }
+}
+
 // --- Availability blocks (one-off time off) --------------------------------
 
 export async function createAvailabilityBlock(

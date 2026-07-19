@@ -4,9 +4,17 @@ import { useActionState } from 'react'
 import { createLocation, deleteLocation, type ActionState } from '@/app/actions/scheduling'
 import { Input, Label, MiniSubmit } from '@/components/ui/form'
 import { RowAction } from './row-action'
+import { TimezoneSelect } from './timezone-select'
 import type { LocationRow } from '@/lib/scheduling-data'
 
-export function LocationManager({ locations }: { locations: LocationRow[] }) {
+export function LocationManager({
+  locations,
+  ruleCounts = {},
+}: {
+  locations: LocationRow[]
+  /** Availability windows per location id — deleting a location cascades to them. */
+  ruleCounts?: Record<string, number>
+}) {
   const [state, action] = useActionState<ActionState, FormData>(createLocation, undefined)
   return (
     <div className="space-y-4">
@@ -23,9 +31,22 @@ export function LocationManager({ locations }: { locations: LocationRow[] }) {
                   {l.timezone}
                   {l.address ? ` · ${l.address}` : ''}
                   {!l.is_active ? ' · inactive' : ''}
+                  {ruleCounts[l.id] ? ` · ${ruleCounts[l.id]} availability window${ruleCounts[l.id] === 1 ? '' : 's'}` : ''}
                 </span>
               </div>
-              <RowAction action={deleteLocation} id={l.id} label="Remove" tone="danger" />
+              <RowAction
+                action={deleteLocation}
+                id={l.id}
+                label="Remove"
+                tone="danger"
+                // Removing a location cascades to its availability windows. Say so with
+                // the real number rather than letting a week's schedule vanish silently.
+                confirm={
+                  ruleCounts[l.id]
+                    ? `Remove ${l.name}? Its ${ruleCounts[l.id]} availability window${ruleCounts[l.id] === 1 ? '' : 's'} will be deleted too. This cannot be undone.`
+                    : `Remove ${l.name}?`
+                }
+              />
             </li>
           ))}
         </ul>
@@ -37,7 +58,10 @@ export function LocationManager({ locations }: { locations: LocationRow[] }) {
         </div>
         <div>
           <Label htmlFor="loc-tz">Timezone</Label>
-          <Input id="loc-tz" name="timezone" defaultValue="America/New_York" />
+          <TimezoneSelect
+            className="w-full cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand"
+            defaultValue="America/New_York"
+          />
         </div>
         <div>
           <Label htmlFor="loc-addr">Address (optional)</Label>

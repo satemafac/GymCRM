@@ -6,7 +6,7 @@ import { getOrigin } from '@/lib/origin'
 import { signFeedToken } from '@/lib/ical'
 import { getLocations, getAvailabilityRules, getPackages } from '@/lib/scheduling-data'
 import { LocationManager } from '@/components/scheduling/location-manager'
-import { AvailabilityManager } from '@/components/scheduling/availability-manager'
+import { AvailabilityCalendar } from '@/components/scheduling/availability-calendar'
 import { PackageManager } from '@/components/scheduling/package-manager'
 import { CopyField } from '@/components/scheduling/copy-field'
 
@@ -24,6 +24,12 @@ export default async function SchedulingPage() {
     getPackages(supabase, t),
     getOrigin(),
   ])
+  // Deleting a location cascades to its availability windows, so the Remove control
+  // needs the real count to warn with.
+  const ruleCounts = rules.reduce<Record<string, number>>((acc, r) => {
+    if (r.location_id) acc[r.location_id] = (acc[r.location_id] ?? 0) + 1
+    return acc
+  }, {})
   const feedToken = signFeedToken(ctx.profileId)
   const feedUrl = feedToken ? `${origin}/api/ical/${feedToken}` : null
 
@@ -47,15 +53,15 @@ export default async function SchedulingPage() {
         <p className="mb-4 mt-1 text-sm text-muted">
           Where you train. Bookings and availability reference these.
         </p>
-        <LocationManager locations={locations} />
+        <LocationManager locations={locations} ruleCounts={ruleCounts} />
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6">
         <h2 className="text-lg font-medium text-fg">Weekly availability</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          Recurring windows clients can book into. Block one-off time off separately.
+          Recurring windows clients can book into. Tap a day to add or adjust its hours.
         </p>
-        <AvailabilityManager rules={rules} locations={locations} />
+        <AvailabilityCalendar rules={rules} locations={locations} />
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-6">

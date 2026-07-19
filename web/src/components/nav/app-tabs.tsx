@@ -54,21 +54,19 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
   return (
     <>
       {/* Phone: fixed bottom bar.
-          The bar's own background extends under the home indicator (so the blur reaches
-          the screen edge) while the padding pushes the tappable row above it. This only
-          works because the root layout sets viewport-fit=cover — without that the insets
-          report 0 and the tabs sit under the indicator. px insets handle landscape, where
-          the notch eats into one side. */}
+          Deliberately NOT sized from env(safe-area-inset-bottom). Three attempts to tune
+          this against the inset all failed on the real device: it resolved far larger than
+          iOS's documented 34pt in the installed PWA, and when the app launches without
+          viewport-fit applied it resolves to 0 while iOS letterboxes the page — which made
+          the bar look like it was floating above a black band. A constant behaves
+          identically in both cases. 1.25rem keeps the labels clear of the home-indicator
+          glyph without leaving a dead strip under them. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-5 backdrop-blur lg:hidden"
         style={{
-          // Clamped, not raw. iOS's home-indicator inset is 34pt, but measured on an
-          // installed PWA (iPhone 15 Pro, 393x852) env(safe-area-inset-bottom) came back
-          // near 98px, which made the bar 147pt tall against iOS's own 83pt. Whatever the
-          // browser is reporting there, honouring it verbatim is wrong — so clamp to the
-          // real inset. The floor keeps labels off the screen edge on devices with none.
-          paddingBottom: 'max(min(env(safe-area-inset-bottom), 2.125rem), 0.375rem)',
+          // Horizontal insets still come from env: in landscape the notch genuinely does
+          // eat one side, and that value has behaved correctly.
           paddingLeft: 'env(safe-area-inset-left)',
           paddingRight: 'env(safe-area-inset-right)',
         }}

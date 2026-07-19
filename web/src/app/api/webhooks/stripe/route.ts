@@ -9,8 +9,15 @@ import { fulfillOrder, fulfillSubscriptionCycle } from '@/lib/stripe-fulfill'
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET
   const signature = request.headers.get('stripe-signature')
-  if (!secret || secret.endsWith('placeholder') || !signature) {
-    return NextResponse.json({ error: 'Stripe webhook not configured' }, { status: 400 })
+  // Keep these two apart: a missing signature is a bad caller, a missing secret is a
+  // broken deployment. Collapsing them into one message makes a misprobed curl look
+  // exactly like an unconfigured environment.
+  if (!secret || secret.endsWith('placeholder')) {
+    console.error('[stripe-webhook] STRIPE_WEBHOOK_SECRET is missing or a placeholder')
+    return NextResponse.json({ error: 'Stripe webhook not configured' }, { status: 500 })
+  }
+  if (!signature) {
+    return NextResponse.json({ error: 'Missing stripe-signature header' }, { status: 400 })
   }
 
   const rawBody = await request.text()

@@ -1,0 +1,100 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  CalendarDaysIcon,
+  UsersIcon,
+  Cog6ToothIcon,
+  ClipboardDocumentListIcon,
+  RectangleStackIcon,
+} from '@heroicons/react/24/outline'
+import { cn } from '@/lib/utils'
+
+export type TabKey = 'today' | 'clients' | 'schedule' | 'library' | 'checkins'
+
+const ICONS = {
+  today: CalendarDaysIcon,
+  clients: UsersIcon,
+  schedule: Cog6ToothIcon,
+  library: RectangleStackIcon,
+  checkins: ClipboardDocumentListIcon,
+} as const
+
+export type Tab = { key: TabKey; href: string; label: string }
+
+// Adaptive navigation, per HIG: a bottom tab bar on phones (thumb reach, always visible)
+// and a sidebar from lg up, where a bottom bar would waste a 1024px-wide screen. Capped at
+// five destinations — past that the labels stop being readable and the tap targets shrink.
+export function AppTabs({ tabs }: { tabs: Tab[] }) {
+  const pathname = usePathname()
+
+  // Longest matching href wins, so /dashboard/clients doesn't also light up /dashboard.
+  const activeHref = tabs
+    .filter((t) => pathname === t.href || pathname.startsWith(t.href + '/'))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href
+
+  return (
+    <>
+      {/* Phone: fixed bottom bar. pb-[env(safe-area-inset-bottom)] keeps it clear of the
+          home indicator on iPhone; the page reserves matching space so nothing hides
+          behind it. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      >
+        <ul className="flex">
+          {tabs.map((t) => {
+            const Icon = ICONS[t.key]
+            const active = t.href === activeHref
+            return (
+              <li key={t.key} className="flex-1">
+                <Link
+                  href={t.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] transition-colors',
+                    active ? 'text-brand' : 'text-muted hover:text-fg',
+                  )}
+                >
+                  <Icon className="h-5 w-5" aria-hidden />
+                  {t.label}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+
+      {/* Desktop: sidebar. */}
+      <nav
+        aria-label="Main"
+        className="hidden lg:sticky lg:top-6 lg:block lg:h-fit lg:w-52 lg:shrink-0"
+      >
+        <ul className="space-y-1">
+          {tabs.map((t) => {
+            const Icon = ICONS[t.key]
+            const active = t.href === activeHref
+            return (
+              <li key={t.key}>
+                <Link
+                  href={t.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm transition-colors',
+                    active
+                      ? 'bg-brand/15 font-medium text-brand'
+                      : 'text-muted hover:bg-elevated hover:text-fg',
+                  )}
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                  {t.label}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+    </>
+  )
+}

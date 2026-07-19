@@ -1,0 +1,170 @@
+import { redirect } from 'next/navigation'
+import { getSessionContext } from '@/lib/auth-context'
+import { createClient } from '@/lib/supabase/server'
+import { formatDateTime } from '@/lib/utils'
+import {
+  getClients,
+  getLocations,
+  getSubscriptions,
+  type ClientRow,
+  type SubscriptionRow,
+} from '@/lib/scheduling-data'
+import { InviteClientForm } from '@/components/invite-client-form'
+import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
+import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
+import { AddDependentForm } from '@/components/family/add-dependent-form'
+
+// Roster shape: guardians at the top level with their dependents nested underneath.
+// A dependent whose guardian isn't on this roster stands on its own.
+function groupByGuardian(clients: ClientRow[]) {
+  const onRoster = new Set(clients.map((c) => c.client_id))
+  const dependentsOf = new Map<string, ClientRow[]>()
+  for (const c of clients) {
+    if (!c.managedBy || !onRoster.has(c.managedBy)) continue
+    const arr = dependentsOf.get(c.managedBy)
+    if (arr) arr.push(c)
+    else dependentsOf.set(c.managedBy, [c])
+  }
+  return clients
+    .filter((c) => !c.managedBy || !onRoster.has(c.managedBy))
+    .map((client) => ({ client, dependents: dependentsOf.get(client.client_id) ?? [] }))
+}
+
+function ClientCard({
+  client: c,
+  locations,
+  subscription,
+  isDependent = false,
+}: {
+  client: ClientRow
+  locations: Awaited<ReturnType<typeof getLocations>>
+  subscription?: SubscriptionRow
+  isDependent?: boolean
+}) {
+  // items-start, not items-center: the controls column is taller than the name block, and
+  // centring floated the credit/location controls above the client's name.
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-medium text-fg">
+          {c.name ?? c.email ?? 'Client'}
+          {isDependent && (
+            <span className="ml-2 rounded-full bg-card px-2 py-0.5 text-xs font-normal text-muted">
+              family member
+            </span>
+          )}
+        </span>
+        <span className="text-xs tabular-nums text-muted">
+          {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
+          {c.locationName ? ` · ${c.locationName}` : ''}
+        </span>
+        {subscription && (
+          <span
+            className={`mt-1 w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
+              subscription.status === 'past_due'
+                ? 'bg-danger/15 text-danger'
+                : 'bg-brand/15 text-brand'
+            }`}
+          >
+            {subscription.status === 'past_due' ? 'Payment failed' : 'Subscribed'} ·{' '}
+            {subscription.sessionsPerCycle}/cycle
+            {subscription.currentPeriodEnd
+              ? ` · renews ${new Date(subscription.currentPeriodEnd).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                })}`
+              : ''}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col items-end gap-2">
+        <AdjustCreditsForm clientId={c.client_id} />
+        <AssignLocationForm
+          key={c.locationId ?? 'none'}
+          clientId={c.client_id}
+          currentLocationId={c.locationId}
+          locations={locations}
+        />
+        {!isDependent && (
+          <details className="text-right">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-muted transition-colors hover:text-fg">
+              + Family member
+            </summary>
+            <div className="mt-2">
+              <AddDependentForm guardianId={c.client_id} />
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default async function ClientsPage() {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) redirect('/dashboard')
+  if (!ctx.isCoach) redirect('/dashboard')
+
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+  const [clients, locations, subscriptions] = await Promise.all([
+    getClients(supabase, tenantId),
+    getLocations(supabase, tenantId),
+    getSubscriptions(supabase, tenantId),
+  ])
+  const subByClient = new Map(subscriptions.map((s) => [s.clientId, s]))
+
+  return (
+    <>
+      <h1 className="text-2xl font-medium text-fg">Clients</h1>
+
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <h2 className="text-lg font-medium text-fg">
+          Roster
+          {clients.length > 0 && (
+            <span className="ml-2 tabular-nums text-brand">{clients.length}</span>
+          )}
+        </h2>
+        {clients.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">
+            No clients yet. Invite your first one below — they&apos;ll get a link to join.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {groupByGuardian(clients).map(({ client, dependents }) => (
+              <li key={client.client_id} className="space-y-2">
+                <ClientCard
+                  client={client}
+                  locations={locations}
+                  subscription={subByClient.get(client.client_id)}
+                />
+                {dependents.length > 0 && (
+                  <ul className="ml-4 space-y-2 border-l border-border pl-4">
+                    {dependents.map((d) => (
+                      <li key={d.client_id}>
+                        <ClientCard
+                          client={d}
+                          locations={locations}
+                          subscription={subByClient.get(d.client_id)}
+                          isDependent
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <h2 className="text-lg font-medium text-fg">Invite a client</h2>
+        <p className="mb-4 mt-1 text-sm text-muted">
+          They&apos;ll get a link to join {ctx.active.tenants?.name}.
+        </p>
+        <InviteClientForm />
+      </section>
+    </>
+  )
+}

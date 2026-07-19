@@ -10,35 +10,24 @@ import {
   getBookableSlots,
   getAssignedLocationId,
   getPackages,
-  getLocations,
   getPendingRequests,
   getUpcomingConfirmed,
-  getClients,
   getManagedClients,
-  getNotifications,
   getSubscriptions,
   type BookingRow,
-  type ClientRow,
-  type SubscriptionRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
 import { approveBooking, cancelBooking, markNoShow, completeBooking } from '@/app/actions/booking'
-import { InviteClientForm } from '@/components/invite-client-form'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
-import { InstallPrompt } from '@/components/install-prompt'
-import { RefreshControls } from '@/components/refresh-controls'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
-import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
-import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
-import { AddDependentForm } from '@/components/family/add-dependent-form'
-import { NotificationBell } from '@/components/notifications/notification-bell'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
+import { AddDependentForm } from '@/components/family/add-dependent-form'
 
 const STATUS_TONE: Record<string, string> = {
   requested: 'bg-elevated text-muted',
@@ -56,90 +45,6 @@ function StatusBadge({ status }: { status: string }) {
     >
       {status.replace('_', ' ')}
     </span>
-  )
-}
-
-// Roster shape: guardians at the top level with their dependents nested underneath.
-// A dependent whose guardian isn't on this roster stands on its own.
-function groupByGuardian(clients: ClientRow[]) {
-  const onRoster = new Set(clients.map((c) => c.client_id))
-  const dependentsOf = new Map<string, ClientRow[]>()
-  for (const c of clients) {
-    if (!c.managedBy || !onRoster.has(c.managedBy)) continue
-    const arr = dependentsOf.get(c.managedBy)
-    if (arr) arr.push(c)
-    else dependentsOf.set(c.managedBy, [c])
-  }
-  return clients
-    .filter((c) => !c.managedBy || !onRoster.has(c.managedBy))
-    .map((client) => ({ client, dependents: dependentsOf.get(client.client_id) ?? [] }))
-}
-
-function ClientCard({
-  client: c,
-  locations,
-  subscription,
-  isDependent = false,
-}: {
-  client: ClientRow
-  locations: Awaited<ReturnType<typeof getLocations>>
-  subscription?: SubscriptionRow
-  isDependent?: boolean
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
-      <div className="flex flex-col">
-        <span className="text-sm font-medium text-fg">
-          {c.name ?? c.email ?? 'Client'}
-          {isDependent && (
-            <span className="ml-2 rounded-full bg-card px-2 py-0.5 text-xs font-normal text-muted">
-              family member
-            </span>
-          )}
-        </span>
-        <span className="text-xs tabular-nums text-muted">
-          {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
-          {c.locationName ? ` · ${c.locationName}` : ''}
-        </span>
-        {subscription && (
-          <span
-            className={`mt-1 w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
-              subscription.status === 'past_due'
-                ? 'bg-danger/15 text-danger'
-                : 'bg-brand/15 text-brand'
-            }`}
-          >
-            {subscription.status === 'past_due' ? 'Payment failed' : 'Subscribed'} ·{' '}
-            {subscription.sessionsPerCycle}/cycle
-            {subscription.currentPeriodEnd
-              ? ` · renews ${new Date(subscription.currentPeriodEnd).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                })}`
-              : ''}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-col items-end gap-2">
-        <AdjustCreditsForm clientId={c.client_id} />
-        <AssignLocationForm
-          key={c.locationId ?? 'none'}
-          clientId={c.client_id}
-          currentLocationId={c.locationId}
-          locations={locations}
-        />
-        {!isDependent && (
-          <details className="text-right">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-muted transition-colors hover:text-fg">
-              + Family member
-            </summary>
-            <div className="mt-2">
-              <AddDependentForm guardianId={c.client_id} />
-            </div>
-          </details>
-        )}
-      </div>
-    </div>
   )
 }
 
@@ -194,45 +99,13 @@ export default async function DashboardPage({
 
   const supabase = await createClient()
   const tenantId = ctx.active.tenant_id
-  const tenantName = ctx.active.tenants?.name
-  const notifications = await getNotifications(supabase, tenantId)
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:space-y-6 sm:px-6 sm:py-12">
-      {/* Wraps: the title plus four controls do not fit on a 375px phone, and without
-          flex-wrap they widened the whole page and forced horizontal scroll. */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted">{tenantName}</p>
-          <h1 className="text-2xl font-medium text-fg">
-            {ctx.isCoach ? 'Trainer dashboard' : 'My sessions'}
-          </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <NotificationBell items={notifications.items} unread={notifications.unread} />
-          <RefreshControls />
-          {ctx.isCoach && (
-            <Link
-              href="/dashboard/scheduling"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
-            >
-              Scheduling setup
-            </Link>
-          )}
-          <InstallPrompt />
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-      </header>
+    <>
+      <h1 className="text-2xl font-medium text-fg">{ctx.isCoach ? 'Today' : 'My sessions'}</h1>
 
       {ctx.isCoach ? (
-        <TrainerView supabase={supabase} tenantId={tenantId} tenantName={tenantName} />
+        <TrainerView supabase={supabase} tenantId={tenantId} />
       ) : (
         <ClientView
           supabase={supabase}
@@ -242,7 +115,7 @@ export default async function DashboardPage({
           checkout={checkout}
         />
       )}
-    </main>
+    </>
   )
 }
 
@@ -451,22 +324,14 @@ async function ClientView({
 async function TrainerView({
   supabase,
   tenantId,
-  tenantName,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
-  tenantName?: string
 }) {
-  const [pending, confirmed, clients, locations, subscriptions] = await Promise.all([
+  const [pending, confirmed] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
-    getClients(supabase, tenantId),
-    getLocations(supabase, tenantId),
-    getSubscriptions(supabase, tenantId),
   ])
-  // Staff see every subscription in the tenant (subscriptions_select grants role access),
-  // so index them by client to badge the roster.
-  const subByClient = new Map(subscriptions.map((s) => [s.clientId, s]))
 
   return (
     <>
@@ -544,49 +409,6 @@ async function TrainerView({
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="text-lg font-medium text-fg">
-          Clients
-          {clients.length > 0 && <span className="ml-2 tabular-nums text-brand">{clients.length}</span>}
-        </h2>
-        {clients.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No clients yet. Invite one below to get started.</p>
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {groupByGuardian(clients).map(({ client, dependents }) => (
-              <li key={client.client_id} className="space-y-2">
-                <ClientCard
-                  client={client}
-                  locations={locations}
-                  subscription={subByClient.get(client.client_id)}
-                />
-                {dependents.length > 0 && (
-                  <ul className="ml-4 space-y-2 border-l border-border pl-4">
-                    {dependents.map((d) => (
-                      <li key={d.client_id}>
-                        <ClientCard
-                          client={d}
-                          locations={locations}
-                          subscription={subByClient.get(d.client_id)}
-                          isDependent
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="text-lg font-medium text-fg">Invite a client</h2>
-        <p className="mb-4 mt-1 text-sm text-muted">
-          They&apos;ll get a link to join {tenantName}.
-        </p>
-        <InviteClientForm />
-      </section>
     </>
   )
 }

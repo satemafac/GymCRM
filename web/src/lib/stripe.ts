@@ -18,12 +18,18 @@ export function getStripe(): Stripe {
   return instance
 }
 
-const real = (v: string | undefined, prefix: string) =>
-  !!v && !/placeholder/i.test(v) && v.startsWith(prefix)
+const set = (v: string | undefined): v is string => !!v && !/placeholder/i.test(v)
 
-// True only when BOTH the secret key AND the webhook signing secret are set. We gate
+// Accept a restricted key (rk_) as well as a secret key (sk_). The app makes exactly one
+// Stripe API call — checkout.sessions.create — so a restricted key scoped to that is the
+// least-privilege choice, and Stripe recommends it over sk_. Rejecting rk_ here would
+// silently downgrade the UI to "Payments coming soon" for a correctly-configured key.
+const realKey = (v: string | undefined) => set(v) && (v.startsWith('sk_') || v.startsWith('rk_'))
+const realWebhookSecret = (v: string | undefined) => set(v) && v.startsWith('whsec_')
+
+// True only when BOTH the API key AND the webhook signing secret are set. We gate
 // purchases on the webhook too, so a client can never pay while credit-granting is
 // broken (a paid checkout with no working webhook would leave them charged, no credits).
 export function isStripeConfigured(): boolean {
-  return real(process.env.STRIPE_SECRET_KEY, 'sk_') && real(process.env.STRIPE_WEBHOOK_SECRET, 'whsec_')
+  return realKey(process.env.STRIPE_SECRET_KEY) && realWebhookSecret(process.env.STRIPE_WEBHOOK_SECRET)
 }

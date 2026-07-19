@@ -29,13 +29,30 @@ Current status: **Phase 0 (foundation) is complete and verified** — see `docs/
 ```bash
 cd web
 pnpm install
-supabase start          # local Postgres/Auth (needs Docker); paste printed keys into .env.local
+pnpm db:start           # local Postgres/Auth (needs Docker); paste printed keys into .env.local
 pnpm db:reset           # apply migrations
 pnpm seed               # first tenant + dev trainer/client (trainer@untapped.dev / devpassword123)
 pnpm dev                # http://localhost:3000
 pnpm verify             # RLS multi-tenant isolation check
+pnpm verify:family      # family sub-accounts: guardian/dependent isolation + add_dependent RPC
 pnpm typecheck && pnpm lint && pnpm build
 ```
+
+The Supabase CLI is a local devDependency, not a global binary — bare `supabase …` gives
+`command not found`. Use the `pnpm db:*` scripts (or `pnpm exec supabase …`).
+
+Shipping schema to hosted Supabase (`tgpubwahclxstfrivnux`):
+
+```bash
+pnpm db:login           # browser OAuth (one time per machine)
+pnpm db:link            # prompts for the database password
+pnpm db:status          # which migrations are applied vs pending
+pnpm db:push            # apply pending migrations
+```
+
+**Migrate before deploying.** App code reads columns the hosted schema may not have yet
+(e.g. `profiles.managed_by`), and a failed select degrades to empty data — an unmigrated
+prod deploy shows a trainer an empty client roster rather than an error.
 
 Env: copy `web/.env.example` to `web/.env.local`. Root-level `pnpm dev` / `pnpm build` / `pnpm seed` delegate into `web/`.
 

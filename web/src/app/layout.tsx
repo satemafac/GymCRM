@@ -36,6 +36,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0d0d0d",
+  // Required for env(safe-area-inset-*) to report anything but 0. Without
+  // viewport-fit=cover iOS letterboxes the page inside the safe area, the insets read as
+  // zero, and the bottom tab bar sits under the home indicator.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

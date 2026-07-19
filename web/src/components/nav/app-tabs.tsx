@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
+  BoltIcon,
   CalendarDaysIcon,
   UsersIcon,
   Cog6ToothIcon,
@@ -11,10 +12,11 @@ import {
 } from '@heroicons/react/24/outline'
 import { cn } from '@/lib/utils'
 
-export type TabKey = 'today' | 'clients' | 'schedule' | 'library' | 'checkins'
+export type TabKey = 'today' | 'clients' | 'schedule' | 'library' | 'checkins' | 'workouts'
 
 const ICONS = {
   today: CalendarDaysIcon,
+  workouts: BoltIcon,
   clients: UsersIcon,
   schedule: Cog6ToothIcon,
   library: RectangleStackIcon,
@@ -36,12 +38,20 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
 
   return (
     <>
-      {/* Phone: fixed bottom bar. pb-[env(safe-area-inset-bottom)] keeps it clear of the
-          home indicator on iPhone; the page reserves matching space so nothing hides
-          behind it. */}
+      {/* Phone: fixed bottom bar.
+          The bar's own background extends under the home indicator (so the blur reaches
+          the screen edge) while the padding pushes the tappable row above it. This only
+          works because the root layout sets viewport-fit=cover — without that the insets
+          report 0 and the tabs sit under the indicator. px insets handle landscape, where
+          the notch eats into one side. */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden"
+        style={{
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
       >
         <ul className="flex">
           {tabs.map((t) => {

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
+  BellIcon,
   BoltIcon,
   CalendarDaysIcon,
   UsersIcon,
@@ -12,7 +13,14 @@ import {
 } from '@heroicons/react/24/outline'
 import { cn } from '@/lib/utils'
 
-export type TabKey = 'today' | 'clients' | 'schedule' | 'library' | 'checkins' | 'workouts'
+export type TabKey =
+  | 'today'
+  | 'clients'
+  | 'schedule'
+  | 'library'
+  | 'checkins'
+  | 'workouts'
+  | 'alerts'
 
 const ICONS = {
   today: CalendarDaysIcon,
@@ -21,9 +29,16 @@ const ICONS = {
   schedule: Cog6ToothIcon,
   library: RectangleStackIcon,
   checkins: ClipboardDocumentListIcon,
+  alerts: BellIcon,
 } as const
 
-export type Tab = { key: TabKey; href: string; label: string }
+export type Tab = {
+  key: TabKey
+  href: string
+  label: string
+  /** Unread count. Rendered as a badge and folded into the accessible name. */
+  badge?: number
+}
 
 // Adaptive navigation, per HIG: a bottom tab bar on phones (thumb reach, always visible)
 // and a sidebar from lg up, where a bottom bar would waste a 1024px-wide screen. Capped at
@@ -64,6 +79,7 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                 <Link
                   href={t.href}
                   aria-current={active ? 'page' : undefined}
+                  aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
                   className={cn(
                     // 3.25rem ≈ iOS's own tab-bar content height. Still well over the 44px
                     // minimum target, and 56px plus a 34px inset read as too tall on device.
@@ -71,7 +87,17 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                     active ? 'text-brand' : 'text-muted hover:text-fg',
                   )}
                 >
-                  <Icon className="h-5 w-5" aria-hidden />
+                  <span className="relative">
+                    <Icon className="h-5 w-5" aria-hidden />
+                    {!!t.badge && (
+                      <span
+                        className="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold tabular-nums text-brand-foreground"
+                        aria-hidden
+                      >
+                        {t.badge > 9 ? '9+' : t.badge}
+                      </span>
+                    )}
+                  </span>
                   {t.label}
                 </Link>
               </li>
@@ -94,6 +120,7 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                 <Link
                   href={t.href}
                   aria-current={active ? 'page' : undefined}
+                  aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
                   className={cn(
                     'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm transition-colors',
                     active
@@ -102,7 +129,12 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                   )}
                 >
                   <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                  {t.label}
+                  <span className="flex-1">{t.label}</span>
+                  {!!t.badge && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold tabular-nums text-brand-foreground">
+                      {t.badge > 99 ? '99+' : t.badge}
+                    </span>
+                  )}
                 </Link>
               </li>
             )

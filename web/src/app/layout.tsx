@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ViewportFit } from "@/components/viewport-fit";
 import { Barlow, Barlow_Condensed, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -52,7 +53,12 @@ export default function RootLayout({
       lang="en"
       className={`${barlow.variable} ${barlowCondensed.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      {/* min-h-dvh, not min-h-full: the dynamic viewport unit tracks the real visible
+          height on iOS, where 100% resolves against a layout viewport that can be inset. */}
+      <body className="flex min-h-dvh flex-col">
+        <ViewportFit />
+        {children}
+      </body>
     </html>
   );
 }

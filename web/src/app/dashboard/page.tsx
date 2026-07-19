@@ -422,7 +422,11 @@ async function ClientView({
                   bookingId={b.id}
                   label="Cancel"
                   tone="danger"
-                  confirm="Cancel this session? Your credit goes back to your balance."
+                  confirm={{
+                    title: 'Cancel this session?',
+                    message: 'Your credit goes back to your balance and the time reopens.',
+                    confirmLabel: 'Cancel session',
+                  }}
                 />
               </li>
             ))}
@@ -517,13 +521,21 @@ async function TrainerView({
                     bookingId={b.id}
                     label="No-show"
                     tone="danger"
-                    confirm="Mark as a no-show? The client keeps the charge and does not get the credit back."
+                    confirm={{
+                      title: 'Mark as a no-show?',
+                      message: 'The client keeps the charge — the credit is not returned.',
+                      confirmLabel: 'Mark no-show',
+                    }}
                   />
                   <TransitionButton
                     action={cancelBooking}
                     bookingId={b.id}
                     label="Cancel"
-                    confirm="Cancel this session? The credit returns to the client."
+                    confirm={{
+                      title: 'Cancel this session?',
+                      message: 'The credit returns to the client and the time reopens.',
+                      confirmLabel: 'Cancel session',
+                    }}
                   />
                 </div>
               </li>

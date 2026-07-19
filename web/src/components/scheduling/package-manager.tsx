@@ -91,7 +91,7 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
           <Input id="pkg-desc" name="description" />
         </div>
         <div className="flex items-center gap-3 sm:col-span-2">
-          <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">
+          <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
             Create package
           </MiniSubmit>
           {state?.error && <span className="text-sm text-danger">{state.error}</span>}

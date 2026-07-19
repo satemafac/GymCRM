@@ -44,11 +44,13 @@ export function LocationManager({
                 tone="danger"
                 // Removing a location cascades to its availability windows. Say so with
                 // the real number rather than letting a week's schedule vanish silently.
-                confirm={
-                  ruleCounts[l.id]
-                    ? `Remove ${l.name}? Its ${ruleCounts[l.id]} availability window${ruleCounts[l.id] === 1 ? '' : 's'} will be deleted too. This cannot be undone.`
-                    : `Remove ${l.name}?`
-                }
+                confirm={{
+                  title: `Remove ${l.name}?`,
+                  message: ruleCounts[l.id]
+                    ? `Its ${ruleCounts[l.id]} availability window${ruleCounts[l.id] === 1 ? '' : 's'} will be deleted too. This cannot be undone.`
+                    : 'This cannot be undone.',
+                  confirmLabel: 'Remove location',
+                }}
               />
             </li>
           ))}
@@ -68,7 +70,7 @@ export function LocationManager({
           <Input id="loc-addr" name="address" />
         </div>
         <div className="flex items-center gap-3 sm:col-span-2">
-          <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">
+          <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
             Add location
           </MiniSubmit>
           {state?.error && <span className="text-sm text-danger">{state.error}</span>}

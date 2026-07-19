@@ -387,7 +387,11 @@ function DayPanel({
                     id={r.id}
                     label="Remove"
                     tone="danger"
-                    confirm={`Remove ${DAYS[weekday]} ${pretty(r.start_time)}–${pretty(r.end_time)}? Clients will not be able to book this window.`}
+                    confirm={{
+                      title: `Remove ${DAYS[weekday]} ${pretty(r.start_time)}–${pretty(r.end_time)}?`,
+                      message: 'Clients will no longer be able to book this window.',
+                      confirmLabel: 'Remove window',
+                    }}
                   />
                 </span>
               </li>

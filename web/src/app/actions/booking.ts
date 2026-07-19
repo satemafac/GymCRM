@@ -35,6 +35,11 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 
+  // Same target rule as requestBookings: self, or a dependent you manage. The RPC
+  // re-checks with manages_client, so a forged clientId is rejected in the database.
+  const rawClient = formData.get('clientId')
+  const target = typeof rawClient === 'string' && rawClient ? rawClient : ctx.profileId
+
   const supabase = await createClient()
   const { error } = await supabase.rpc('request_booking', {
     _tenant: parsed.data.tenantId,
@@ -43,12 +48,13 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
     _starts_at: new Date(parsed.data.startsAt).toISOString(),
     _ends_at: new Date(parsed.data.endsAt).toISOString(),
     _note: parsed.data.note ?? null,
+    _client: target,
   })
   if (error) return { error: friendly(error.message) }
 
   await notifyBookingRequest({
     tenantId: parsed.data.tenantId,
-    clientId: ctx.profileId,
+    clientId: target,
     startsAts: [new Date(parsed.data.startsAt).toISOString()],
   })
   revalidatePath('/dashboard')
@@ -77,12 +83,17 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
     .slice(0, 20)
   if (slots.length === 0) return { error: 'Pick at least one time.' }
 
+  // Book for yourself, or for a dependent you manage (request_booking re-checks via
+  // manages_client, so a forged clientId is rejected in the database).
+  const rawClient = formData.get('clientId')
+  const target = typeof rawClient === 'string' && rawClient ? rawClient : ctx.profileId
+
   const supabase = await createClient()
   const { data: bal } = await supabase
     .from('credit_balances')
     .select('balance')
     .eq('tenant_id', ctx.active.tenant_id)
-    .eq('client_id', ctx.profileId)
+    .eq('client_id', target)
     .maybeSingle()
   const balance = bal?.balance ?? 0
   if (balance < slots.length) {
@@ -102,6 +113,7 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
       _starts_at: startsAt,
       _ends_at: new Date(s.endsAt).toISOString(),
       _note: null,
+      _client: target,
     })
     if (error) firstError ??= friendly(error.message)
     else requested.push(startsAt)
@@ -111,7 +123,7 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
   if (ok > 0) {
     await notifyBookingRequest({
       tenantId: ctx.active.tenant_id,
-      clientId: ctx.profileId,
+      clientId: target,
       startsAts: requested,
     })
   }

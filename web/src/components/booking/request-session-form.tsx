@@ -20,7 +20,7 @@ function Submit() {
 
 // Client picks a start + duration; endsAt is derived client-side so the server
 // action receives a concrete window. The trainer then approves or declines.
-export function RequestSessionForm() {
+export function RequestSessionForm({ clientId }: { clientId?: string }) {
   const [state, action] = useActionState<ActionState, FormData>(requestBooking, undefined)
   const [start, setStart] = useState('')
   const [duration, setDuration] = useState('60')
@@ -32,6 +32,7 @@ export function RequestSessionForm() {
 
   return (
     <form action={action} className="space-y-4">
+      {clientId && <input type="hidden" name="clientId" value={clientId} />}
       <input type="hidden" name="startsAt" value={start} />
       <input type="hidden" name="endsAt" value={endsAt} />
       <div>

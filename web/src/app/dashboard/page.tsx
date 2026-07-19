@@ -14,7 +14,9 @@ import {
   getPendingRequests,
   getUpcomingConfirmed,
   getClients,
+  getManagedClients,
   type BookingRow,
+  type ClientRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
@@ -31,6 +33,7 @@ import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
+import { AddDependentForm } from '@/components/family/add-dependent-form'
 
 const STATUS_TONE: Record<string, string> = {
   requested: 'bg-elevated text-muted',
@@ -51,6 +54,70 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
+// Roster shape: guardians at the top level with their dependents nested underneath.
+// A dependent whose guardian isn't on this roster stands on its own.
+function groupByGuardian(clients: ClientRow[]) {
+  const onRoster = new Set(clients.map((c) => c.client_id))
+  const dependentsOf = new Map<string, ClientRow[]>()
+  for (const c of clients) {
+    if (!c.managedBy || !onRoster.has(c.managedBy)) continue
+    const arr = dependentsOf.get(c.managedBy)
+    if (arr) arr.push(c)
+    else dependentsOf.set(c.managedBy, [c])
+  }
+  return clients
+    .filter((c) => !c.managedBy || !onRoster.has(c.managedBy))
+    .map((client) => ({ client, dependents: dependentsOf.get(client.client_id) ?? [] }))
+}
+
+function ClientCard({
+  client: c,
+  locations,
+  isDependent = false,
+}: {
+  client: ClientRow
+  locations: Awaited<ReturnType<typeof getLocations>>
+  isDependent?: boolean
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
+      <div className="flex flex-col">
+        <span className="text-sm font-medium text-fg">
+          {c.name ?? c.email ?? 'Client'}
+          {isDependent && (
+            <span className="ml-2 rounded-full bg-card px-2 py-0.5 text-xs font-normal text-muted">
+              family member
+            </span>
+          )}
+        </span>
+        <span className="text-xs tabular-nums text-muted">
+          {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
+          {c.locationName ? ` · ${c.locationName}` : ''}
+        </span>
+      </div>
+      <div className="flex flex-col items-end gap-2">
+        <AdjustCreditsForm clientId={c.client_id} />
+        <AssignLocationForm
+          key={c.locationId ?? 'none'}
+          clientId={c.client_id}
+          currentLocationId={c.locationId}
+          locations={locations}
+        />
+        {!isDependent && (
+          <details className="text-right">
+            <summary className="cursor-pointer list-none text-xs text-muted transition-colors hover:text-fg">
+              + Family member
+            </summary>
+            <div className="mt-2">
+              <AddDependentForm guardianId={c.client_id} />
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function When({ row }: { row: BookingRow }) {
   return (
     <span className="text-sm text-fg">
@@ -63,9 +130,9 @@ function When({ row }: { row: BookingRow }) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string }>
+  searchParams: Promise<{ checkout?: string; client?: string }>
 }) {
-  const { checkout } = await searchParams
+  const { checkout, client } = await searchParams
   let ctx = await getSessionContext()
   if (!ctx) redirect('/login')
 
@@ -142,6 +209,7 @@ export default async function DashboardPage({
           supabase={supabase}
           tenantId={tenantId}
           userId={ctx.profileId}
+          requestedClientId={client}
           checkout={checkout}
         />
       )}
@@ -155,17 +223,27 @@ async function ClientView({
   supabase,
   tenantId,
   userId,
+  requestedClientId,
   checkout,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
   userId: string
+  requestedClientId?: string
   checkout?: string
 }) {
-  const assignedLocationId = await getAssignedLocationId(supabase, tenantId, userId)
+  // A guardian can act as themselves or any dependent they manage. Only ids in this
+  // list are honoured, so a hand-typed ?client= can't reach someone else's schedule.
+  const managed = await getManagedClients(supabase, tenantId, userId)
+  const activeId =
+    requestedClientId && managed.some((m) => m.id === requestedClientId) ? requestedClientId : userId
+  const isSelf = activeId === userId
+  const activeName = managed.find((m) => m.id === activeId)?.name ?? 'Me'
+
+  const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
   const [balance, { upcoming, past }, { slots, configured }, allPackages] = await Promise.all([
-    getClientBalance(supabase, tenantId, userId),
-    getClientBookings(supabase, userId),
+    getClientBalance(supabase, tenantId, activeId),
+    getClientBookings(supabase, activeId),
     getBookableSlots(supabase, tenantId, assignedLocationId),
     getPackages(supabase, tenantId),
   ])
@@ -188,8 +266,47 @@ async function ClientView({
       )}
 
       <section className="rounded-2xl border border-border bg-card p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-medium text-fg">Who is this for?</h2>
+          <details className="group">
+            <summary className="cursor-pointer list-none text-sm text-muted transition-colors hover:text-fg">
+              + Add family member
+            </summary>
+            <div className="mt-3">
+              <AddDependentForm />
+            </div>
+          </details>
+        </div>
+        {managed.length > 1 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {managed.map((m) => (
+              <Link
+                key={m.id}
+                href={m.isSelf ? '/dashboard' : `/dashboard?client=${m.id}`}
+                aria-current={m.id === activeId ? 'page' : undefined}
+                className={`rounded-full px-4 py-1.5 text-sm transition-[transform,color,background-color,border-color] duration-150 active:scale-[0.98] ${
+                  m.id === activeId
+                    ? 'border border-brand bg-brand/10 text-fg'
+                    : 'border border-border bg-elevated text-muted hover:border-border-strong hover:text-fg'
+                }`}
+              >
+                {m.name}
+              </Link>
+            ))}
+          </div>
+        )}
+        <p className="mt-3 text-sm text-muted">
+          {managed.length > 1
+            ? `Credits, schedule and payments below are ${isSelf ? 'yours' : `${activeName}'s`} — each family member is tracked separately.`
+            : 'Add a family member to give them their own schedule, credits and payments.'}
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-medium text-fg">Sessions remaining</h2>
+          <h2 className="text-lg font-medium text-fg">
+            {isSelf ? 'Sessions remaining' : `${activeName}'s sessions remaining`}
+          </h2>
           <span className="text-3xl font-semibold tabular-nums text-brand">{balance}</span>
         </div>
         {pendingCount > 0 && (
@@ -210,20 +327,28 @@ async function ClientView({
 
       {packages.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-medium text-fg">Buy sessions</h2>
-          <BuyPackages packages={packages} paymentsEnabled={paymentsEnabled} />
+          <h2 className="text-lg font-medium text-fg">
+            {isSelf ? 'Buy sessions' : `Buy sessions for ${activeName}`}
+          </h2>
+          <BuyPackages
+            packages={packages}
+            paymentsEnabled={paymentsEnabled}
+            clientId={isSelf ? undefined : activeId}
+          />
         </section>
       )}
 
       <section className="rounded-2xl border border-border bg-card p-6">
-        <h2 className="text-lg font-medium text-fg">Request a session</h2>
+        <h2 className="text-lg font-medium text-fg">
+          {isSelf ? 'Request a session' : `Request a session for ${activeName}`}
+        </h2>
         {balance <= 0 ? (
           <p className="mt-2 text-sm text-muted">Add credits to book a session.</p>
         ) : configured ? (
           slots.length > 0 ? (
             <div className="mt-4">
               <p className="mb-3 text-sm text-muted">Pick an open time:</p>
-              <SlotPicker slots={slots} />
+              <SlotPicker slots={slots} clientId={isSelf ? undefined : activeId} />
             </div>
           ) : (
             <p className="mt-2 text-sm text-muted">
@@ -232,7 +357,7 @@ async function ClientView({
           )
         ) : (
           <div className="mt-4">
-            <RequestSessionForm />
+            <RequestSessionForm clientId={isSelf ? undefined : activeId} />
           </div>
         )}
       </section>
@@ -355,27 +480,18 @@ async function TrainerView({
           <p className="mt-2 text-sm text-muted">No clients yet. Invite one below to get started.</p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {clients.map((c) => (
-              <li
-                key={c.client_id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
-              >
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium text-fg">{c.name ?? c.email ?? 'Client'}</span>
-                  <span className="text-xs tabular-nums text-muted">
-                    {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
-                    {c.locationName ? ` · ${c.locationName}` : ''}
-                  </span>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <AdjustCreditsForm clientId={c.client_id} />
-                  <AssignLocationForm
-                    key={c.locationId ?? 'none'}
-                    clientId={c.client_id}
-                    currentLocationId={c.locationId}
-                    locations={locations}
-                  />
-                </div>
+            {groupByGuardian(clients).map(({ client, dependents }) => (
+              <li key={client.client_id} className="space-y-2">
+                <ClientCard client={client} locations={locations} />
+                {dependents.length > 0 && (
+                  <ul className="ml-4 space-y-2 border-l border-border pl-4">
+                    {dependents.map((d) => (
+                      <li key={d.client_id}>
+                        <ClientCard client={d} locations={locations} isDependent />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

@@ -14,7 +14,8 @@
     "db:pull": "drizzle-kit pull",
     "db:studio": "drizzle-kit studio",
     "seed": "tsx src/db/seed.ts",
-    "verify": "tsx scripts/verify.ts"
+    "verify": "tsx scripts/verify.ts",
+    "verify:family": "node --env-file=.env.local scripts/verify-family.mjs && node --env-file=.env.local scripts/verify-family-rpc.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",

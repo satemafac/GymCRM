@@ -30,12 +30,21 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
     .maybeSingle()
   if (!pkg || pkg.tenant_id !== ctx.active.tenant_id) return { error: 'Package not available.' }
 
+  // Buy for yourself or a dependent you manage. The order is inserted with the ADMIN
+  // client (which bypasses RLS), so authorization must be checked explicitly here.
+  const rawClient = formData.get('clientId')
+  const target = typeof rawClient === 'string' && rawClient ? rawClient : ctx.profileId
+  if (target !== ctx.profileId) {
+    const { data: manages } = await supabase.rpc('manages_client', { _client: target })
+    if (manages !== true) return { error: 'You cannot buy for that client.' }
+  }
+
   const admin = createAdminClient()
   const { data: order, error: orderErr } = await admin
     .from('orders')
     .insert({
       tenant_id: pkg.tenant_id,
-      client_id: ctx.profileId,
+      client_id: target,
       package_id: pkg.id,
       session_count: pkg.session_count,
       amount_cents: pkg.price_cents,
@@ -52,7 +61,7 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: isSub ? 'subscription' : 'payment',
-      client_reference_id: ctx.profileId,
+      client_reference_id: target,
       line_items: [
         {
           quantity: 1,
@@ -69,7 +78,7 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
       metadata: {
         order_id: order.id,
         tenant_id: pkg.tenant_id,
-        client_id: ctx.profileId,
+        client_id: target,
         package_id: pkg.id,
         session_count: String(pkg.session_count),
         kind: pkg.kind,

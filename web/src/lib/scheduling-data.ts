@@ -235,6 +235,44 @@ export type ClientRow = {
   joinedAt: string
   locationId: string | null
   locationName: string | null
+  managedBy: string | null
+}
+
+export type ManagedClient = { id: string; name: string; isSelf: boolean }
+
+// The people this login can act as: themselves plus any dependents they manage,
+// limited to active members of this tenant. Drives the client switcher.
+export async function getManagedClients(
+  db: DB,
+  tenantId: string,
+  profileId: string,
+): Promise<ManagedClient[]> {
+  const { data: profs } = await db
+    .from('profiles')
+    .select('id, full_name, email')
+    .or(`id.eq.${profileId},managed_by.eq.${profileId}`)
+  const rows = (profs ?? []) as { id: string; full_name: string | null; email: string | null }[]
+  if (rows.length === 0) return []
+
+  const { data: mem } = await db
+    .from('tenant_members')
+    .select('user_id')
+    .eq('tenant_id', tenantId)
+    .eq('status', 'active')
+    .in(
+      'user_id',
+      rows.map((r) => r.id),
+    )
+  const memberIds = new Set((mem ?? []).map((m) => m.user_id))
+
+  return rows
+    .filter((r) => memberIds.has(r.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.id === profileId ? 'Me' : r.full_name || r.email || 'Family member',
+      isSelf: r.id === profileId,
+    }))
+    .sort((a, b) => (a.isSelf ? -1 : b.isSelf ? 1 : a.name.localeCompare(b.name)))
 }
 
 // Every active client of the tenant (the roster) with their credit balance + assigned
@@ -252,7 +290,7 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
   const locIds = [...new Set(rows.map((m) => m.location_id).filter(Boolean))] as string[]
 
   const [profilesRes, balancesRes, locsRes] = await Promise.all([
-    db.from('profiles').select('id, full_name, email').in('id', ids),
+    db.from('profiles').select('id, full_name, email, managed_by').in('id', ids),
     db.from('credit_balances').select('client_id, balance').eq('tenant_id', tenantId).in('client_id', ids),
     locIds.length
       ? db.from('locations').select('id, name').in('id', locIds)
@@ -260,10 +298,14 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
   ])
 
   const profileById = new Map(
-    ((profilesRes.data ?? []) as { id: string; full_name: string | null; email: string | null }[]).map((p) => [
-      p.id,
-      p,
-    ]),
+    (
+      (profilesRes.data ?? []) as {
+        id: string
+        full_name: string | null
+        email: string | null
+        managed_by: string | null
+      }[]
+    ).map((p) => [p.id, p]),
   )
   const balanceByClientId = new Map(
     ((balancesRes.data ?? []) as { client_id: string; balance: number }[]).map((b) => [b.client_id, b.balance]),
@@ -281,6 +323,7 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
         joinedAt: m.created_at,
         locationId: m.location_id ?? null,
         locationName: m.location_id ? locById.get(m.location_id) ?? null : null,
+        managedBy: p?.managed_by ?? null,
       }
     })
     .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''))

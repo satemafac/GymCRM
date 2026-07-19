@@ -71,20 +71,23 @@ export async function sendBookingDecisionEmail(opts: {
   tenantName: string
   whenText: string
   approved: boolean
+  /** Set when the session belongs to a family member — the guardian gets the email. */
+  forName?: string
 }): Promise<{ sent: boolean; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
   const verb = opts.approved ? 'confirmed' : 'declined'
+  const whose = opts.forName ? `${opts.forName}'s` : 'Your'
   const note = opts.approved
     ? 'See you then.'
-    : 'Your session credit has been restored — pick another time whenever you like.'
+    : `${opts.forName ? 'The' : 'Your'} session credit has been restored — pick another time whenever you like.`
   const { error } = await resend.emails.send({
     from,
     to: opts.to,
-    subject: `Your session was ${verb}`,
+    subject: `${whose} session was ${verb}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Session ${verb}</h2>
-       <p>Your session on <strong>${opts.whenText}</strong> with ${opts.tenantName} was <strong>${verb}</strong>.</p>
+       <p>${whose} session on <strong>${opts.whenText}</strong> with ${opts.tenantName} was <strong>${verb}</strong>.</p>
        <p>${note}</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),

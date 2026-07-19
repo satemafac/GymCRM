@@ -37,7 +37,7 @@ const slotKey = (s: Slot) => `${s.startsAt}|${s.locationId ?? ''}`
 // Calendar-first, MULTI-SELECT booking: pick a day on the month calendar, tap one or
 // more times, request them together. Selections persist across days. Each request holds
 // a credit until the trainer approves.
-export function SlotPicker({ slots }: { slots: Slot[] }) {
+export function SlotPicker({ slots, clientId }: { slots: Slot[]; clientId?: string }) {
   const [state, action] = useActionState<ActionState, FormData>(requestBookings, undefined)
   useActionRefresh(state)
 
@@ -66,6 +66,7 @@ export function SlotPicker({ slots }: { slots: Slot[] }) {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="slots" value={JSON.stringify(chosenSlots)} />
+      {clientId && <input type="hidden" name="clientId" value={clientId} />}
 
       <MonthCalendar availableDates={availableDates} selected={selectedDate} onSelect={setSelectedDate} />
 

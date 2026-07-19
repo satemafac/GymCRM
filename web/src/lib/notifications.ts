@@ -49,14 +49,34 @@ export async function notifyBookingDecision(params: {
     const admin = createAdminClient()
     const [{ data: tenant }, { data: client }] = await Promise.all([
       admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
-      admin.from('profiles').select('email').eq('id', params.clientId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
     ])
-    if (!client?.email) return
+
+    // A family member has no login and no inbox of their own — their guardian gets
+    // the email, addressed on their behalf.
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'Your family member'
+    }
+    if (!to) return
+
     await sendBookingDecisionEmail({
-      to: client.email,
+      to,
       tenantName: tenant?.name ?? 'your studio',
       whenText: formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET',
       approved: params.approved,
+      forName,
     })
   } catch {
     // ignore

@@ -408,3 +408,128 @@ export type Subscription = typeof subscriptions.$inferSelect
 export type Booking = typeof bookings.$inferSelect
 export type CreditBalance = typeof creditBalances.$inferSelect
 export type CreditLedger = typeof creditLedger.$inferSelect
+
+// --- Phase 2: coaching core -------------------------------------------------
+
+export const workoutStatus = pgEnum('workout_status', [
+  'assigned',
+  'in_progress',
+  'completed',
+  'skipped',
+])
+
+export const exercises = pgTable(
+  'exercises',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    category: text('category').notNull(),
+    videoUrl: text('video_url'),
+    notes: text('notes'),
+    isSeeded: boolean('is_seeded').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('exercises_tenant_idx').on(t.tenantId, t.category, t.name)],
+)
+
+export const workoutTemplates = pgTable('workout_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  notes: text('notes'),
+  createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// reps/weight are text on purpose — real prescriptions read "8-10", "AMRAP", "bodyweight".
+export const workoutTemplateItems = pgTable(
+  'workout_template_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id')
+      .notNull()
+      .references(() => workoutTemplates.id, { onDelete: 'cascade' }),
+    exerciseId: uuid('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'restrict' }),
+    position: integer('position').notNull().default(0),
+    groupLabel: text('group_label'),
+    sets: integer('sets').notNull().default(3),
+    reps: text('reps'),
+    weight: text('weight'),
+    restSeconds: integer('rest_seconds'),
+    notes: text('notes'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('workout_template_items_template_idx').on(t.templateId, t.position)],
+)
+
+export const workoutAssignments = pgTable(
+  'workout_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id').references(() => workoutTemplates.id, {
+      onDelete: 'set null',
+    }),
+    title: text('title').notNull(),
+    scheduledOn: date('scheduled_on'),
+    status: workoutStatus('status').notNull().default('assigned'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    clientNote: text('client_note'),
+    trainerNote: text('trainer_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('workout_assignments_client_idx').on(t.tenantId, t.clientId, t.scheduledOn)],
+)
+
+// clientSetId is the offline queue's idempotency key: a set replayed on reconnect
+// must not become two sets.
+export const loggedSets = pgTable(
+  'logged_sets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    assignmentId: uuid('assignment_id')
+      .notNull()
+      .references(() => workoutAssignments.id, { onDelete: 'cascade' }),
+    exerciseId: uuid('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'restrict' }),
+    clientSetId: text('client_set_id').notNull(),
+    setNumber: integer('set_number').notNull(),
+    reps: integer('reps'),
+    weightKg: numeric('weight_kg', { precision: 6, scale: 2 }),
+    rpe: numeric('rpe', { precision: 3, scale: 1 }),
+    completed: boolean('completed').notNull().default(true),
+    note: text('note'),
+    performedAt: timestamp('performed_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('logged_sets_assignment_idx').on(t.assignmentId, t.setNumber)],
+)
+
+export type Exercise = typeof exercises.$inferSelect
+export type WorkoutTemplate = typeof workoutTemplates.$inferSelect
+export type WorkoutTemplateItem = typeof workoutTemplateItems.$inferSelect
+export type WorkoutAssignment = typeof workoutAssignments.$inferSelect
+export type LoggedSet = typeof loggedSets.$inferSelect

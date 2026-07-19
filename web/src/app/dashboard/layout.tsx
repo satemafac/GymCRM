@@ -48,10 +48,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <PullToRefresh>
-      {/* Bottom padding reserves the bar's height plus the home-indicator inset, so the
-          last card clears it on every device rather than relying on a guessed constant.
-          A utility rather than an inline style, so lg:pb-12 still wins on desktop. */}
-      <div className="mx-auto max-w-6xl px-4 pb-[calc(env(safe-area-inset-bottom)_+_3.5rem)] pt-6 sm:px-6 lg:flex lg:gap-8 lg:pb-12 lg:pt-10">
+      {/* Reserves the bar's height plus the home-indicator inset, clamped to 34pt for the
+          same reason AppTabs clamps it: an installed PWA reported a far larger value and
+          left a dead band under the tabs. A utility rather than an inline style, so
+          lg:pb-12 still wins on desktop. */}
+      <div className="mx-auto max-w-6xl px-4 pb-[calc(min(env(safe-area-inset-bottom),2.125rem)_+_3.5rem)] pt-6 sm:px-6 lg:flex lg:gap-8 lg:pb-12 lg:pt-10">
         <AppTabs tabs={tabs} />
 
         <div className="min-w-0 flex-1 space-y-4 sm:space-y-6">

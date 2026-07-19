@@ -63,11 +63,12 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden"
         style={{
-          // The full home-indicator inset, deliberately. Trimming it would push the tab
-          // targets into the swipe-up zone, where taps start competing with the system
-          // gesture — a real mis-tap risk, not a cosmetic choice. max() so non-notched
-          // devices still get breathing room instead of labels flush to the screen edge.
-          paddingBottom: 'max(env(safe-area-inset-bottom), 0.375rem)',
+          // Clamped, not raw. iOS's home-indicator inset is 34pt, but measured on an
+          // installed PWA (iPhone 15 Pro, 393x852) env(safe-area-inset-bottom) came back
+          // near 98px, which made the bar 147pt tall against iOS's own 83pt. Whatever the
+          // browser is reporting there, honouring it verbatim is wrong — so clamp to the
+          // real inset. The floor keeps labels off the screen edge on devices with none.
+          paddingBottom: 'max(min(env(safe-area-inset-bottom), 2.125rem), 0.375rem)',
           paddingLeft: 'env(safe-area-inset-left)',
           paddingRight: 'env(safe-area-inset-right)',
         }}

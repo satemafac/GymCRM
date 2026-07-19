@@ -11,11 +11,13 @@ export function Label({ children, htmlFor }: { children: React.ReactNode; htmlFo
   )
 }
 
+// min-h-11 = 44px, Apple's minimum touch target. text-base (16px) is not cosmetic:
+// iOS zooms the whole page when you focus an input smaller than 16px.
 export function Input({ className, ...props }: React.ComponentProps<'input'>) {
   return (
     <input
       className={cn(
-        'w-full rounded-lg border border-border bg-elevated px-3 py-2 text-fg placeholder:text-subtle',
+        'w-full min-h-11 rounded-lg border border-border bg-elevated px-3 py-2 text-base text-fg placeholder:text-subtle',
         'outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand',
         className,
       )}
@@ -23,6 +25,10 @@ export function Input({ className, ...props }: React.ComponentProps<'input'>) {
     />
   )
 }
+
+// Shared select styling. Same rules as Input — selects were 39px and 14px.
+export const selectClass =
+  'w-full min-h-11 cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-base text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand'
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -35,7 +41,7 @@ export function SubmitButton({ children }: { children: React.ReactNode }) {
     <button
       type="submit"
       disabled={pending}
-      className="w-full rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+      className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2 font-medium text-brand-foreground transition-[transform,opacity] duration-150 hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
     >
       {pending ? 'Working…' : children}
     </button>
@@ -56,7 +62,9 @@ export function MiniSubmit({
       type="submit"
       disabled={pending}
       className={cn(
-        'rounded-lg px-3 py-1.5 text-sm font-medium transition-[transform,opacity,background-color,border-color] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium',
+        'transition-[transform,opacity,background-color,border-color] duration-150 active:scale-[0.98]',
+        'disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100',
         className,
       )}
     >

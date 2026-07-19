@@ -130,7 +130,7 @@ function ClientCard({
         />
         {!isDependent && (
           <details className="text-right">
-            <summary className="cursor-pointer list-none text-xs text-muted transition-colors hover:text-fg">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-muted transition-colors hover:text-fg">
               + Family member
             </summary>
             <div className="mt-2">
@@ -181,7 +181,7 @@ export default async function DashboardPage({
             <form action={signOut}>
               <button
                 type="submit"
-                className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
               >
                 Sign out
               </button>
@@ -198,7 +198,7 @@ export default async function DashboardPage({
   const notifications = await getNotifications(supabase, tenantId)
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:space-y-6 sm:px-6 sm:py-12">
       {/* Wraps: the title plus four controls do not fit on a 375px phone, and without
           flex-wrap they widened the whole page and forced horizontal scroll. */}
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -214,7 +214,7 @@ export default async function DashboardPage({
           {ctx.isCoach && (
             <Link
               href="/dashboard/scheduling"
-              className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
             >
               Scheduling setup
             </Link>
@@ -223,7 +223,7 @@ export default async function DashboardPage({
           <form action={signOut}>
             <button
               type="submit"
-              className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
             >
               Sign out
             </button>
@@ -296,11 +296,11 @@ async function ClientView({
         </p>
       )}
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-medium text-fg">Who is this for?</h2>
           <details className="group">
-            <summary className="cursor-pointer list-none text-sm text-muted transition-colors hover:text-fg">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-sm text-muted transition-colors hover:text-fg">
               + Add family member
             </summary>
             <div className="mt-3">
@@ -333,7 +333,7 @@ async function ClientView({
         </p>
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-medium text-fg">
             {isSelf ? 'Sessions remaining' : `${activeName}'s sessions remaining`}
@@ -357,7 +357,7 @@ async function ClientView({
       </section>
 
       {subscriptions.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-6">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-medium text-fg">
             {isSelf ? 'Your plan' : `${activeName}'s plan`}
           </h2>
@@ -366,7 +366,7 @@ async function ClientView({
       )}
 
       {packages.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-6">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-medium text-fg">
             {isSelf ? 'Buy sessions' : `Buy sessions for ${activeName}`}
           </h2>
@@ -378,7 +378,7 @@ async function ClientView({
         </section>
       )}
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">
           {isSelf ? 'Request a session' : `Request a session for ${activeName}`}
         </h2>
@@ -402,7 +402,7 @@ async function ClientView({
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming</h2>
         {upcoming.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No upcoming sessions yet.</p>
@@ -417,7 +417,13 @@ async function ClientView({
                   <When row={b} />
                   <StatusBadge status={b.status} />
                 </div>
-                <TransitionButton action={cancelBooking} bookingId={b.id} label="Cancel" tone="danger" />
+                <TransitionButton
+                  action={cancelBooking}
+                  bookingId={b.id}
+                  label="Cancel"
+                  tone="danger"
+                  confirm="Cancel this session? Your credit goes back to your balance."
+                />
               </li>
             ))}
           </ul>
@@ -425,7 +431,7 @@ async function ClientView({
       </section>
 
       {past.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-6">
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-medium text-fg">History</h2>
           <div className="mt-2">
             <BookingHistory bookings={past} />
@@ -460,7 +466,7 @@ async function TrainerView({
 
   return (
     <>
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">
           Requests
           {pending.length > 0 && <span className="ml-2 tabular-nums text-brand">{pending.length}</span>}
@@ -489,7 +495,7 @@ async function TrainerView({
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming sessions</h2>
         {confirmed.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No confirmed sessions yet.</p>
@@ -506,8 +512,19 @@ async function TrainerView({
                 </div>
                 <div className="flex items-center gap-2">
                   <TransitionButton action={completeBooking} bookingId={b.id} label="Complete" tone="primary" />
-                  <TransitionButton action={markNoShow} bookingId={b.id} label="No-show" tone="danger" />
-                  <TransitionButton action={cancelBooking} bookingId={b.id} label="Cancel" />
+                  <TransitionButton
+                    action={markNoShow}
+                    bookingId={b.id}
+                    label="No-show"
+                    tone="danger"
+                    confirm="Mark as a no-show? The client keeps the charge and does not get the credit back."
+                  />
+                  <TransitionButton
+                    action={cancelBooking}
+                    bookingId={b.id}
+                    label="Cancel"
+                    confirm="Cancel this session? The credit returns to the client."
+                  />
                 </div>
               </li>
             ))}
@@ -515,7 +532,7 @@ async function TrainerView({
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">
           Clients
           {clients.length > 0 && <span className="ml-2 tabular-nums text-brand">{clients.length}</span>}
@@ -551,7 +568,7 @@ async function TrainerView({
         )}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Invite a client</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           They&apos;ll get a link to join {tenantName}.

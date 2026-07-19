@@ -40,11 +40,19 @@ function LoginForm() {
         <SubmitButton>Log in</SubmitButton>
       </form>
 
-      <div className="mt-4 flex justify-between text-sm">
-        <Link href="/forgot-password" className="text-muted hover:text-fg">
+      {/* min-h-11: these were 20px tall — under Apple's 44pt minimum and easy to miss
+          on a phone. The negative margin keeps the visual spacing unchanged. */}
+      <div className="-mx-2 mt-2 flex items-center justify-between text-sm">
+        <Link
+          href="/forgot-password"
+          className="inline-flex min-h-11 items-center rounded-lg px-2 text-muted transition-colors hover:text-fg"
+        >
           Forgot password?
         </Link>
-        <Link href="/signup" className="text-brand hover:opacity-90">
+        <Link
+          href="/signup"
+          className="inline-flex min-h-11 items-center rounded-lg px-2 text-brand transition-opacity hover:opacity-90"
+        >
           Create account
         </Link>
       </div>

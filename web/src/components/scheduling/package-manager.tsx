@@ -2,13 +2,11 @@
 
 import { useActionState, useState } from 'react'
 import { createPackage, setPackageActive, type ActionState } from '@/app/actions/scheduling'
-import { Input, Label, MiniSubmit } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { formatMoney } from '@/lib/utils'
 import { RowAction } from './row-action'
 import type { PackageRow } from '@/lib/scheduling-data'
 
-const selectCls =
-  'w-full rounded-lg border border-border bg-elevated px-3 py-2 text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand'
 
 export function PackageManager({ packages }: { packages: PackageRow[] }) {
   const [state, action] = useActionState<ActionState, FormData>(createPackage, undefined)
@@ -56,7 +54,7 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
             name="kind"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
-            className={selectCls}
+            className={selectClass}
           >
             <option value="package">One-off package</option>
             <option value="subscription">Subscription</option>
@@ -65,7 +63,7 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
         {kind === 'subscription' && (
           <div>
             <Label htmlFor="pkg-interval">Billing interval</Label>
-            <select id="pkg-interval" name="interval" defaultValue="month" className={selectCls}>
+            <select id="pkg-interval" name="interval" defaultValue="month" className={selectClass}>
               <option value="month">Monthly</option>
               <option value="week">Weekly</option>
             </select>

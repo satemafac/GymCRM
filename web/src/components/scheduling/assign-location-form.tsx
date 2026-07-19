@@ -2,8 +2,9 @@
 
 import { useActionState, useState } from 'react'
 import { assignClientLocation, type ActionState } from '@/app/actions/scheduling'
-import { MiniSubmit } from '@/components/ui/form'
+import { MiniSubmit, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
+import { cn } from '@/lib/utils'
 
 export function AssignLocationForm({
   clientId,
@@ -27,10 +28,10 @@ export function AssignLocationForm({
         name="locationId"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="rounded-lg border border-border bg-elevated px-2 py-1 text-sm text-fg outline-none transition-colors focus:border-brand"
-        aria-label="Assign location"
+        className={cn(selectClass, "w-auto")}
+        aria-label="Home location for this client"
       >
-        <option value="">No location</option>
+        <option value="">Any location</option>
         {locations.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}
@@ -38,7 +39,7 @@ export function AssignLocationForm({
         ))}
       </select>
       <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
-        Set
+        Save location
       </MiniSubmit>
       {state?.error && <span className="text-xs text-danger">{state.error}</span>}
       {state?.ok && <span className="text-xs text-brand">{state.ok}</span>}

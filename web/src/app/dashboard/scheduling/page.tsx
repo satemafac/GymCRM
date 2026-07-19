@@ -34,7 +34,7 @@ export default async function SchedulingPage() {
   const feedUrl = feedToken ? `${origin}/api/ical/${feedToken}` : null
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:space-y-6 sm:px-6 sm:py-12">
       <header className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted">{ctx.active.tenants?.name}</p>
@@ -42,13 +42,13 @@ export default async function SchedulingPage() {
         </div>
         <Link
           href="/dashboard"
-          className="rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+          className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
         >
           Back
         </Link>
       </header>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Locations</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           Where you train. Bookings and availability reference these.
@@ -56,7 +56,7 @@ export default async function SchedulingPage() {
         <LocationManager locations={locations} ruleCounts={ruleCounts} />
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Weekly availability</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           Recurring windows clients can book into. Tap a day to add or adjust its hours.
@@ -64,7 +64,7 @@ export default async function SchedulingPage() {
         <AvailabilityCalendar rules={rules} locations={locations} />
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Packages</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           Session packs and subscriptions clients can buy. Credits are added on purchase.
@@ -72,7 +72,7 @@ export default async function SchedulingPage() {
         <PackageManager packages={packages} />
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-6">
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Calendar feed</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
           Subscribe to your confirmed sessions in Google Calendar (or any calendar app) with

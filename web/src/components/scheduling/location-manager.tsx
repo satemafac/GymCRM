@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import { createLocation, deleteLocation, type ActionState } from '@/app/actions/scheduling'
-import { Input, Label, MiniSubmit } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { RowAction } from './row-action'
 import { TimezoneSelect } from './timezone-select'
 import type { LocationRow } from '@/lib/scheduling-data'
@@ -58,10 +58,7 @@ export function LocationManager({
         </div>
         <div>
           <Label htmlFor="loc-tz">Timezone</Label>
-          <TimezoneSelect
-            className="w-full cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand"
-            defaultValue="America/New_York"
-          />
+          <TimezoneSelect className={selectClass} defaultValue="America/New_York" />
         </div>
         <div>
           <Label htmlFor="loc-addr">Address (optional)</Label>

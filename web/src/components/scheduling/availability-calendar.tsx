@@ -8,7 +8,7 @@ import {
   deleteAvailabilityRule,
   type ActionState,
 } from '@/app/actions/scheduling'
-import { Label, MiniSubmit } from '@/components/ui/form'
+import { Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { RowAction } from './row-action'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
@@ -20,8 +20,6 @@ const INITIAL = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 // Week starts Monday: the trainer's week does, and Sunday-first buries the busiest days.
 const ORDER = [1, 2, 3, 4, 5, 6, 0]
 
-const fieldCls =
-  'w-full cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand'
 
 // Location tones. Colour is a secondary cue only — every window states its location in
 // text as well, per the design system's "never colour-only" rule.
@@ -347,7 +345,13 @@ function DayPanel({
                   >
                     Edit
                   </button>
-                  <RowAction action={deleteAvailabilityRule} id={r.id} label="Remove" tone="danger" />
+                  <RowAction
+                    action={deleteAvailabilityRule}
+                    id={r.id}
+                    label="Remove"
+                    tone="danger"
+                    confirm={`Remove ${DAYS[weekday]} ${pretty(r.start_time)}–${pretty(r.end_time)}? Clients will not be able to book this window.`}
+                  />
                 </span>
               </li>
             ),
@@ -432,7 +436,7 @@ function WindowForm({
           name="startTime"
           defaultValue={start}
           required
-          className={fieldCls}
+          className={selectClass}
         />
       </div>
       <div>
@@ -443,7 +447,7 @@ function WindowForm({
           name="endTime"
           defaultValue={end}
           required
-          className={fieldCls}
+          className={selectClass}
         />
       </div>
       <div>
@@ -452,7 +456,7 @@ function WindowForm({
           id={`slot-${rule?.id ?? 'new'}`}
           name="slotMinutes"
           defaultValue={String(rule?.slot_minutes ?? 60)}
-          className={fieldCls}
+          className={selectClass}
         >
           {[30, 45, 60, 90].map((m) => (
             <option key={m} value={m}>
@@ -467,7 +471,7 @@ function WindowForm({
           id={`loc-${rule?.id ?? 'new'}`}
           name="locationId"
           defaultValue={rule?.location_id ?? ''}
-          className={fieldCls}
+          className={selectClass}
         >
           <option value="">Any location</option>
           {locations.map((l) => (

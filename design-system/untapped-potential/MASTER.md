@@ -100,3 +100,28 @@ Primitives live in `web/src/components/ui/` (`Input`, `Label`, `SubmitButton`, `
 - [ ] Empty states are helpful; lists have sensible order
 - [ ] Icons are SVG (no emoji), one family
 - [ ] Responsive at 375/768/1024, no horizontal scroll, `prefers-reduced-motion` respected
+
+## Touch, density & destructive actions (added 2026-07-19 after a full audit)
+
+The checklist above said "≥44px targets" and we still shipped 30–40px controls across
+both roles, because nobody measured. Do not eyeball this — run the audit snippet below.
+
+- **Use the primitives.** `Input`, `SubmitButton`, `MiniSubmit` and `selectClass` in
+  `components/ui/form.tsx` all carry `min-h-11` (44px) and `text-base`. Don't hand-roll a
+  control with `px-2 py-1 text-sm`; that is how every violation got in.
+- **16px minimum on any input.** Below that iOS zooms the whole page on focus. `text-sm`
+  on an input is a bug, not a style choice.
+- **Mobile padding.** Page `px-4 py-8 sm:px-6 sm:py-12`, cards `p-4 sm:p-6`. At 375px the
+  old `px-6` + `p-6` spent 96px — a quarter of the screen — on padding.
+- **Confirm destructive actions, and name the blast radius.** `RowAction` and
+  `TransitionButton` both take a `confirm` string. State what is lost: deleting a location
+  cascades to its availability windows, and that wiped five windows in testing before the
+  confirmation existed.
+
+Audit any screen at 375px with:
+
+```js
+[...document.querySelectorAll('button,a,input,select,summary,[role=button]')]
+  .filter(el => el.getBoundingClientRect().height > 0)
+  .filter(el => el.getBoundingClientRect().height < 44)   // must be empty
+```

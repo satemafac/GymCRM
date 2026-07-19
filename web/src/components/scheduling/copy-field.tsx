@@ -11,7 +11,7 @@ export function CopyField({ value }: { value: string }) {
         readOnly
         value={value}
         onFocus={(e) => e.currentTarget.select()}
-        className="w-full truncate rounded-lg border border-border bg-elevated px-3 py-2 text-sm text-muted outline-none"
+        className="min-h-11 w-full truncate rounded-lg border border-border bg-elevated px-3 py-2 text-base text-muted outline-none"
       />
       <button
         type="button"
@@ -24,7 +24,7 @@ export function CopyField({ value }: { value: string }) {
             /* clipboard unavailable — the field is selectable as a fallback */
           }
         }}
-        className="shrink-0 rounded-lg border border-border px-3 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+        className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg border border-border px-3 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
       >
         {copied ? 'Copied' : 'Copy'}
       </button>

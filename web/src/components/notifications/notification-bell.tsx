@@ -61,7 +61,7 @@ export function NotificationBell({
         onClick={() => setOpen((v) => !v)}
         aria-label={unread > 0 ? `Notifications (${unread} unread)` : 'Notifications'}
         aria-expanded={open}
-        className="relative inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+        className="relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border px-3 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
       >
         <BellIcon className="h-4 w-4" />
         {unread > 0 && (

@@ -39,9 +39,9 @@ export function MonthCalendar({
   const daysInMonth = new Date(year, month + 1, 0).getDate()
 
   const chevron =
-    'rounded-lg border border-border px-2 py-1 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg disabled:opacity-40 disabled:hover:border-border disabled:hover:text-muted'
+    'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border px-2 py-1 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border disabled:hover:text-muted'
   const base =
-    'flex h-9 items-center justify-center rounded-lg text-sm tabular-nums transition-[transform,color,background-color,border-color] duration-150'
+    'flex h-11 items-center justify-center rounded-lg text-sm tabular-nums transition-[transform,color,background-color,border-color] duration-150'
   const avail = 'border border-border bg-elevated text-fg hover:border-border-strong active:scale-[0.95]'
   const sel = 'border border-brand bg-brand/15 text-fg active:scale-[0.95]'
 

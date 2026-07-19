@@ -14,11 +14,14 @@ export function TransitionButton({
   bookingId,
   label,
   tone = 'default',
+  confirm,
 }: {
   action: Action
   bookingId: string
   label: string
   tone?: 'default' | 'primary' | 'danger'
+  /** Ask first. Cancelling and no-show move credits and can't be undone in the UI. */
+  confirm?: string
 }) {
   const [state, formAction] = useActionState<ActionState, FormData>(action, undefined)
   useActionRefresh(state)
@@ -29,7 +32,13 @@ export function TransitionButton({
         ? 'border border-border text-danger hover:border-danger'
         : 'border border-border text-muted hover:border-border-strong hover:text-fg'
   return (
-    <form action={formAction} className="inline-flex flex-col">
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (confirm && !window.confirm(confirm)) e.preventDefault()
+      }}
+      className="inline-flex flex-col"
+    >
       <input type="hidden" name="bookingId" value={bookingId} />
       <MiniSubmit className={cls}>{label}</MiniSubmit>
       {state?.error && <span className="mt-1 text-xs text-danger">{state.error}</span>}

@@ -17,7 +17,7 @@ export function AddDependentForm({ guardianId }: { guardianId?: string }) {
         name="fullName"
         placeholder="Family member's name"
         required
-        className="w-56 px-3 py-1.5 text-sm"
+        className="w-56"
         aria-label="Family member's name"
       />
       <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">

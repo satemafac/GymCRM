@@ -113,7 +113,13 @@ export function NotificationBell({
                       <p className="text-sm text-fg">{n.title}</p>
                       {n.body && <p className="mt-0.5 text-xs text-muted">{n.body}</p>}
                     </div>
-                    <span className="shrink-0 text-xs tabular-nums text-subtle">
+                    {/* Relative time is computed from the clock, so the server's value and
+                        the browser's can differ by a tick ("just now" vs "1m"). This is the
+                        case suppressHydrationWarning exists for. */}
+                    <span
+                      className="shrink-0 text-xs tabular-nums text-subtle"
+                      suppressHydrationWarning
+                    >
                       {ago(n.createdAt)}
                     </span>
                   </div>

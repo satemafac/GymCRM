@@ -9,9 +9,12 @@ import type { LocationRow } from '@/lib/scheduling-data'
 
 export function LocationManager({
   locations,
+  timezones,
   ruleCounts = {},
 }: {
   locations: LocationRow[]
+  /** Resolved on the server — see TimezoneSelect for why it cannot be computed here. */
+  timezones: string[]
   /** Availability windows per location id — deleting a location cascades to them. */
   ruleCounts?: Record<string, number>
 }) {
@@ -58,7 +61,7 @@ export function LocationManager({
         </div>
         <div>
           <Label htmlFor="loc-tz">Timezone</Label>
-          <TimezoneSelect className={selectClass} defaultValue="America/New_York" />
+          <TimezoneSelect zones={timezones} className={selectClass} />
         </div>
         <div>
           <Label htmlFor="loc-addr">Address (optional)</Label>

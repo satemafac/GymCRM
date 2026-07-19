@@ -15,51 +15,44 @@ const COMMON = [
   'Pacific/Honolulu',
 ]
 
-// Intl.supportedValuesOf is widely available but not in older TS lib definitions.
-function allZones(): string[] {
-  const intl = Intl as typeof Intl & { supportedValuesOf?: (k: string) => string[] }
-  try {
-    return intl.supportedValuesOf?.('timeZone') ?? []
-  } catch {
-    return []
-  }
-}
-
 const label = (tz: string) => tz.replace(/_/g, ' ').replace('/', ' — ')
 
 export function TimezoneSelect({
+  zones,
   name = 'timezone',
   id = 'loc-tz',
-  defaultValue,
+  defaultValue = 'America/New_York',
   className,
 }: {
+  /**
+   * The full IANA list, resolved ONCE on the server and passed in.
+   *
+   * Do not call Intl.supportedValuesOf() here. Node and the browser ship different tzdata
+   * versions, so the two renders disagree on entries like America/Coyhaique and React
+   * throws a hydration mismatch. Same reason there is no
+   * Intl.DateTimeFormat().resolvedOptions() fallback for the default: that is UTC on the
+   * server and the viewer's zone in the browser.
+   */
+  zones: string[]
   name?: string
   id?: string
   defaultValue?: string
   className?: string
 }) {
-  const zones = useMemo(() => {
-    const all = allZones()
-    const rest = all.filter((z) => !COMMON.includes(z))
-    // Group the long tail by region so scrolling has landmarks.
+  const grouped = useMemo(() => {
     const byRegion = new Map<string, string[]>()
-    for (const z of rest) {
+    for (const z of zones) {
+      if (COMMON.includes(z)) continue
       const region = z.includes('/') ? z.split('/')[0] : 'Other'
       const arr = byRegion.get(region)
       if (arr) arr.push(z)
       else byRegion.set(region, [z])
     }
     return [...byRegion.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [])
-
-  // Fall back to the viewer's own zone, then Eastern, so the field is never empty.
-  const initial =
-    defaultValue ||
-    (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '') ||
-    'America/New_York'
+  }, [zones])
 
   return (
-    <select id={id} name={name} defaultValue={initial} className={className} required>
+    <select id={id} name={name} defaultValue={defaultValue} className={className} required>
       <optgroup label="Common">
         {COMMON.map((z) => (
           <option key={z} value={z}>
@@ -67,7 +60,7 @@ export function TimezoneSelect({
           </option>
         ))}
       </optgroup>
-      {zones.map(([region, list]) => (
+      {grouped.map(([region, list]) => (
         <optgroup key={region} label={region}>
           {list.map((z) => (
             <option key={z} value={z}>

@@ -4,6 +4,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getOrigin } from '@/lib/origin'
 import { signFeedToken } from '@/lib/ical'
+import { supportedTimezones } from '@/lib/utils'
 import { getLocations, getAvailabilityRules, getPackages } from '@/lib/scheduling-data'
 import { LocationManager } from '@/components/scheduling/location-manager'
 import { AvailabilityCalendar } from '@/components/scheduling/availability-calendar'
@@ -30,6 +31,9 @@ export default async function SchedulingPage() {
     if (r.location_id) acc[r.location_id] = (acc[r.location_id] ?? 0) + 1
     return acc
   }, {})
+  // Resolve the IANA zone list on the server only. Node and the browser ship different
+  // tzdata, so computing it in the client component made SSR and hydration disagree.
+  const timezones = supportedTimezones()
   const feedToken = signFeedToken(ctx.profileId)
   const feedUrl = feedToken ? `${origin}/api/ical/${feedToken}` : null
 
@@ -53,7 +57,7 @@ export default async function SchedulingPage() {
         <p className="mb-4 mt-1 text-sm text-muted">
           Where you train. Bookings and availability reference these.
         </p>
-        <LocationManager locations={locations} ruleCounts={ruleCounts} />
+        <LocationManager locations={locations} timezones={timezones} ruleCounts={ruleCounts} />
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">

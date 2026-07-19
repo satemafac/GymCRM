@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 const buildKey = (y: number, m: number, d: number) =>
@@ -26,14 +26,27 @@ export function MonthCalendar({
       const [y, m] = seed.split('-').map(Number)
       return new Date(y, m - 1, 1)
     }
+    // Only reachable with zero bookable dates, where the month shown is immaterial
+    // (every cell renders dimmed). Kept deterministic-ish and out of the render path.
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
 
   const year = view.getFullYear()
   const month = view.getMonth()
-  const now = new Date()
-  const prevDisabled = year * 12 + month <= now.getFullYear() * 12 + now.getMonth()
+
+  // Bound the back arrow by the DATA, not the clock. Comparing against `new Date()` during
+  // render made the server (UTC) and browser (studio zone) disagree across a month boundary
+  // — Aug 1 00:30 UTC is still July in Frederick — which is a hydration mismatch on this
+  // button's disabled attribute. The earliest bookable date is also the more truthful
+  // limit: paging back to a month with no open slots shows the client nothing.
+  const earliestMonth = useMemo(() => {
+    const first = [...availableDates].sort()[0]
+    if (!first) return null
+    const [y, m] = first.split('-').map(Number)
+    return y * 12 + (m - 1)
+  }, [availableDates])
+  const prevDisabled = earliestMonth === null || year * 12 + month <= earliestMonth
 
   const firstWeekday = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()

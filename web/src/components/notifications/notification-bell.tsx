@@ -72,9 +72,11 @@ export function NotificationBell({
       </button>
 
       {/* The bell sits mid-header, so a right-anchored 320px panel runs off the left edge
-          on a phone. Pin it to the viewport on small screens, anchor to the bell from sm up. */}
+          on a phone. Pin it to the viewport on small screens, anchor to the bell from sm up.
+          Fixed elements are viewport-relative, so the body's safe-area padding does not
+          reach this — it clears the status bar / Dynamic Island itself. */}
       {open && (
-        <div className="fixed inset-x-3 top-16 z-20 overflow-hidden rounded-xl border border-border bg-card shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+        <div className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)_+_4rem)] z-20 overflow-hidden rounded-xl border border-border bg-card shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
           <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
             <span className="text-sm font-medium text-fg">Notifications</span>
             {unread > 0 && (

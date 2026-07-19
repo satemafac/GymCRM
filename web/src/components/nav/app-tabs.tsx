@@ -48,7 +48,9 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden"
         style={{
-          paddingBottom: 'env(safe-area-inset-bottom)',
+          // max() so non-notched devices still get a little breathing room instead of the
+          // labels sitting flush on the screen edge.
+          paddingBottom: 'max(env(safe-area-inset-bottom), 0.375rem)',
           paddingLeft: 'env(safe-area-inset-left)',
           paddingRight: 'env(safe-area-inset-right)',
         }}
@@ -63,7 +65,9 @@ export function AppTabs({ tabs }: { tabs: Tab[] }) {
                   href={t.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex min-h-14 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 py-2 text-[11px] transition-colors',
+                    // 3.25rem ≈ iOS's own tab-bar content height. Still well over the 44px
+                    // minimum target, and 56px plus a 34px inset read as too tall on device.
+                    'flex h-13 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] transition-colors',
                     active ? 'text-brand' : 'text-muted hover:text-fg',
                   )}
                 >

@@ -35,7 +35,7 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
     .from('orders')
     .insert({
       tenant_id: pkg.tenant_id,
-      client_id: ctx.user.id,
+      client_id: ctx.profileId,
       package_id: pkg.id,
       session_count: pkg.session_count,
       amount_cents: pkg.price_cents,
@@ -52,7 +52,7 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
   try {
     const session = await getStripe().checkout.sessions.create({
       mode: isSub ? 'subscription' : 'payment',
-      client_reference_id: ctx.user.id,
+      client_reference_id: ctx.profileId,
       line_items: [
         {
           quantity: 1,
@@ -69,7 +69,7 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
       metadata: {
         order_id: order.id,
         tenant_id: pkg.tenant_id,
-        client_id: ctx.user.id,
+        client_id: ctx.profileId,
         package_id: pkg.id,
         session_count: String(pkg.session_count),
         kind: pkg.kind,

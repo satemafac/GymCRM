@@ -30,9 +30,14 @@ export const invitationStatus = pgEnum('invitation_status', [
   'revoked',
 ])
 
-// 1:1 with auth.users (id references auth.users.id — managed by Supabase Auth).
+// A CLIENT/athlete profile. `id` is stable and independent of any login:
+// `authUserId` links it to an auth.users row (null for guardian-managed dependents),
+// and `managedBy` points a dependent at their guardian. Attaching a login later only
+// sets authUserId — the id never moves, so bookings/credit history stay intact.
 export const profiles = pgTable('profiles', {
-  id: uuid('id').primaryKey(),
+  id: uuid('id').primaryKey().defaultRandom(),
+  authUserId: uuid('auth_user_id').unique(),
+  managedBy: uuid('managed_by'),
   email: text('email'),
   fullName: text('full_name'),
   phone: text('phone'),

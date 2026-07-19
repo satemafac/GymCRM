@@ -48,7 +48,7 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
 
   await notifyBookingRequest({
     tenantId: parsed.data.tenantId,
-    clientId: ctx.user.id,
+    clientId: ctx.profileId,
     startsAts: [new Date(parsed.data.startsAt).toISOString()],
   })
   revalidatePath('/dashboard')
@@ -82,7 +82,7 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
     .from('credit_balances')
     .select('balance')
     .eq('tenant_id', ctx.active.tenant_id)
-    .eq('client_id', ctx.user.id)
+    .eq('client_id', ctx.profileId)
     .maybeSingle()
   const balance = bal?.balance ?? 0
   if (balance < slots.length) {
@@ -111,7 +111,7 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
   if (ok > 0) {
     await notifyBookingRequest({
       tenantId: ctx.active.tenant_id,
-      clientId: ctx.user.id,
+      clientId: ctx.profileId,
       startsAts: requested,
     })
   }

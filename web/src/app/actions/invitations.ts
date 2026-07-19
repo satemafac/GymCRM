@@ -27,7 +27,7 @@ export async function createInvite(_prev: ActionState, formData: FormData): Prom
       tenant_id: ctx.active.tenant_id,
       email: parsed.data.email,
       role: parsed.data.role,
-      invited_by: ctx.user.id,
+      invited_by: ctx.profileId,
     })
     .select('token')
     .single()

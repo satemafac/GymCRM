@@ -24,7 +24,7 @@ export default async function SchedulingPage() {
     getPackages(supabase, t),
     getOrigin(),
   ])
-  const feedToken = signFeedToken(ctx.user.id)
+  const feedToken = signFeedToken(ctx.profileId)
   const feedUrl = feedToken ? `${origin}/api/ical/${feedToken}` : null
 
   return (

@@ -9,13 +9,17 @@ export type Membership = {
 
 export type SessionContext = {
   user: { id: string; email?: string }
+  /** The caller's CLIENT/athlete profile id — use this for client_id, not user.id.
+   *  Equal to user.id for accounts created before family accounts. */
+  profileId: string
   memberships: Membership[]
   active: Membership | null
   isCoach: boolean
 }
 
 // Current signed-in user plus their tenant memberships and active tenant.
-// v1 uses the first active membership; later the subdomain selects the tenant.
+// Identity note: profiles.id is decoupled from auth.users.id (so guardians can manage
+// login-less dependents), so memberships are keyed by the PROFILE id.
 export async function getSessionContext(): Promise<SessionContext | null> {
   const supabase = await createClient()
   const {
@@ -23,15 +27,22 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   } = await supabase.auth.getUser()
   if (!user) return null
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('auth_user_id', user.id)
+    .maybeSingle()
+  const profileId = (profile?.id as string | undefined) ?? user.id
+
   const { data } = await supabase
     .from('tenant_members')
     .select('tenant_id, role, status, tenants(name, slug, branding)')
-    .eq('user_id', user.id)
+    .eq('user_id', profileId)
     .eq('status', 'active')
 
   const memberships = (data ?? []) as unknown as Membership[]
   const active = memberships[0] ?? null
   const isCoach = !!active && ['owner', 'trainer', 'admin'].includes(active.role)
 
-  return { user: { id: user.id, email: user.email }, memberships, active, isCoach }
+  return { user: { id: user.id, email: user.email }, profileId, memberships, active, isCoach }
 }

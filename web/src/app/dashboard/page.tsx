@@ -141,7 +141,7 @@ export default async function DashboardPage({
         <ClientView
           supabase={supabase}
           tenantId={tenantId}
-          userId={ctx.user.id}
+          userId={ctx.profileId}
           checkout={checkout}
         />
       )}

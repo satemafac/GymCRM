@@ -8,18 +8,52 @@ const DEFAULT_TZ = 'America/New_York'
 
 type Admin = ReturnType<typeof createAdminClient>
 
-// Every active owner/trainer/admin address for a tenant.
-async function staffEmails(admin: Admin, tenantId: string): Promise<string[]> {
-  const { data: staff } = await admin
+type Staff = { id: string; email: string | null }
+
+// Every active owner/trainer/admin of a tenant, with their profile id (the notification
+// recipient) alongside their address.
+async function staff(admin: Admin, tenantId: string): Promise<Staff[]> {
+  const { data: members } = await admin
     .from('tenant_members')
     .select('user_id')
     .eq('tenant_id', tenantId)
     .eq('status', 'active')
     .in('role', ['owner', 'trainer', 'admin'])
-  const staffIds = (staff ?? []).map((s) => s.user_id)
-  if (staffIds.length === 0) return []
-  const { data: profiles } = await admin.from('profiles').select('email').in('id', staffIds)
-  return (profiles ?? []).map((p) => p.email).filter((e): e is string => !!e)
+  const ids = (members ?? []).map((m) => m.user_id)
+  if (ids.length === 0) return []
+  const { data: profiles } = await admin.from('profiles').select('id, email').in('id', ids)
+  return (profiles ?? []).map((p) => ({ id: p.id, email: p.email }))
+}
+
+const addresses = (people: Staff[]) => people.map((p) => p.email).filter((e): e is string => !!e)
+
+type NotificationRow = {
+  tenant_id: string
+  recipient_id: string
+  type: string
+  title: string
+  body?: string | null
+  link?: string | null
+  booking_id?: string | null
+}
+
+// Write in-app notifications. Service-role: the table has no write policies, because
+// content is server-authored. Best-effort like the emails beside it.
+async function pushInApp(admin: Admin, rows: NotificationRow[]): Promise<void> {
+  if (rows.length === 0) return
+  await admin.from('notifications').insert(rows.map((r) => ({ link: '/dashboard', ...r })))
+}
+
+// Who actually sees a client's notification. A dependent has no login, so anything
+// addressed to them surfaces on their guardian's bell instead.
+async function notifyTarget(admin: Admin, clientId: string): Promise<string> {
+  const { data } = await admin
+    .from('profiles')
+    .select('auth_user_id, managed_by')
+    .eq('id', clientId)
+    .maybeSingle()
+  if (!data?.auth_user_id && data?.managed_by) return data.managed_by
+  return clientId
 }
 
 // A dependent has no inbox — fall back to their guardian's name for display.
@@ -41,14 +75,27 @@ export async function notifyBookingRequest(params: {
 }): Promise<void> {
   try {
     const admin = createAdminClient()
-    const [clientName, emails] = await Promise.all([
+    const [clientName, people] = await Promise.all([
       clientDisplayName(admin, params.clientId),
-      staffEmails(admin, params.tenantId),
+      staff(admin, params.tenantId),
     ])
-    if (emails.length === 0) return
+    if (people.length === 0) return
 
     const lines = params.startsAts.map((s) => formatDateTime(s, DEFAULT_TZ) + ' ET')
-    await Promise.all(emails.map((to) => sendBookingRequestEmail({ to, clientName, lines })))
+    const n = params.startsAts.length
+    await Promise.all([
+      pushInApp(
+        admin,
+        people.map((p) => ({
+          tenant_id: params.tenantId,
+          recipient_id: p.id,
+          type: 'booking_requested',
+          title: `${clientName} requested ${n} session${n === 1 ? '' : 's'}`,
+          body: lines.join(' · '),
+        })),
+      ),
+      ...addresses(people).map((to) => sendBookingRequestEmail({ to, clientName, lines })),
+    ])
   } catch {
     // Notifications are non-critical; swallow errors.
   }
@@ -65,17 +112,19 @@ export async function notifyPurchase(params: {
   sessions: number
   amountCents: number | null
   currency: string | null
+  /** True for a recurring cycle rather than a first/one-off purchase. */
+  renewal?: boolean
 }): Promise<void> {
   try {
     const admin = createAdminClient()
-    const [clientName, emails, { data: pkg }] = await Promise.all([
+    const [clientName, people, { data: pkg }] = await Promise.all([
       clientDisplayName(admin, params.clientId),
-      staffEmails(admin, params.tenantId),
+      staff(admin, params.tenantId),
       params.packageId
         ? admin.from('packages').select('name').eq('id', params.packageId).maybeSingle()
         : Promise.resolve({ data: null }),
     ])
-    if (emails.length === 0) return
+    if (people.length === 0) return
 
     const amountText =
       params.amountCents == null
@@ -85,17 +134,30 @@ export async function notifyPurchase(params: {
             currency: (params.currency ?? 'usd').toUpperCase(),
           }).format(params.amountCents / 100)
 
-    await Promise.all(
-      emails.map((to) =>
+    const packageName = pkg?.name ?? `${params.sessions} sessions`
+    await Promise.all([
+      pushInApp(
+        admin,
+        people.map((p) => ({
+          tenant_id: params.tenantId,
+          recipient_id: p.id,
+          type: params.renewal ? 'subscription_renewed' : 'package_purchased',
+          title: params.renewal
+            ? `${clientName}'s subscription renewed`
+            : `${clientName} bought ${packageName}`,
+          body: `${params.sessions} session${params.sessions === 1 ? '' : 's'}${amountText ? ` · ${amountText}` : ''}`,
+        })),
+      ),
+      ...addresses(people).map((to) =>
         sendPurchaseEmail({
           to,
           clientName,
-          packageName: pkg?.name ?? `${params.sessions} sessions`,
+          packageName,
           sessions: params.sessions,
           amountText,
         }),
       ),
-    )
+    ])
   } catch {
     // ignore
   }
@@ -132,15 +194,68 @@ export async function notifyBookingDecision(params: {
       to = guardian?.email ?? null
       forName = client.full_name || 'Your family member'
     }
-    if (!to) return
+    const whenText = formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET'
+    const verb = params.approved ? 'confirmed' : 'declined'
+    const title = forName ? `${forName}'s session ${verb}` : `Session ${verb}`
 
-    await sendBookingDecisionEmail({
-      to,
-      tenantName: tenant?.name ?? 'your studio',
-      whenText: formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET',
-      approved: params.approved,
-      forName,
-    })
+    await Promise.all([
+      pushInApp(admin, [
+        {
+          tenant_id: params.tenantId,
+          recipient_id: await notifyTarget(admin, params.clientId),
+          type: params.approved ? 'booking_approved' : 'booking_declined',
+          title,
+          body: params.approved
+            ? whenText
+            : `${whenText} — your credit has been restored`,
+        },
+      ]),
+      // The email needs an address; the in-app notification above does not, so a
+      // dependent with no guardian email still gets one.
+      to
+        ? sendBookingDecisionEmail({
+            to,
+            tenantName: tenant?.name ?? 'your studio',
+            whenText,
+            approved: params.approved,
+            forName,
+          })
+        : Promise.resolve(),
+    ])
+  } catch {
+    // ignore
+  }
+}
+
+// A subscription payment failed. Both sides need to know: the client to fix their card,
+// the trainer because credits will stop arriving.
+export async function notifySubscriptionPaymentFailed(params: {
+  tenantId: string
+  clientId: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [clientName, people, target] = await Promise.all([
+      clientDisplayName(admin, params.clientId),
+      staff(admin, params.tenantId),
+      notifyTarget(admin, params.clientId),
+    ])
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'subscription_payment_failed',
+        title: 'Subscription payment failed',
+        body: 'Update your payment method to keep your sessions coming.',
+      },
+      ...people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'subscription_payment_failed',
+        title: `${clientName}'s subscription payment failed`,
+        body: 'Their credits will stop until the payment succeeds.',
+      })),
+    ])
   } catch {
     // ignore
   }

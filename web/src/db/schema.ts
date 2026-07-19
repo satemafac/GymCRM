@@ -145,6 +145,17 @@ export const creditTxnType = pgEnum('credit_txn_type', [
   'refund',
 ])
 export const productKind = pgEnum('product_kind', ['package', 'subscription'])
+
+export const notificationType = pgEnum('notification_type', [
+  'booking_requested',
+  'booking_approved',
+  'booking_declined',
+  'booking_cancelled',
+  'package_purchased',
+  'subscription_renewed',
+  'subscription_payment_failed',
+  'credits_adjusted',
+])
 export const subscriptionStatus = pgEnum('subscription_status', [
   'active',
   'past_due',
@@ -362,6 +373,31 @@ export const creditLedger = pgTable(
     index('credit_ledger_booking_idx').on(t.bookingId),
   ],
 )
+
+// In-app notifications. Server-authored (no write RLS); clients only mark them read via
+// the mark_notifications_read RPC.
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    type: notificationType('type').notNull(),
+    title: text('title').notNull(),
+    body: text('body'),
+    link: text('link'),
+    bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'set null' }),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('notifications_recipient_idx').on(t.tenantId, t.recipientId, t.createdAt)],
+)
+
+export type Notification = typeof notifications.$inferSelect
 
 export type Location = typeof locations.$inferSelect
 export type AvailabilityRule = typeof availabilityRules.$inferSelect

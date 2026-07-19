@@ -15,8 +15,11 @@ import {
   getUpcomingConfirmed,
   getClients,
   getManagedClients,
+  getNotifications,
+  getSubscriptions,
   type BookingRow,
   type ClientRow,
+  type SubscriptionRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
@@ -34,6 +37,8 @@ import { AssignLocationForm } from '@/components/scheduling/assign-location-form
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { AddDependentForm } from '@/components/family/add-dependent-form'
+import { NotificationBell } from '@/components/notifications/notification-bell'
+import { SubscriptionCard } from '@/components/booking/subscription-card'
 
 const STATUS_TONE: Record<string, string> = {
   requested: 'bg-elevated text-muted',
@@ -73,10 +78,12 @@ function groupByGuardian(clients: ClientRow[]) {
 function ClientCard({
   client: c,
   locations,
+  subscription,
   isDependent = false,
 }: {
   client: ClientRow
   locations: Awaited<ReturnType<typeof getLocations>>
+  subscription?: SubscriptionRow
   isDependent?: boolean
 }) {
   return (
@@ -94,6 +101,24 @@ function ClientCard({
           {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
           {c.locationName ? ` · ${c.locationName}` : ''}
         </span>
+        {subscription && (
+          <span
+            className={`mt-1 w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
+              subscription.status === 'past_due'
+                ? 'bg-danger/15 text-danger'
+                : 'bg-brand/15 text-brand'
+            }`}
+          >
+            {subscription.status === 'past_due' ? 'Payment failed' : 'Subscribed'} ·{' '}
+            {subscription.sessionsPerCycle}/cycle
+            {subscription.currentPeriodEnd
+              ? ` · renews ${new Date(subscription.currentPeriodEnd).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                })}`
+              : ''}
+          </span>
+        )}
       </div>
       <div className="flex flex-col items-end gap-2">
         <AdjustCreditsForm clientId={c.client_id} />
@@ -170,6 +195,7 @@ export default async function DashboardPage({
   const supabase = await createClient()
   const tenantId = ctx.active.tenant_id
   const tenantName = ctx.active.tenants?.name
+  const notifications = await getNotifications(supabase, tenantId)
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-6 py-12">
@@ -181,6 +207,7 @@ export default async function DashboardPage({
           </h1>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell items={notifications.items} unread={notifications.unread} />
           <RefreshControls />
           {ctx.isCoach && (
             <Link
@@ -241,12 +268,14 @@ async function ClientView({
   const activeName = managed.find((m) => m.id === activeId)?.name ?? 'Me'
 
   const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
-  const [balance, { upcoming, past }, { slots, configured }, allPackages] = await Promise.all([
-    getClientBalance(supabase, tenantId, activeId),
-    getClientBookings(supabase, activeId),
-    getBookableSlots(supabase, tenantId, assignedLocationId),
-    getPackages(supabase, tenantId),
-  ])
+  const [balance, { upcoming, past }, { slots, configured }, allPackages, subscriptions] =
+    await Promise.all([
+      getClientBalance(supabase, tenantId, activeId),
+      getClientBookings(supabase, activeId),
+      getBookableSlots(supabase, tenantId, assignedLocationId),
+      getPackages(supabase, tenantId),
+      getSubscriptions(supabase, tenantId, [activeId]),
+    ])
   const packages = allPackages.filter((p) => p.is_active)
   const paymentsEnabled = isStripeConfigured()
   // Credits held against not-yet-approved requests (restored if the trainer declines).
@@ -324,6 +353,15 @@ async function ClientView({
           </p>
         )}
       </section>
+
+      {subscriptions.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-lg font-medium text-fg">
+            {isSelf ? 'Your plan' : `${activeName}'s plan`}
+          </h2>
+          <SubscriptionCard subscriptions={subscriptions} />
+        </section>
+      )}
 
       {packages.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-6">
@@ -407,12 +445,16 @@ async function TrainerView({
   tenantId: string
   tenantName?: string
 }) {
-  const [pending, confirmed, clients, locations] = await Promise.all([
+  const [pending, confirmed, clients, locations, subscriptions] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
     getClients(supabase, tenantId),
     getLocations(supabase, tenantId),
+    getSubscriptions(supabase, tenantId),
   ])
+  // Staff see every subscription in the tenant (subscriptions_select grants role access),
+  // so index them by client to badge the roster.
+  const subByClient = new Map(subscriptions.map((s) => [s.clientId, s]))
 
   return (
     <>
@@ -482,12 +524,21 @@ async function TrainerView({
           <ul className="mt-4 space-y-3">
             {groupByGuardian(clients).map(({ client, dependents }) => (
               <li key={client.client_id} className="space-y-2">
-                <ClientCard client={client} locations={locations} />
+                <ClientCard
+                  client={client}
+                  locations={locations}
+                  subscription={subByClient.get(client.client_id)}
+                />
                 {dependents.length > 0 && (
                   <ul className="ml-4 space-y-2 border-l border-border pl-4">
                     {dependents.map((d) => (
                       <li key={d.client_id}>
-                        <ClientCard client={d} locations={locations} isDependent />
+                        <ClientCard
+                          client={d}
+                          locations={locations}
+                          subscription={subByClient.get(d.client_id)}
+                          isDependent
+                        />
                       </li>
                     ))}
                   </ul>

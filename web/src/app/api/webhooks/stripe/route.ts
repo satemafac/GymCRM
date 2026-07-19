@@ -2,8 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { fulfillOrder, fulfillSubscriptionCycle, subscriptionIdOf } from '@/lib/stripe-fulfill'
-import { notifyPurchase } from '@/lib/notifications'
+import {
+  fulfillOrder,
+  fulfillSubscriptionCycle,
+  subscriptionIdOf,
+  currentPeriodEndOf,
+} from '@/lib/stripe-fulfill'
+import { notifyPurchase, notifySubscriptionPaymentFailed } from '@/lib/notifications'
 
 // Stripe webhook receiver. Verifies signatures, then fulfills paid checkouts and
 // subscription renewals by granting package credits (idempotently — Stripe retries).
@@ -85,13 +90,51 @@ export async function POST(request: NextRequest) {
           .eq('stripe_subscription_id', subId)
           .maybeSingle()
         if (sub) {
-          await fulfillSubscriptionCycle(admin, {
+          const renewed = await fulfillSubscriptionCycle(admin, {
             tenantId: sub.tenant_id,
             clientId: sub.client_id,
             packageId: sub.package_id,
             subscriptionId: sub.id,
             sessions: sub.sessions_per_cycle,
             invoiceId: invoice.id as string,
+          })
+          // Same one-notification-per-grant rule as one-off purchases: only the delivery
+          // that actually granted credits announces itself.
+          if (renewed.granted) {
+            await notifyPurchase({
+              tenantId: sub.tenant_id,
+              clientId: sub.client_id,
+              packageId: sub.package_id,
+              sessions: sub.sessions_per_cycle,
+              amountCents: invoice.amount_paid ?? null,
+              currency: invoice.currency ?? null,
+              renewal: true,
+            })
+          }
+        }
+      }
+      break
+    }
+
+    // A renewal charge failed. Stripe will retry on its own schedule; we surface it so
+    // the client can fix their card before credits quietly stop arriving.
+    case 'invoice.payment_failed': {
+      const invoice = event.data.object as Stripe.Invoice
+      const subId = subscriptionIdOf(invoice)
+      if (subId) {
+        const { data: sub } = await admin
+          .from('subscriptions')
+          .select('tenant_id, client_id')
+          .eq('stripe_subscription_id', subId)
+          .maybeSingle()
+        if (sub) {
+          await admin
+            .from('subscriptions')
+            .update({ status: 'past_due' })
+            .eq('stripe_subscription_id', subId)
+          await notifySubscriptionPaymentFailed({
+            tenantId: sub.tenant_id,
+            clientId: sub.client_id,
           })
         }
       }
@@ -112,7 +155,11 @@ export async function POST(request: NextRequest) {
               : 'canceled'
       await admin
         .from('subscriptions')
-        .update({ status: mapped })
+        .update({
+          status: mapped,
+          current_period_end: currentPeriodEndOf(sub),
+          stripe_customer_id: sub.customer ? String(sub.customer) : null,
+        })
         .eq('stripe_subscription_id', sub.id)
       break
     }

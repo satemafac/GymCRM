@@ -364,3 +364,89 @@ export async function getClientCredits(db: DB, tenantId: string): Promise<Client
     }))
     .sort((a, b) => (a.name || a.email || '').localeCompare(b.name || b.email || ''))
 }
+
+export type NotificationRow = {
+  id: string
+  type: string
+  title: string
+  body: string | null
+  link: string | null
+  readAt: string | null
+  createdAt: string
+}
+
+// The bell's feed. RLS scopes this to the caller (and any dependents they manage), so
+// no explicit recipient filter is needed — asking for someone else's returns nothing.
+export async function getNotifications(
+  db: DB,
+  tenantId: string,
+  limit = 20,
+): Promise<{ items: NotificationRow[]; unread: number }> {
+  const { data } = await db
+    .from('notifications')
+    .select('id, type, title, body, link, read_at, created_at')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  const items = (data ?? []).map((n) => ({
+    id: n.id as string,
+    type: n.type as string,
+    title: n.title as string,
+    body: (n.body ?? null) as string | null,
+    link: (n.link ?? null) as string | null,
+    readAt: (n.read_at ?? null) as string | null,
+    createdAt: n.created_at as string,
+  }))
+  return { items, unread: items.filter((n) => !n.readAt).length }
+}
+
+export type SubscriptionRow = {
+  id: string
+  clientId: string
+  clientName: string | null
+  packageName: string | null
+  sessionsPerCycle: number
+  status: string
+  currentPeriodEnd: string | null
+  hasBillingProfile: boolean
+}
+
+// Subscriptions visible to the caller. RLS returns the caller's own (plus dependents')
+// for a client, and every subscription in the tenant for staff — so this one query
+// serves both the client's "your plan" card and the trainer's roster.
+export async function getSubscriptions(
+  db: DB,
+  tenantId: string,
+  clientIds?: string[],
+): Promise<SubscriptionRow[]> {
+  let q = db
+    .from('subscriptions')
+    .select('id, client_id, package_id, sessions_per_cycle, status, current_period_end, stripe_customer_id')
+    .eq('tenant_id', tenantId)
+    .neq('status', 'canceled')
+  if (clientIds && clientIds.length > 0) q = q.in('client_id', clientIds)
+  const { data } = await q
+  const rows = data ?? []
+  if (rows.length === 0) return []
+
+  const [{ data: pkgs }, { data: profs }] = await Promise.all([
+    db.from('packages').select('id, name').in('id', rows.map((r) => r.package_id).filter(Boolean)),
+    db.from('profiles').select('id, full_name, email').in('id', rows.map((r) => r.client_id)),
+  ])
+  const pkgById = new Map((pkgs ?? []).map((p) => [p.id, p.name as string]))
+  const profById = new Map((profs ?? []).map((p) => [p.id, p]))
+
+  return rows.map((r) => {
+    const p = profById.get(r.client_id)
+    return {
+      id: r.id as string,
+      clientId: r.client_id as string,
+      clientName: (p?.full_name ?? p?.email ?? null) as string | null,
+      packageName: r.package_id ? (pkgById.get(r.package_id) ?? null) : null,
+      sessionsPerCycle: (r.sessions_per_cycle ?? 0) as number,
+      status: r.status as string,
+      currentPeriodEnd: (r.current_period_end ?? null) as string | null,
+      hasBillingProfile: !!r.stripe_customer_id,
+    }
+  })
+}

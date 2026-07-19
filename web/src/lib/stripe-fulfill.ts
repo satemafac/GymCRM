@@ -7,6 +7,17 @@ type Admin = ReturnType<typeof createAdminClient>
 // off the invoice onto `parent.subscription_details`; the flat `invoice.subscription`
 // only exists on older versions. Read the current shape first and fall back to the legacy
 // one, so a version change on either side can't silently stop renewals from granting.
+// When the current cycle ends. Like Invoice.subscription, this moved in
+// 2025-04-30.basil: it now lives on each subscription ITEM, not the subscription. Take
+// the latest item's end so a multi-item subscription reports the furthest boundary.
+export function currentPeriodEndOf(sub: Stripe.Subscription): string | null {
+  const ends = (sub.items?.data ?? [])
+    .map((i) => (i as { current_period_end?: number }).current_period_end)
+    .filter((n): n is number => typeof n === 'number')
+  if (ends.length === 0) return null
+  return new Date(Math.max(...ends) * 1000).toISOString()
+}
+
 export function subscriptionIdOf(invoice: Stripe.Invoice): string | null {
   const viaParent = invoice.parent?.subscription_details?.subscription
   if (typeof viaParent === 'string') return viaParent

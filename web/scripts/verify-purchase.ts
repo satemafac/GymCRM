@@ -2,7 +2,12 @@
 // retries, and the trainer notification fires only on the delivery that granted.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { fulfillOrder, subscriptionIdOf } from '../src/lib/stripe-fulfill'
+import {
+  fulfillOrder,
+  fulfillSubscriptionCycle,
+  subscriptionIdOf,
+  currentPeriodEndOf,
+} from '../src/lib/stripe-fulfill'
 
 config({ path: '.env.local' })
 
@@ -103,6 +108,52 @@ async function run() {
     subscriptionIdOf({ subscription: 'sub_old' } as unknown as Inv) === 'sub_old',
   )
   ok('one-off invoice (no subscription) yields null', subscriptionIdOf({ parent: null } as Inv) === null)
+
+  // current_period_end moved onto subscription ITEMS in the same API change. Take the
+  // furthest item boundary; a subscription with no items has no known end.
+  type Sub = Parameters<typeof currentPeriodEndOf>[0]
+  const iso = currentPeriodEndOf({
+    items: { data: [{ current_period_end: 1800000000 }, { current_period_end: 1900000000 }] },
+  } as unknown as Sub)
+  ok('period end reads the latest subscription item', iso === new Date(1900000000 * 1000).toISOString())
+  ok('no items yields null', currentPeriodEndOf({ items: { data: [] } } as unknown as Sub) === null)
+
+  // Renewal cycles are idempotent per Stripe invoice id, so a retried invoice.paid
+  // cannot grant a second month of credits.
+  const invoiceId = `in_test_${order!.id.slice(0, 8)}`
+  await admin.from('orders').delete().eq('stripe_payment_intent_id', invoiceId)
+  const beforeCycle = await balance(tenantId, clientId)
+  const cycle1 = await fulfillSubscriptionCycle(admin as never, {
+    tenantId,
+    clientId,
+    packageId: pkg!.id,
+    subscriptionId: null,
+    sessions: 4,
+    invoiceId,
+  })
+  ok('first renewal grants the cycle', cycle1.granted === true)
+  ok('renewal credits landed (+4)', (await balance(tenantId, clientId)) === beforeCycle + 4)
+
+  const cycle2 = await fulfillSubscriptionCycle(admin as never, {
+    tenantId,
+    clientId,
+    packageId: pkg!.id,
+    subscriptionId: null,
+    sessions: 4,
+    invoiceId,
+  })
+  ok('same invoice does NOT grant twice', cycle2.granted === false)
+  ok('balance unchanged after replayed invoice', (await balance(tenantId, clientId)) === beforeCycle + 4)
+
+  const { data: cycleOrders } = await admin
+    .from('orders')
+    .select('id')
+    .eq('stripe_payment_intent_id', invoiceId)
+  ok('exactly one order recorded for the invoice', (cycleOrders ?? []).length === 1)
+
+  // undo the renewal credits before the shared cleanup restores the starting balance
+  for (const o of cycleOrders ?? []) await admin.from('credit_ledger').delete().eq('order_id', o.id)
+  await admin.from('orders').delete().eq('stripe_payment_intent_id', invoiceId)
 
   // cleanup
   await admin.from('credit_ledger').delete().eq('order_id', order!.id)

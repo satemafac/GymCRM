@@ -66,6 +66,33 @@ export async function sendBookingRequestEmail(opts: {
 }
 
 // A trainer approved or declined a request — notify the client.
+// Tell the tenant's staff that a client bought sessions. Stripe emails the payer a
+// receipt; this is the trainer's copy, so they see credits arrive without watching Stripe.
+export async function sendPurchaseEmail(opts: {
+  to: string
+  clientName: string
+  packageName: string
+  sessions: number
+  amountText: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `${opts.clientName} bought ${opts.packageName}`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">Package purchased</h2>
+       <p><strong>${opts.clientName}</strong> bought <strong>${opts.packageName}</strong>
+          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${opts.amountText}.</p>
+       <p>The credits are already on their account — they can book straight away.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
 export async function sendBookingDecisionEmail(opts: {
   to: string
   tenantName: string

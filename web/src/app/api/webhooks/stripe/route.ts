@@ -3,6 +3,7 @@ import type Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { fulfillOrder, fulfillSubscriptionCycle } from '@/lib/stripe-fulfill'
+import { notifyPurchase } from '@/lib/notifications'
 
 // Stripe webhook receiver. Verifies signatures, then fulfills paid checkouts and
 // subscription renewals by granting package credits (idempotently — Stripe retries).
@@ -40,7 +41,19 @@ export async function POST(request: NextRequest) {
       const session = event.data.object as Stripe.Checkout.Session
       const meta = session.metadata ?? {}
       if (meta.order_id) {
-        await fulfillOrder(admin, meta.order_id) // grants the package's credits once
+        const result = await fulfillOrder(admin, meta.order_id) // grants the credits once
+        // Only on the delivery that actually granted — Stripe retries, and the trainer
+        // should not get one email per retry.
+        if (result.granted && result.order) {
+          await notifyPurchase({
+            tenantId: result.order.tenant_id,
+            clientId: result.order.client_id,
+            packageId: result.order.package_id,
+            sessions: result.order.session_count,
+            amountCents: result.order.amount_cents,
+            currency: result.order.currency,
+          })
+        }
 
         // Record the subscription so renewals can grant per-cycle credits.
         if (session.mode === 'subscription' && session.subscription && meta.tenant_id) {

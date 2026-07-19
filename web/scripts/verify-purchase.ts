@@ -1,0 +1,102 @@
+// Proves the paid-order path: credits are granted exactly once across Stripe's
+// retries, and the trainer notification fires only on the delivery that granted.
+import { createClient } from '@supabase/supabase-js'
+import { config } from 'dotenv'
+import { fulfillOrder } from '../src/lib/stripe-fulfill'
+
+config({ path: '.env.local' })
+
+const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false },
+})
+
+let pass = 0
+let fail = 0
+const ok = (l: string, c: boolean) => {
+  if (c) pass++
+  else fail++
+  console.log(`${c ? 'PASS' : 'FAIL'}  ${l}`)
+}
+
+const balance = async (tenant: string, client: string) => {
+  const { data } = await admin
+    .from('credit_balances')
+    .select('balance')
+    .eq('tenant_id', tenant)
+    .eq('client_id', client)
+    .maybeSingle()
+  return data?.balance ?? 0
+}
+
+async function run() {
+  const { data: t } = await admin.from('tenants').select('id').eq('slug', 'untapped-potential').single()
+  const { data: c } = await admin.from('profiles').select('id').eq('email', 'client@untapped.dev').single()
+  const tenantId = t!.id as string
+  const clientId = c!.id as string
+
+  await admin.from('packages').delete().eq('name', 'Purchase Test Pack')
+  const { data: pkg } = await admin
+    .from('packages')
+    .insert({
+      tenant_id: tenantId,
+      name: 'Purchase Test Pack',
+      kind: 'package',
+      session_count: 10,
+      price_cents: 50000,
+      currency: 'usd',
+      is_active: true,
+    })
+    .select('id')
+    .single()
+
+  const { data: order } = await admin
+    .from('orders')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      package_id: pkg!.id,
+      session_count: 10,
+      amount_cents: 50000,
+      currency: 'usd',
+      status: 'pending',
+    })
+    .select('id')
+    .single()
+
+  const before = await balance(tenantId, clientId)
+
+  // First webhook delivery
+  const first = await fulfillOrder(admin as never, order!.id)
+  ok('first delivery grants credits', first.granted === true)
+  ok('returns the order so the webhook can notify', first.order?.id === order!.id)
+  ok('order carries amount + currency for the email', first.order?.amount_cents === 50000 && first.order?.currency === 'usd')
+  ok(`balance rose by 10 (${before} -> ${before + 10})`, (await balance(tenantId, clientId)) === before + 10)
+
+  const { data: led } = await admin
+    .from('credit_ledger')
+    .select('amount, type')
+    .eq('order_id', order!.id)
+  ok('one purchase ledger row of +10', led?.length === 1 && led[0].amount === 10 && led[0].type === 'purchase')
+
+  const { data: o2 } = await admin.from('orders').select('status').eq('id', order!.id).single()
+  ok('order marked paid', o2?.status === 'paid')
+
+  // Stripe retries the same event
+  const second = await fulfillOrder(admin as never, order!.id)
+  ok('retry does NOT grant again', second.granted === false)
+  ok('retry returns no order, so no duplicate trainer email', second.order === undefined)
+  ok('balance unchanged after retry', (await balance(tenantId, clientId)) === before + 10)
+
+  // cleanup
+  await admin.from('credit_ledger').delete().eq('order_id', order!.id)
+  await admin.from('orders').delete().eq('id', order!.id)
+  await admin.from('packages').delete().eq('id', pkg!.id)
+  await admin.rpc('adjust_credits', { _tenant: tenantId, _client: clientId, _amount: -10, _note: 'test cleanup' })
+
+  console.log(`\n${pass} passed, ${fail} failed`)
+  process.exit(fail ? 1 : 0)
+}
+run().catch((e) => {
+  console.error('FATAL', e)
+  process.exit(2)
+})

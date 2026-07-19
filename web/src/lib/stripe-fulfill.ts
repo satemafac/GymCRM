@@ -5,10 +5,20 @@ type Admin = ReturnType<typeof createAdminClient>
 // Idempotently fulfill a paid order: atomically flip pending -> paid (so only ONE
 // webhook delivery wins), then grant the package's credits. Stripe retries webhooks,
 // so this MUST be safe to call multiple times for the same order.
+export type FulfilledOrder = {
+  id: string
+  tenant_id: string
+  client_id: string
+  package_id: string | null
+  session_count: number
+  amount_cents: number | null
+  currency: string | null
+}
+
 export async function fulfillOrder(
   admin: Admin,
   orderId: string,
-): Promise<{ granted: boolean; reason?: string }> {
+): Promise<{ granted: boolean; reason?: string; order?: FulfilledOrder }> {
   // The conditional update is the idempotency gate: a second delivery matches no
   // row (status already 'paid') and returns nothing, so credits are granted once.
   const { data: order } = await admin
@@ -16,7 +26,7 @@ export async function fulfillOrder(
     .update({ status: 'paid' })
     .eq('id', orderId)
     .eq('status', 'pending')
-    .select('id, tenant_id, client_id, package_id, session_count')
+    .select('id, tenant_id, client_id, package_id, session_count, amount_cents, currency')
     .maybeSingle()
 
   if (!order) return { granted: false, reason: 'already fulfilled or not found' }
@@ -37,7 +47,7 @@ export async function fulfillOrder(
     await admin.from('orders').update({ status: 'pending' }).eq('id', order.id)
     return { granted: false, reason: error.message }
   }
-  return { granted: true }
+  return { granted: true, order }
 }
 
 // Grant a subscription's per-cycle credits idempotently, keyed by the Stripe invoice

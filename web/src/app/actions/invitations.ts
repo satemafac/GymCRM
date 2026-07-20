@@ -54,6 +54,7 @@ export async function acceptInvite(_prev: ActionState, formData: FormData): Prom
     token: formData.get('token'),
     fullName: formData.get('fullName'),
     password: formData.get('password'),
+    confirmPassword: formData.get('confirmPassword'),
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 

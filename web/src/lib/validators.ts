@@ -18,11 +18,30 @@ export const signUpTrainerSchema = z
     path: ['confirmPassword'],
   })
 
-export const acceptInviteSchema = z.object({
-  token: z.string().uuid('Invalid invitation'),
-  fullName: z.string().min(2, 'Enter your name'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-})
+export const acceptInviteSchema = z
+  .object({
+    token: z.string().uuid('Invalid invitation'),
+    fullName: z.string().min(2, 'Enter your name'),
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  // A new client sets this password once and lives with it — a typo means they're locked
+  // out and into the reset flow on day one. Same guard the trainer signup already uses.
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+
+// Setting a new password: the reset-link landing, and any future "change password" screen.
+export const updatePasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
 
 export const inviteSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -164,6 +183,7 @@ export const checkInMessageSchema = z.object({
 export type SignInInput = z.infer<typeof signInSchema>
 export type SignUpTrainerInput = z.infer<typeof signUpTrainerSchema>
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>
+export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>

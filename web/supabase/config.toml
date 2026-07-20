@@ -159,8 +159,18 @@ enabled = true
 site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
-# A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+# URLs auth may redirect to post-authentication. This is an ALLOW-LIST: a redirectTo that
+# isn't matched here is silently dropped and Supabase falls back to site_url (bare root),
+# which strips the ?next that the password-reset flow needs to reach /account/password.
+# The old value ("https://127.0.0.1:3000", exact + wrong scheme) matched nothing the app
+# actually sends, so every recovery link fell back to root. The `/**` wildcard covers the
+# callback path and its query. Production's hosted project needs the equivalent set in the
+# dashboard (Auth → URL Configuration → Redirect URLs): https://<domain>/**
+additional_redirect_urls = [
+  "http://127.0.0.1:3000/**",
+  "http://localhost:3000/**",
+  "https://127.0.0.1:3000/**",
+]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.

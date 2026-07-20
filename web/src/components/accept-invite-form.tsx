@@ -23,6 +23,16 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
         <Label htmlFor="password">Create a password</Label>
         <PasswordInput id="password" name="password" autoComplete="new-password" minLength={8} required />
       </div>
+      <div>
+        <Label htmlFor="confirmPassword">Confirm password</Label>
+        <PasswordInput
+          id="confirmPassword"
+          name="confirmPassword"
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
+      </div>
       <FieldError message={state?.error} />
       <SubmitButton>Accept & join</SubmitButton>
     </form>

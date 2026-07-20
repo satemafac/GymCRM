@@ -4,7 +4,12 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { getOrigin } from '@/lib/origin'
-import { signInSchema, signUpTrainerSchema, emailSchema } from '@/lib/validators'
+import {
+  signInSchema,
+  signUpTrainerSchema,
+  emailSchema,
+  updatePasswordSchema,
+} from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 export type ActionState = { error?: string } | undefined
@@ -86,4 +91,32 @@ export async function requestPasswordReset(
   })
   if (error) return { error: error.message }
   redirect('/check-email')
+}
+
+// Set a new password. This is the far end of the reset flow: the recovery link lands on
+// /auth/callback, which establishes a session and forwards here. updateUser applies the
+// change to whoever is currently signed in, so the recovery session — or a logged-in user
+// changing their own password — both work, and neither can set anyone else's.
+export async function updatePassword(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = updatePasswordSchema.safeParse({
+    password: formData.get('password'),
+    confirmPassword: formData.get('confirmPassword'),
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  // Belt-and-braces: middleware already gates /account, but a recovery link that has
+  // expired lands here with no session, and "your link expired" beats a silent no-op.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { error: 'Your reset link has expired. Request a new one.' }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
+  if (error) return { error: error.message }
+
+  redirect('/dashboard')
 }

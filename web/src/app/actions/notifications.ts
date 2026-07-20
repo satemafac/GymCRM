@@ -4,30 +4,37 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 
-export type ActionState = { error?: string; ok?: string } | undefined
+// Both RPCs scope their writes to what the caller may see (recipient, or a dependent they
+// manage), so there's nothing to authorise here beyond having a session.
+function refresh() {
+  // The Activity page shows the list; the tab bar shows the unread badge. Both read from
+  // the same table, so both need re-fetching after a change.
+  revalidatePath('/dashboard/alerts')
+  revalidatePath('/dashboard')
+}
 
-// Mark notifications read. The RPC scopes the update to what the caller may see, so
-// there is nothing to authorize here beyond having a session.
-export async function markNotificationsRead(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
+// Mark read. `null` marks everything the caller can see; a list marks just those.
+export async function markNotificationsRead(ids: string[] | null): Promise<{ error?: string }> {
   const ctx = await getSessionContext()
   if (!ctx?.user) return { error: 'You are not signed in.' }
-
-  const raw = formData.get('ids')
-  const ids =
-    typeof raw === 'string' && raw
-      ? raw
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : null
 
   const supabase = await createClient()
   const { error } = await supabase.rpc('mark_notifications_read', { _ids: ids })
   if (error) return { error: error.message }
 
-  revalidatePath('/dashboard')
-  return { ok: 'Marked read.' }
+  refresh()
+  return {}
+}
+
+// Delete. `null` clears the whole feed; a list dismisses just those.
+export async function clearNotifications(ids: string[] | null): Promise<{ error?: string }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.user) return { error: 'You are not signed in.' }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('clear_notifications', { _ids: ids })
+  if (error) return { error: error.message }
+
+  refresh()
+  return {}
 }

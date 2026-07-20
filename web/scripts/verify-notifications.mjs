@@ -88,6 +88,38 @@ async function run() {
     .single()
   ok("the trainer's notification was NOT marked read by the client", trainerUnread.read_at === null)
 
+  // --- clear_notifications: deletes only the caller's own ---------------------
+  // A client clearing their feed must not delete the trainer's — the delete is scoped by
+  // recipient the same way mark-read is.
+  const { data: cleared } = await client.rpc('clear_notifications')
+  ok('clear_notifications removes the caller own + dependent rows', cleared >= 2)
+
+  const { count: clientLeft } = await admin
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .in('recipient_id', [cp.id, kid])
+  ok('the client and dependent feed is now empty', clientLeft === 0)
+
+  const { count: trainerLeft } = await admin
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('recipient_id', tp.id)
+    .eq('title', 'to-trainer')
+  ok("the trainer's notification survived the client's clear", trainerLeft === 1)
+
+  // Dismissing a specific id: a client cannot delete the trainer's by passing its id.
+  const { data: trainerNote } = await admin
+    .from('notifications')
+    .select('id')
+    .eq('recipient_id', tp.id)
+    .eq('title', 'to-trainer')
+    .single()
+  const { data: forgedClear } = await client.rpc('clear_notifications', { _ids: [trainerNote.id] })
+  ok("client CANNOT dismiss the trainer's notification by id (0 deleted)", forgedClear === 0)
+
+  const { error: anonClear } = await mk().rpc('clear_notifications')
+  ok('a signed-out caller CANNOT clear notifications', !!anonClear)
+
   // cleanup
   await admin.from('notifications').delete().in('title', ['to-client', 'to-trainer', 'to-kid'])
   await admin.from('tenant_members').delete().eq('user_id', kid)

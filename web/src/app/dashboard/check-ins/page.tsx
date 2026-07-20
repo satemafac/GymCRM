@@ -22,10 +22,15 @@ export default async function CheckInsPage() {
   const supabase = await createClient()
   const tenantId = ctx.active.tenant_id
 
-  // Fill in any dates the cron hasn't reached yet and flag overdue ones. Cheap and
-  // idempotent — the unique key on (client, form, due date) makes a re-run a no-op — so
-  // the screen is never stale even if the cron missed a night.
-  await supabase.rpc('materialize_check_ins', { _tenant: tenantId })
+  // Top up any dates the nightly cron hasn't reached and flag overdue ones.
+  //
+  // Coach-only, and deliberately so. This is a WRITE on a read path — it takes row locks
+  // and costs a round trip — and the cron already materialises 14 days ahead, so a client
+  // opening their list will always find today's row waiting. Running it for them bought
+  // nothing and put a write in front of the screen they open most.
+  if (ctx.isCoach) {
+    await supabase.rpc('materialize_check_ins', { _tenant: tenantId })
+  }
 
   // Materialisation runs two weeks ahead so the cron can miss a night without leaving
   // holes. That horizon must not leak into the UI: a check-in dated a fortnight out is not

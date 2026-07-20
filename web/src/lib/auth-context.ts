@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 
 export type Membership = {
@@ -20,7 +21,14 @@ export type SessionContext = {
 // Current signed-in user plus their tenant memberships and active tenant.
 // Identity note: profiles.id is decoupled from auth.users.id (so guardians can manage
 // login-less dependents), so memberships are keyed by the PROFILE id.
-export async function getSessionContext(): Promise<SessionContext | null> {
+//
+// WRAPPED IN cache() — this is per-request memoisation, not caching across requests, so it
+// never serves one user's session to another. It matters because the dashboard layout and
+// every page both call this, and each call costs THREE sequential network round trips
+// (auth.getUser validates the JWT against Supabase, then profiles, then tenant_members).
+// Against hosted Supabase that duplicate was roughly half a second of dead time on every
+// tab switch, before a single byte of page data was fetched.
+export const getSessionContext = cache(async function getSessionContext(): Promise<SessionContext | null> {
   const supabase = await createClient()
   const {
     data: { user },
@@ -45,4 +53,4 @@ export async function getSessionContext(): Promise<SessionContext | null> {
   const isCoach = !!active && ['owner', 'trainer', 'admin'].includes(active.role)
 
   return { user: { id: user.id, email: user.email }, profileId, memberships, active, isCoach }
-}
+})

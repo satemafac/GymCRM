@@ -14,7 +14,12 @@
 
   --color-fg: #fafafa;
   --color-muted: #9ca3af;
-  --color-subtle: #6b7280;
+  /* Was #6b7280, which computed to 4.02 / 3.74 / 3.45 against canvas / card / elevated —
+     failing WCAG AA (4.5:1) on every surface in the app, not just the darkest. Measured
+     against the rendered DOM rather than eyeballed. #828c9e clears it everywhere
+     (5.73 / 5.34 / 4.92) with headroom for future surface tweaks, and still sits a clear
+     step below --color-muted (6.57 worst case) so the type hierarchy survives. */
+  --color-subtle: #828c9e;
 
   --color-brand: #73db00;
   --color-brand-foreground: #0d0d0d;

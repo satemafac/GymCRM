@@ -215,10 +215,13 @@ export function ExerciseLibrary({
         <div className="space-y-5">
           {byCategory.map(([cat, items]) => (
             <section key={cat}>
-              <h3 className="mb-2 text-sm font-medium text-muted">
+              {/* h2, not h3: the page heading is the h1 and there is no level in between,
+                  so h3 made a screen reader announce a level that doesn't exist. Category
+                  headings are the second level of this page. */}
+              <h2 className="mb-2 text-sm font-medium text-muted">
                 {cat}
                 <span className="ml-2 tabular-nums text-subtle">{items.length}</span>
-              </h3>
+              </h2>
               <ul className="space-y-1.5">
                 {items.map((e) => (
                   <li

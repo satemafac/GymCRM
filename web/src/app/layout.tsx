@@ -53,6 +53,27 @@ export default function RootLayout({
       lang="en"
       className={`${barlow.variable} ${barlowCondensed.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Assert viewport-fit=cover BEFORE first paint.
+
+            The <meta> is already rendered from the viewport export above, and a React
+            component used to re-assert it — but that ran in an effect, i.e. after
+            hydration. An installed PWA cold-launches from the service worker's cached
+            document, and if that copy predates the tag, iOS letterboxes the page: the tab
+            bar paints pinned to the top of a black band, then snaps to the screen edge a
+            moment later when the effect fires. "Floating on cold launch, fine afterwards"
+            is that gap, and no amount of padding tuning could close it because the layout
+            viewport itself was wrong.
+
+            An inline script in <head> runs synchronously during parse, so the viewport is
+            right for the first frame regardless of which document version booted the app.
+            It is a no-op when the tag is already correct. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var w='width=device-width, initial-scale=1, viewport-fit=cover';var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}if(m.content.indexOf('viewport-fit=cover')<0){m.content=w;}}catch(e){}})();`,
+          }}
+        />
+      </head>
       {/* min-h-dvh, not min-h-full: the dynamic viewport unit tracks the real visible
           height on iOS, where 100% resolves against a layout viewport that can be inset. */}
       <body className="flex min-h-dvh flex-col">

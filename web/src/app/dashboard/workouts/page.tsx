@@ -68,9 +68,12 @@ export default async function WorkoutsPage() {
         <h1 className="text-2xl font-medium text-fg">Workouts</h1>
         {/* The library lost its tab to this screen, so its way in lives here — beside the
             thing it feeds. */}
+        {/* min-h-11 and the negative inset give this a real 44px target without adding
+            visible padding — it was a 20px-tall tap strip, which is a miss waiting to
+            happen next to a scrolling list. */}
         <Link
           href="/dashboard/library"
-          className="shrink-0 text-sm text-accent transition-opacity hover:opacity-80"
+          className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm text-accent transition-opacity hover:opacity-80 active:opacity-60"
         >
           Exercise library
           {exercises.length > 0 && (

@@ -172,24 +172,44 @@ export function CheckInForm({
               </div>
             )}
 
-            {q.type === 'scale' && (
-              <>
-                <input
-                  id={id}
-                  type="range"
-                  min={q.config.min ?? 1}
-                  max={q.config.max ?? 10}
-                  value={d.number || String(q.config.min ?? 1)}
-                  onChange={(e) => patch(q.id, { number: e.target.value })}
-                  className="w-full cursor-pointer accent-[var(--color-brand)]"
-                />
-                <div className="flex justify-between text-xs tabular-nums text-muted">
-                  <span>{q.config.min ?? 1}</span>
-                  <span className="font-medium text-fg">{d.number || (q.config.min ?? 1)}</span>
-                  <span>{q.config.max ?? 10}</span>
-                </div>
-              </>
-            )}
+            {q.type === 'scale' &&
+              (() => {
+                // An untouched slider used to park at min and display a bold "1", which
+                // read as a real answer while actually submitting null — so a client who
+                // meant 1 silently lost it, and one who skipped looked like they answered.
+                // Unanswered now rests at the midpoint and reads "—", and touching the
+                // track anywhere commits a value even if the thumb doesn't move.
+                const lo = q.config.min ?? 1
+                const hi = q.config.max ?? 10
+                const mid = Math.round((lo + hi) / 2)
+                const answered = d.number.trim() !== ''
+                const commitIfUntouched = () => {
+                  if (!answered) patch(q.id, { number: String(mid) })
+                }
+                return (
+                  <>
+                    <input
+                      id={id}
+                      type="range"
+                      min={lo}
+                      max={hi}
+                      value={answered ? d.number : String(mid)}
+                      onPointerDown={commitIfUntouched}
+                      onKeyDown={commitIfUntouched}
+                      onChange={(e) => patch(q.id, { number: e.target.value })}
+                      aria-valuetext={answered ? d.number : 'Not answered'}
+                      className="w-full cursor-pointer accent-[var(--color-brand)]"
+                    />
+                    <div className="flex justify-between text-xs tabular-nums text-muted">
+                      <span>{lo}</span>
+                      <span className={answered ? 'font-medium text-fg' : 'text-subtle'}>
+                        {answered ? d.number : '—'}
+                      </span>
+                      <span>{hi}</span>
+                    </div>
+                  </>
+                )
+              })()}
 
             {q.type === 'yes_no' && (
               <div className="flex gap-2" role="group" aria-labelledby={id}>

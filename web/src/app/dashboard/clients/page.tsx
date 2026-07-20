@@ -85,12 +85,14 @@ function ClientCard({
           currentLocationId={c.locationId}
           locations={locations}
         />
+        {/* text-right aligns the summary only — the form inside is reset to the left so its
+            field can use the full width instead of being pushed off the right edge. */}
         {!isDependent && (
-          <details className="text-right">
+          <details className="w-full text-right">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-muted transition-colors hover:text-fg">
               + Family member
             </summary>
-            <div className="mt-2">
+            <div className="mt-2 text-left">
               <AddDependentForm guardianId={c.client_id} />
             </div>
           </details>

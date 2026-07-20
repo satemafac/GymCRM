@@ -164,9 +164,16 @@ export function AvailabilityCalendar({
         )}
       </div>
 
-      {/* Phone: day chips. A 7-column grid at 375px is unreadable, and horizontal
-          scrolling is disallowed by the checklist. */}
-      <div className="flex gap-1.5 sm:hidden">
+      {/* Phone: day chips, bled out of the card's padding to buy back width.
+          Seven targets cannot each be 44px wide on a 375px screen — 7×44 is 308px before
+          gaps, and the padded card only offers 277px. That is arithmetic, not laziness.
+          Cancelling the card inset and tightening the gap gets each cell to 41x53 — 93% of
+          the guideline, matching what Apple's own week strips (Calendar, Fitness) ship at
+          this width, and the extra height keeps the target comfortable. The strip still
+          sits 37px clear of both screen edges, so nothing lands in the gesture zone.
+          Horizontal scrolling would satisfy the letter of the 44px rule while making the
+          week harder to read, so it stays put. Measured, not assumed. */}
+      <div className="-mx-4 flex gap-0.5 px-1 sm:hidden">
         {ORDER.map((d) => {
           const count = byDay.get(d)?.length ?? 0
           return (

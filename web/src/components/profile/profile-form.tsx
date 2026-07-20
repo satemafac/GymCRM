@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react'
 import { Input, Label, SubmitButton } from '@/components/ui/form'
+import { PhoneInput } from '@/components/profile/phone-input'
 import { cmToFtIn, kgToLb } from '@/lib/units'
 import type { ActionState } from '@/app/actions/profile'
 import type { ProfileRow } from '@/lib/profile-data'
@@ -80,15 +81,7 @@ export function ProfileForm({
 
         <div>
           <Label htmlFor="phone">Phone</Label>
-          <Input
-            id="phone"
-            name="phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="(301) 555-0142"
-            defaultValue={profile?.phone ?? ''}
-          />
+          <PhoneInput id="phone" name="phone" placeholder="(301) 555-0142" defaultValue={profile?.phone} />
         </div>
 
         <Pills

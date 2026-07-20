@@ -1,4 +1,27 @@
 import { z } from 'zod'
+import { parsePhoneNumberFromString } from 'libphonenumber-js'
+
+// Phone stored canonically as E.164 (+13015550142), the way weight is stored in kg — one
+// unambiguous form, formatted for display in the UI. Blank is allowed (phone is optional);
+// a non-blank number must actually be dialable, or the form says so rather than saving
+// junk the trainer can't call. Default region US, since that's the client base; an entry
+// carrying its own + country code is parsed as given. This lives server-side only
+// (validators.ts is imported by server actions), so libphonenumber's metadata never ships
+// to the browser.
+const phoneField = z
+  .string()
+  .trim()
+  .max(40)
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return null
+    const parsed = parsePhoneNumberFromString(value, 'US')
+    if (!parsed || !parsed.isValid()) {
+      ctx.addIssue({ code: 'custom', message: 'Enter a valid phone number, e.g. (301) 555-0142' })
+      return z.NEVER
+    }
+    return parsed.number
+  })
 
 export const signInSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -209,7 +232,7 @@ export type CheckInMessageInput = z.infer<typeof checkInMessageSchema>
 // completes onboarding.
 export const onboardingSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter your name').max(120),
-  phone: z.string().trim().max(40).optional(),
+  phone: phoneField,
   gender: z.string().trim().max(40).optional(),
   // yyyy-mm-dd from a <input type="date">; a real date, not just any string.
   birthDate: z

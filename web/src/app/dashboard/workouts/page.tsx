@@ -6,9 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import {
   getAssignments,
   getExercises,
-  getTemplateItems,
+  getTemplateItemsByTemplate,
   getTemplates,
-  type TemplateItemRow,
 } from '@/lib/coaching-data'
 import { getClients, getLocations } from '@/lib/scheduling-data'
 import { TemplateList } from '@/components/workouts/template-list'
@@ -53,13 +52,12 @@ export default async function WorkoutsPage() {
     getLocations(supabase, tenantId),
   ])
 
-  // Items for every template up front: a trainer has a handful of workouts, so this makes
-  // expanding one instant instead of a round trip.
-  const itemLists = await Promise.all(templates.map((t) => getTemplateItems(supabase, t.id)))
-  const itemsByTemplate: Record<string, TemplateItemRow[]> = {}
-  templates.forEach((t, i) => {
-    itemsByTemplate[t.id] = itemLists[i]
-  })
+  // Items for every template up front, in one query: expanding a workout is then instant
+  // rather than a round trip, and the page cost stays flat as the trainer adds templates.
+  const itemsByTemplate = await getTemplateItemsByTemplate(
+    supabase,
+    templates.map((t) => t.id),
+  )
 
   // "Today" means today where the trainer coaches, not where the server runs.
   const today = todayIn(locations.find((l) => l.is_active)?.timezone || 'America/New_York')

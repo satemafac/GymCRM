@@ -139,6 +139,42 @@ export async function getQuestions(db: DB, formId: string): Promise<QuestionRow[
   }))
 }
 
+// Questions for several forms in ONE round trip, grouped by form.
+//
+// The page previously issued a query per form. That is a round trip to Supabase for every
+// form the trainer owns, on every navigation to the tab — cheap at three forms, linearly
+// worse at thirty, and paid on a screen the trainer opens constantly.
+export async function getQuestionsByForm(
+  db: DB,
+  formIds: string[],
+): Promise<Record<string, QuestionRow[]>> {
+  const grouped: Record<string, QuestionRow[]> = {}
+  for (const id of formIds) grouped[id] = []
+  if (formIds.length === 0) return grouped
+
+  const { data } = await db
+    .from('check_in_questions')
+    .select('id, form_id, position, prompt, type, required, config')
+    .in('form_id', formIds)
+    .order('position')
+
+  for (const q of data ?? []) {
+    const formId = q.form_id as string
+    // Defensive: a row for a form we didn't ask about would otherwise create a stray key.
+    if (!grouped[formId]) continue
+    grouped[formId].push({
+      id: q.id as string,
+      formId,
+      position: (q.position ?? 0) as number,
+      prompt: q.prompt as string,
+      type: q.type as QuestionType,
+      required: !!q.required,
+      config: (q.config ?? {}) as QuestionRow['config'],
+    })
+  }
+  return grouped
+}
+
 export async function getSchedules(db: DB, tenantId: string): Promise<ScheduleRow[]> {
   const { data } = await db
     .from('check_in_schedules')

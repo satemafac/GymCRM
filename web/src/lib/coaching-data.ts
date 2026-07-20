@@ -186,6 +186,48 @@ export async function getAssignment(db: DB, id: string): Promise<AssignmentDetai
   }
 }
 
+// Items for several templates in ONE round trip, grouped by template. Same reasoning as
+// getQuestionsByForm: a query per template is a round trip per template, on a screen the
+// trainer lives in.
+export async function getTemplateItemsByTemplate(
+  db: DB,
+  templateIds: string[],
+): Promise<Record<string, TemplateItemRow[]>> {
+  const grouped: Record<string, TemplateItemRow[]> = {}
+  for (const id of templateIds) grouped[id] = []
+  if (templateIds.length === 0) return grouped
+
+  const { data } = await db
+    .from('workout_template_items')
+    .select(
+      'id, template_id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, notes, exercises(name, category)',
+    )
+    .in('template_id', templateIds)
+    .order('position')
+
+  for (const i of data ?? []) {
+    const templateId = i.template_id as string
+    if (!grouped[templateId]) continue
+    const ex = (Array.isArray(i.exercises) ? i.exercises[0] : i.exercises) as
+      | { name: string; category: string }
+      | undefined
+    grouped[templateId].push({
+      id: i.id as string,
+      exerciseId: i.exercise_id as string,
+      exerciseName: ex?.name ?? 'Exercise',
+      category: ex?.category ?? '',
+      position: (i.position ?? 0) as number,
+      groupLabel: (i.group_label ?? null) as string | null,
+      sets: (i.sets ?? 3) as number,
+      reps: (i.reps ?? null) as string | null,
+      weight: (i.weight ?? null) as string | null,
+      restSeconds: (i.rest_seconds ?? null) as number | null,
+      notes: (i.notes ?? null) as string | null,
+    })
+  }
+  return grouped
+}
+
 // Assignments. RLS scopes this: a client sees their own (and their dependents'), staff see
 // the whole tenant — so the same call serves both dashboards.
 export async function getAssignments(

@@ -18,9 +18,13 @@ import { BottomTabBar, SideTabs, type Tab } from '@/components/nav/app-tabs'
 // behind a link would be the wrong side of that trade.
 function trainerTabs(unread: number): Tab[] {
   return [
-    { key: 'today', href: '/dashboard', label: 'Today' },
+    // exact: /dashboard is the index. Without this it prefix-matches every child route,
+    // so standing in the exercise library lit up "Today".
+    { key: 'today', href: '/dashboard', label: 'Today', exact: true },
     { key: 'clients', href: '/dashboard/clients', label: 'Clients' },
-    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' },
+    // The library is reached from Workouts and feeds it, so it keeps Workouts lit rather
+    // than leaving no tab active — you are still inside programming.
+    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', owns: ['/dashboard/library'] },
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
     { key: 'schedule', href: '/dashboard/scheduling', label: 'Schedule' },
@@ -29,7 +33,7 @@ function trainerTabs(unread: number): Tab[] {
 
 function clientTabs(unread: number): Tab[] {
   return [
-    { key: 'today', href: '/dashboard', label: 'Sessions' },
+    { key: 'today', href: '/dashboard', label: 'Sessions', exact: true },
     { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' },
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },

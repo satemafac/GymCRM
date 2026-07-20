@@ -4,12 +4,12 @@ import { createClient } from '@/lib/supabase/server'
 import {
   getCheckIns,
   getForms,
-  getQuestions,
+  getQuestionsByForm,
   getSchedules,
   summariseCompliance,
-  type QuestionRow,
+  tenantToday,
+  type CheckInRow,
 } from '@/lib/check-in-data'
-import { tenantToday, type CheckInRow } from '@/lib/check-in-data'
 import { getClients } from '@/lib/scheduling-data'
 import { FormBuilder } from '@/components/check-ins/form-builder'
 import { ScheduleManager } from '@/components/check-ins/schedule-manager'
@@ -80,11 +80,10 @@ export default async function CheckInsPage() {
     getClients(supabase, tenantId),
   ])
 
-  const questionLists = await Promise.all(forms.map((f) => getQuestions(supabase, f.id)))
-  const questionsByForm: Record<string, QuestionRow[]> = {}
-  forms.forEach((f, i) => {
-    questionsByForm[f.id] = questionLists[i]
-  })
+  const questionsByForm = await getQuestionsByForm(
+    supabase,
+    forms.map((f) => f.id),
+  )
 
   const needsReply = checkIns.filter((c) => c.status === 'submitted')
   const compliance = summariseCompliance(checkIns).filter((r) => r.missed > 0)

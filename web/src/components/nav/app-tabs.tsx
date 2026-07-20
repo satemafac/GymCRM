@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -38,14 +39,55 @@ export type Tab = {
   label: string
   /** Unread count. Rendered as a badge and folded into the accessible name. */
   badge?: number
+  /**
+   * Match this href exactly, never as a prefix. Set on index routes: `/dashboard` is a
+   * destination, not a section, and prefix-matching it made it claim every child route
+   * that wasn't itself a tab (`/dashboard/library` lit up "Today").
+   */
+  exact?: boolean
+  /**
+   * Extra path prefixes this tab owns. A screen reached FROM a tab should keep that tab
+   * lit — the exercise library hangs off Workouts, so standing in it you are still "in"
+   * Workouts. Answers "where am I?" the way the user actually got there.
+   */
+  owns?: string[]
+}
+
+function matches(tab: Tab, pathname: string): boolean {
+  if (pathname === tab.href) return true
+  if (!tab.exact && pathname.startsWith(tab.href + '/')) return true
+  return (tab.owns ?? []).some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
 
 // Longest matching href wins, so /dashboard/clients doesn't also light up /dashboard.
-function useActiveHref(tabs: Tab[]) {
-  const pathname = usePathname()
+function resolveActive(tabs: Tab[], pathname: string): string | undefined {
   return tabs
-    .filter((t) => pathname === t.href || pathname.startsWith(t.href + '/'))
+    .filter((t) => matches(t, pathname))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href
+}
+
+// The active tab, lit optimistically on tap.
+//
+// These routes are server-rendered per request, so committing a navigation takes a round
+// trip. Waiting for it to highlight makes every tab press feel broken for a few hundred
+// milliseconds — the press has to be acknowledged on touch, not on arrival. So the tapped
+// tab lights immediately and the URL catches up.
+//
+// The optimistic pick is dropped the moment the path changes at all, so a cancelled,
+// redirected or failed navigation can never strand the highlight on the wrong tab.
+function useActiveHref(tabs: Tab[]): [string | undefined, (href: string) => void] {
+  const pathname = usePathname()
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null)
+
+  if (pending && pathname !== pending.from) setPending(null)
+
+  const optimistic = pending && pending.href !== pathname ? pending.href : undefined
+  return [
+    optimistic ?? resolveActive(tabs, pathname),
+    (href: string) => {
+      if (href !== pathname) setPending({ href, from: pathname })
+    },
+  ]
 }
 
 // Phone: the fixed bottom bar.
@@ -55,7 +97,7 @@ function useActiveHref(tabs: Tab[]) {
 // rides along with it — which is exactly what pull-to-refresh did, dragging the bar into
 // the middle of the screen and leaving black beneath it.
 export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
-  const activeHref = useActiveHref(tabs)
+  const [activeHref, onNavigate] = useActiveHref(tabs)
 
   return (
     <>
@@ -85,6 +127,7 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
               <li key={t.key} className="flex-1">
                 <Link
                   href={t.href}
+                  onClick={() => onNavigate(t.href)}
                   aria-current={active ? 'page' : undefined}
                   aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
                   className={cn(
@@ -121,7 +164,7 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
 
 // Desktop: sidebar. Part of the normal layout flow, so a transformed ancestor is harmless.
 export function SideTabs({ tabs }: { tabs: Tab[] }) {
-  const activeHref = useActiveHref(tabs)
+  const [activeHref, onNavigate] = useActiveHref(tabs)
 
   return (
     <>
@@ -137,6 +180,7 @@ export function SideTabs({ tabs }: { tabs: Tab[] }) {
               <li key={t.key}>
                 <Link
                   href={t.href}
+                  onClick={() => onNavigate(t.href)}
                   aria-current={active ? 'page' : undefined}
                   aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
                   className={cn(

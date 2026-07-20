@@ -5,7 +5,9 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getCheckIns, getProgress, signPhotos } from '@/lib/check-in-data'
 import { getAssignments } from '@/lib/coaching-data'
+import { getProfile } from '@/lib/profile-data'
 import { ProgressView } from '@/components/check-ins/progress-view'
+import { IntakeCard } from '@/components/profile/intake-card'
 import { CheckInList } from '@/components/check-ins/check-in-list'
 import { AssignmentList } from '@/components/workouts/assignment-list'
 
@@ -28,11 +30,7 @@ export default async function ClientProgressPage({
   const supabase = await createClient()
   const tenantId = ctx.active.tenant_id
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, full_name, email')
-    .eq('id', id)
-    .maybeSingle()
+  const profile = await getProfile(supabase, id)
   if (!profile) notFound()
 
   const [progress, checkIns, assignments] = await Promise.all([
@@ -47,7 +45,7 @@ export default async function ClientProgressPage({
     ),
   )
 
-  const name = profile.full_name || profile.email || 'Client'
+  const name = profile.fullName || profile.email || 'Client'
 
   return (
     <>
@@ -62,6 +60,11 @@ export default async function ClientProgressPage({
       <h1 className="mt-2 text-2xl font-medium text-fg">{name}</h1>
 
       <section className="mt-6">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Intake</h2>
+        <IntakeCard profile={profile} />
+      </section>
+
+      <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Progress</h2>
         <ProgressView progress={progress} photoUrls={photoUrls} />
       </section>

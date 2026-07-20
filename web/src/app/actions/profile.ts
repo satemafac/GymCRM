@@ -1,0 +1,107 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { getSessionContext } from '@/lib/auth-context'
+import { onboardingSchema } from '@/lib/validators'
+import { ftInToCm, lbToKg } from '@/lib/units'
+
+export type ActionState = { error?: string; ok?: string } | undefined
+
+// Shared writer for both the onboarding step and later profile edits — same fields, same
+// validation. Writes with the CALLER's client, so RLS (profiles_update_self) guarantees a
+// client can only ever touch their own row.
+async function writeProfile(
+  formData: FormData,
+): Promise<{ error: string } | { ok: true; profileId: string }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.profileId) return { error: 'Sign in first.' }
+
+  const parsed = onboardingSchema.safeParse({
+    fullName: formData.get('fullName'),
+    phone: formData.get('phone') || undefined,
+    gender: formData.get('gender') || undefined,
+    birthDate: formData.get('birthDate') || undefined,
+    heightFeet: formData.get('heightFeet') || undefined,
+    heightInches: formData.get('heightInches') || undefined,
+    weightLb: formData.get('weightLb') || undefined,
+    goals: formData.get('goals') || undefined,
+    limitations: formData.get('limitations') || undefined,
+    trainingFrequency: formData.get('trainingFrequency') || undefined,
+    clientType: formData.get('clientType') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const d = parsed.data
+
+  // Imperial -> the canonical metric columns. Height needs both parts, so it converts only
+  // when feet is given; a lone "3 inches" is not a height.
+  const heightCm = d.heightFeet != null ? ftInToCm(d.heightFeet, d.heightInches ?? 0) : null
+  const weightKg = d.weightLb != null ? lbToKg(d.weightLb) : null
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      full_name: d.fullName,
+      phone: d.phone ?? null,
+      gender: d.gender ?? null,
+      birth_date: d.birthDate ?? null,
+      height_cm: heightCm,
+      weight_kg: weightKg,
+      goals: d.goals ?? null,
+      limitations: d.limitations ?? null,
+      training_frequency: d.trainingFrequency ?? null,
+      client_type: d.clientType ?? null,
+    })
+    .eq('id', ctx.profileId)
+  if (error) return { error: error.message }
+
+  return { ok: true, profileId: ctx.profileId }
+}
+
+// Onboarding: save the intake AND stamp onboarded_at, then leave the flow. Stamping is what
+// tells the dashboard gate to stop redirecting here.
+export async function completeOnboarding(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await writeProfile(formData)
+  if ('error' in result) return { error: result.error }
+
+  const supabase = await createClient()
+  await supabase
+    .from('profiles')
+    .update({ onboarded_at: new Date().toISOString() })
+    .eq('id', result.profileId)
+
+  revalidatePath('/dashboard')
+  redirect('/dashboard')
+}
+
+// Skip: don't collect anything, but stamp onboarded_at so the client isn't nagged on every
+// visit. Agency over coercion — the trainer sees a thin profile and can ask in person, and
+// the client can fill it later from the profile screen.
+export async function skipOnboarding(): Promise<void> {
+  const ctx = await getSessionContext()
+  if (!ctx?.profileId) redirect('/dashboard')
+
+  const supabase = await createClient()
+  await supabase
+    .from('profiles')
+    .update({ onboarded_at: new Date().toISOString() })
+    .eq('id', ctx.profileId)
+
+  revalidatePath('/dashboard')
+  redirect('/dashboard')
+}
+
+// Later edits from the profile screen. Same write, but stays put and reports success inline
+// rather than redirecting.
+export async function saveProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const result = await writeProfile(formData)
+  if ('error' in result) return { error: result.error }
+  revalidatePath('/dashboard/profile')
+  revalidatePath('/dashboard')
+  return { ok: 'Saved.' }
+}

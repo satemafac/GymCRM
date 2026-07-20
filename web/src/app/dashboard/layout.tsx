@@ -1,5 +1,6 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowRightStartOnRectangleIcon } from '@heroicons/react/24/outline'
+import { ArrowRightStartOnRectangleIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
@@ -48,6 +49,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // would lead nowhere.
   if (!ctx.active) return <>{children}</>
 
+  // A newly-accepted client has an empty profile — send them through onboarding once before
+  // they land in the app. Clients only: staff don't have an intake, and skipping stamps
+  // onboarded_at so this fires exactly once. /onboarding lives outside this layout, so the
+  // redirect can't loop.
+  if (!ctx.isCoach && !ctx.onboardedAt) redirect('/onboarding')
+
   const supabase = await createClient()
   const { unread } = await getNotifications(supabase, ctx.active.tenant_id, 1)
   const tabs = ctx.isCoach ? trainerTabs(unread) : clientTabs(unread)
@@ -72,6 +79,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
               <div className="flex shrink-0 items-center gap-2">
                 <InstallPrompt />
+                {/* Client's way to their own intake. Top-right is where account access
+                    lives, and it's a client concern — a trainer has no intake to edit. */}
+                {!ctx.isCoach && (
+                  <Link
+                    href="/dashboard/profile"
+                    aria-label="Your details"
+                    title="Your details"
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition-colors hover:border-border-strong hover:text-fg"
+                  >
+                    <UserCircleIcon className="h-5 w-5" aria-hidden />
+                  </Link>
+                )}
                 <form action={signOut}>
                   <button
                     type="submit"

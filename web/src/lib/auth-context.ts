@@ -16,6 +16,8 @@ export type SessionContext = {
   memberships: Membership[]
   active: Membership | null
   isCoach: boolean
+  /** Null until the client has been through onboarding. Used to gate the flow. */
+  onboardedAt: string | null
 }
 
 // Current signed-in user plus their tenant memberships and active tenant.
@@ -37,10 +39,11 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id')
+    .select('id, onboarded_at')
     .eq('auth_user_id', user.id)
     .maybeSingle()
   const profileId = (profile?.id as string | undefined) ?? user.id
+  const onboardedAt = (profile?.onboarded_at as string | null | undefined) ?? null
 
   const { data } = await supabase
     .from('tenant_members')
@@ -52,5 +55,12 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
   const active = memberships[0] ?? null
   const isCoach = !!active && ['owner', 'trainer', 'admin'].includes(active.role)
 
-  return { user: { id: user.id, email: user.email }, profileId, memberships, active, isCoach }
+  return {
+    user: { id: user.id, email: user.email },
+    profileId,
+    memberships,
+    active,
+    isCoach,
+    onboardedAt,
+  }
 })

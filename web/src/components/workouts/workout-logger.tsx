@@ -4,21 +4,12 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
 import { logSet, type SetPayload } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
+import { kgToLb, lbToKg } from '@/lib/units'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
-
-const LB_PER_KG = 2.2046226218
 
 // How long to wait before re-attempting a stuck outbox. Long enough not to hammer a dead
 // connection, short enough that a set is on the server before the client leaves the gym.
 const RETRY_MS = 15_000
-
-function lbToKg(lb: number): number {
-  return Math.round((lb / LB_PER_KG) * 100) / 100
-}
-
-function kgToLb(kg: number): number {
-  return Math.round(kg * LB_PER_KG)
-}
 
 // Deterministic idempotency key. Derived from the item and set number rather than a random
 // UUID on purpose: correcting a set you already logged must overwrite that row, not add a

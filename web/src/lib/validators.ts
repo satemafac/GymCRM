@@ -178,3 +178,31 @@ export type CheckInFormInput = z.infer<typeof checkInFormSchema>
 export type CheckInQuestionInput = z.infer<typeof checkInQuestionSchema>
 export type CheckInScheduleInput = z.infer<typeof checkInScheduleSchema>
 export type CheckInMessageInput = z.infer<typeof checkInMessageSchema>
+
+// --- Client onboarding (PRD §3.8) -------------------------------------------
+
+// Height and weight come in as imperial (feet/inches, pounds) and are converted to the
+// canonical metric columns in the action via lib/units — the schema only bounds the raw
+// entries so a fat-fingered "500" lb or "9" ft is caught before it reaches the DB.
+// Every field except the name is optional: onboarding is a guided step, not a wall, and the
+// PRD is explicit that goals/injury-history are wanted but a client who skips one still
+// completes onboarding.
+export const onboardingSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your name').max(120),
+  phone: z.string().trim().max(40).optional(),
+  gender: z.string().trim().max(40).optional(),
+  // yyyy-mm-dd from a <input type="date">; a real date, not just any string.
+  birthDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date')
+    .optional(),
+  heightFeet: z.coerce.number().int().min(1).max(8).optional(),
+  heightInches: z.coerce.number().min(0).max(11.9).optional(),
+  weightLb: z.coerce.number().min(30, 'That looks too low').max(1200, 'That looks too high').optional(),
+  goals: z.string().trim().max(2000).optional(),
+  limitations: z.string().trim().max(2000).optional(),
+  trainingFrequency: z.string().trim().max(60).optional(),
+  clientType: z.enum(['in_person', 'virtual', 'hybrid']).optional(),
+})
+
+export type OnboardingInput = z.infer<typeof onboardingSchema>

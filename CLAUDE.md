@@ -22,7 +22,7 @@ The app is a **multi-tenant hybrid personal-trainer platform**, delivered as an 
 - **Supabase** — Postgres + Auth + Storage + Row-Level Security + Realtime. Supabase owns migrations (`web/supabase/migrations/`); **RLS is the security boundary** (the analog of the old Firestore rules).
 - **Drizzle** (`web/src/db/`) — typed query layer that mirrors the SQL schema. **Stripe** — payments. **Serwist** — PWA/service worker. **Resend** — transactional email.
 
-Current status: **Phase 0 (foundation) is complete and verified** — see `docs/build-phases.md`. Phase 1 (scheduling + credits) is next.
+Current status: **Phases 0–2 are complete, verified, and migrated to production** — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) all have their schema live on hosted Supabase; 13 migrations, none pending. **App code for Phase 2 is not deployed to Vercel yet** — the schema leads, as it must. Phase 3 (growth: tags/groups, mass email, program sales) is next.
 
 ## Working in `web/`
 
@@ -35,6 +35,10 @@ pnpm seed               # first tenant + dev trainer/client (trainer@untapped.de
 pnpm dev                # http://localhost:3000
 pnpm verify             # RLS multi-tenant isolation check
 pnpm verify:family      # family sub-accounts: guardian/dependent isolation + add_dependent RPC
+pnpm verify:grants      # least-privilege table grants (anon/authenticated)
+pnpm verify:notifications  # in-app notification boundary
+pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
+pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
 pnpm typecheck && pnpm lint && pnpm build
 ```
 

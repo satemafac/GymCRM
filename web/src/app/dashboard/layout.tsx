@@ -8,18 +8,20 @@ import { InstallPrompt } from '@/components/install-prompt'
 import { PullToRefresh } from '@/components/pull-to-refresh'
 import { BottomTabBar, SideTabs, type Tab } from '@/components/nav/app-tabs'
 
-// Five destinations is the cap — past that the labels stop being readable on a 375px phone.
+// Six is the hard ceiling on a 375px phone — at 11px labels that leaves ~54px of text
+// room per tab, which "Check-ins" only just fits. Do not add a seventh.
 //
-// Activity took the fifth trainer slot, so Workouts (still a placeholder) came out of the
-// bar rather than a working screen. When the builder ships it takes Library's slot and
-// Library folds underneath it: a library is a resource for programming, not a peer
-// destination. Clients keep Workouts and Check-ins because those are their future primary
-// surfaces, and seeing them fill in beats having tabs appear from nowhere.
+// Workouts holds the slot Library used to: the builder is where the trainer actually
+// works, and the exercise library is the raw material for it, reached from that screen.
+// A library is a resource for programming, not a peer destination. Check-ins earns its own
+// slot instead — it is the client's ranked #1 want, and burying the trainer's half of it
+// behind a link would be the wrong side of that trade.
 function trainerTabs(unread: number): Tab[] {
   return [
     { key: 'today', href: '/dashboard', label: 'Today' },
     { key: 'clients', href: '/dashboard/clients', label: 'Clients' },
-    { key: 'library', href: '/dashboard/library', label: 'Library' },
+    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' },
+    { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
     { key: 'schedule', href: '/dashboard/scheduling', label: 'Schedule' },
   ]

@@ -533,3 +533,171 @@ export type WorkoutTemplate = typeof workoutTemplates.$inferSelect
 export type WorkoutTemplateItem = typeof workoutTemplateItems.$inferSelect
 export type WorkoutAssignment = typeof workoutAssignments.$inferSelect
 export type LoggedSet = typeof loggedSets.$inferSelect
+
+// --- Check-ins (PRD §3.4, the client's #1 want) -----------------------------
+
+export const checkInQuestionType = pgEnum('check_in_question_type', [
+  'text',
+  'number',
+  'scale',
+  'yes_no',
+  'photo',
+])
+export const checkInStatus = pgEnum('check_in_status', [
+  'pending',
+  'submitted',
+  'reviewed',
+  'missed',
+])
+
+export const checkInForms = pgTable(
+  'check_in_forms',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('check_in_forms_tenant_idx').on(t.tenantId, t.name)],
+)
+
+// Questions are rows rather than a JSON blob so a form can be edited without rewriting
+// the history of what was already answered. There is deliberately no cap on how many.
+export const checkInQuestions = pgTable(
+  'check_in_questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    formId: uuid('form_id')
+      .notNull()
+      .references(() => checkInForms.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull().default(0),
+    prompt: text('prompt').notNull(),
+    type: checkInQuestionType('type').notNull().default('text'),
+    required: boolean('required').notNull().default(false),
+    config: jsonb('config').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('check_in_questions_form_idx').on(t.formId, t.position)],
+)
+
+export const checkInSchedules = pgTable(
+  'check_in_schedules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    formId: uuid('form_id')
+      .notNull()
+      .references(() => checkInForms.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    // 0 = Sunday, matching extract(dow).
+    weekdays: smallint('weekdays').array().notNull().default([]),
+    startsOn: date('starts_on').notNull().defaultNow(),
+    endsOn: date('ends_on'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('check_in_schedules_form_client_key').on(t.formId, t.clientId),
+    index('check_in_schedules_client_idx').on(t.tenantId, t.clientId, t.isActive),
+  ],
+)
+
+// One row per due date. Compliance only means something if the check-in that was never
+// submitted still exists as a row.
+export const checkIns = pgTable(
+  'check_ins',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    // Both parents SET NULL: a submitted check-in outlives the form it came from.
+    scheduleId: uuid('schedule_id').references(() => checkInSchedules.id, {
+      onDelete: 'set null',
+    }),
+    formId: uuid('form_id').references(() => checkInForms.id, { onDelete: 'set null' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    dueOn: date('due_on').notNull(),
+    status: checkInStatus('status').notNull().default('pending'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('check_ins_client_form_due_key').on(t.clientId, t.formId, t.dueOn),
+    index('check_ins_client_idx').on(t.tenantId, t.clientId, t.dueOn),
+  ],
+)
+
+// prompt/type are denormalised: a trainer editing the form next month must not rewrite
+// what a client answered last month.
+export const checkInAnswers = pgTable(
+  'check_in_answers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    checkInId: uuid('check_in_id')
+      .notNull()
+      .references(() => checkIns.id, { onDelete: 'cascade' }),
+    questionId: uuid('question_id').references(() => checkInQuestions.id, {
+      onDelete: 'set null',
+    }),
+    prompt: text('prompt').notNull(),
+    type: checkInQuestionType('type').notNull(),
+    position: integer('position').notNull().default(0),
+    textValue: text('text_value'),
+    numberValue: numeric('number_value', { precision: 10, scale: 2 }),
+    boolValue: boolean('bool_value'),
+    // Storage object path in the private check-in-photos bucket, not a public URL.
+    photoPath: text('photo_path'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('check_in_answers_question_key').on(t.checkInId, t.questionId),
+    index('check_in_answers_check_in_idx').on(t.checkInId, t.position),
+  ],
+)
+
+export const checkInMessages = pgTable(
+  'check_in_messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    checkInId: uuid('check_in_id')
+      .notNull()
+      .references(() => checkIns.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('check_in_messages_thread_idx').on(t.checkInId, t.createdAt)],
+)
+
+export type CheckInForm = typeof checkInForms.$inferSelect
+export type CheckInQuestion = typeof checkInQuestions.$inferSelect
+export type CheckInSchedule = typeof checkInSchedules.$inferSelect
+export type CheckIn = typeof checkIns.$inferSelect
+export type CheckInAnswer = typeof checkInAnswers.$inferSelect
+export type CheckInMessage = typeof checkInMessages.$inferSelect

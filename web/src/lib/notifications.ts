@@ -227,6 +227,63 @@ export async function notifyBookingDecision(params: {
   }
 }
 
+// A client submitted a check-in. Check-ins are the client's #1 want precisely because the
+// trainer answers them, so the trainer learning about it promptly is the whole product.
+export async function notifyCheckInSubmitted(params: {
+  tenantId: string
+  clientId: string
+  checkInId: string
+  title: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [clientName, people] = await Promise.all([
+      clientDisplayName(admin, params.clientId),
+      staff(admin, params.tenantId),
+    ])
+    if (people.length === 0) return
+
+    await pushInApp(
+      admin,
+      people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'check_in_submitted',
+        title: `${clientName} submitted a check-in`,
+        body: params.title,
+        link: `/dashboard/check-ins/${params.checkInId}`,
+      })),
+    )
+  } catch {
+    // ignore
+  }
+}
+
+// The trainer replied. Routed through notifyTarget so a dependent's reply lands on their
+// guardian's bell rather than an inbox nobody can open.
+export async function notifyCheckInReply(params: {
+  tenantId: string
+  clientId: string
+  checkInId: string
+  title: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: await notifyTarget(admin, params.clientId),
+        type: 'check_in_reply',
+        title: 'Your trainer replied to your check-in',
+        body: params.title,
+        link: `/dashboard/check-ins/${params.checkInId}`,
+      },
+    ])
+  } catch {
+    // ignore
+  }
+}
+
 // A subscription payment failed. Both sides need to know: the client to fix their card,
 // the trainer because credits will stop arriving.
 export async function notifySubscriptionPaymentFailed(params: {

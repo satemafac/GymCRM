@@ -1,0 +1,376 @@
+'use client'
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
+import { logSet, type SetPayload } from '@/app/actions/logging'
+import { allQueued, drain, enqueue } from '@/lib/offline-queue'
+import type { TemplateItemRow } from '@/lib/coaching-data'
+import type { LoggedSetRow } from '@/lib/coaching-data'
+
+const LB_PER_KG = 2.2046226218
+
+// How long to wait before re-attempting a stuck outbox. Long enough not to hammer a dead
+// connection, short enough that a set is on the server before the client leaves the gym.
+const RETRY_MS = 15_000
+
+function lbToKg(lb: number): number {
+  return Math.round((lb / LB_PER_KG) * 100) / 100
+}
+
+function kgToLb(kg: number): number {
+  return Math.round(kg * LB_PER_KG)
+}
+
+// Deterministic idempotency key. Derived from the item and set number rather than a random
+// UUID on purpose: correcting a set you already logged must overwrite that row, not add a
+// second one — and a replay from the outbox must be a no-op.
+function setKey(itemId: string, setNumber: number): string {
+  return `${itemId}:${setNumber}`
+}
+
+function subscribeOnline(onChange: () => void) {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return () => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
+
+// navigator.onLine doesn't exist on the server, so the server snapshot is "online" and the
+// browser corrects it during hydration. useSyncExternalStore is the API built for exactly
+// this — reading it in an effect instead would be a synchronous setState on mount.
+function useOnline(): boolean {
+  return useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  )
+}
+
+type Cell = {
+  reps: string
+  weightLb: string
+  done: boolean
+  /** saved = the server has it; pending = in flight; queued = waiting for signal. */
+  sync: 'saved' | 'pending' | 'queued' | 'idle'
+}
+
+type Cells = Record<string, Cell>
+
+// Push everything the outbox is holding, and report how much is still waiting. Lives
+// outside the component so the drain effect calls a plain async function rather than one
+// that closes over setState.
+async function flushOutbox(): Promise<number> {
+  await drain(async (item) => {
+    if (item.kind !== 'workout_log') return
+    const res = await logSet(item.payload as SetPayload)
+    // Throwing keeps the item queued for the next attempt. A non-retryable rejection
+    // returns normally so it's dropped — one bad row must not block the whole outbox.
+    if (!res.ok && res.retryable) throw new Error(res.error)
+  })
+  return (await allQueued()).length
+}
+
+function buildInitial(items: TemplateItemRow[], logged: LoggedSetRow[]): Cells {
+  const byKey = new Map(logged.map((l) => [l.clientSetId, l]))
+  const cells: Cells = {}
+  for (const item of items) {
+    for (let n = 1; n <= item.sets; n++) {
+      const key = setKey(item.id, n)
+      const prior = byKey.get(key)
+      cells[key] = {
+        reps: prior?.reps != null ? String(prior.reps) : '',
+        weightLb: prior?.weightKg != null ? String(kgToLb(prior.weightKg)) : '',
+        done: prior ? prior.completed : false,
+        sync: prior ? 'saved' : 'idle',
+      }
+    }
+  }
+  return cells
+}
+
+export function WorkoutLogger({
+  assignmentId,
+  items,
+  logged,
+  readOnly = false,
+}: {
+  assignmentId: string
+  items: TemplateItemRow[]
+  logged: LoggedSetRow[]
+  readOnly?: boolean
+}) {
+  const [cells, setCells] = useState<Cells>(() => buildInitial(items, logged))
+  const online = useOnline()
+  const [queuedCount, setQueuedCount] = useState(0)
+
+  const patch = useCallback((key: string, next: Partial<Cell>) => {
+    setCells((prev) => ({ ...prev, [key]: { ...prev[key], ...next } }))
+  }, [])
+
+  // Send one set. Anything the network refuses goes to the outbox instead of being lost —
+  // that is the whole promise of logging in a basement gym with no signal.
+  const send = useCallback(
+    async (key: string, payload: SetPayload) => {
+      patch(key, { sync: 'pending' })
+      try {
+        const res = await logSet(payload)
+        if (res.ok) {
+          patch(key, { sync: 'saved' })
+          return
+        }
+        if (!res.retryable) {
+          // Rejected outright (not signed in, not your workout). Queueing would retry
+          // forever, so surface it as unsaved rather than pretending it's safe.
+          patch(key, { sync: 'idle' })
+          return
+        }
+        throw new Error(res.error)
+      } catch {
+        await enqueue('workout_log', payload).catch(() => {})
+        patch(key, { sync: 'queued' })
+        setQueuedCount((n) => n + 1)
+      }
+    },
+    [patch],
+  )
+
+  // Drain on mount, again the moment a connection returns, and on a timer for as long as
+  // anything is still queued.
+  //
+  // The timer is not belt-and-braces. navigator.onLine only reports whether there is a
+  // network interface, not whether requests actually succeed — a gym's captive wifi is
+  // "online" and drops everything. Without a retry those sets sit in the outbox until the
+  // client happens to reopen the screen, which is precisely the case this feature exists
+  // to survive.
+  //
+  // The effect body only kicks off external work; state changes happen in the callback,
+  // and the cancel latch stops a late drain from writing into an unmounted screen.
+  // Show what's still sitting in the outbox before trying to send it. The cells were
+  // initialised from the SERVER's copy, so a set logged offline and not yet synced would
+  // otherwise render as an empty row — telling the client their set is gone at the exact
+  // moment the outbox is holding it safely.
+  useEffect(() => {
+    let cancelled = false
+    void allQueued().then((items) => {
+      if (cancelled) return
+      setCells((prev) => {
+        const next = { ...prev }
+        for (const item of items) {
+          if (item.kind !== 'workout_log') continue
+          const p = item.payload as SetPayload
+          if (p.assignmentId !== assignmentId) continue
+          const cell = next[p.clientSetId]
+          if (!cell) continue
+          next[p.clientSetId] = {
+            ...cell,
+            reps: p.reps != null ? String(p.reps) : cell.reps,
+            weightLb: p.weightKg != null ? String(kgToLb(p.weightKg)) : cell.weightLb,
+            done: p.completed,
+            sync: 'queued',
+          }
+        }
+        return next
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [assignmentId])
+
+  useEffect(() => {
+    if (!online) return
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const attempt = () => {
+      void flushOutbox().then((remaining) => {
+        if (cancelled) return
+        setQueuedCount(remaining)
+        // Only claim "saved" once the outbox is actually empty. Marking every queued cell
+        // saved after a partial drain would tell the client their set is safe on the
+        // server when it is still sitting on their phone.
+        if (remaining === 0) {
+          setCells((prev) => {
+            const next = { ...prev }
+            for (const k of Object.keys(next)) {
+              if (next[k].sync === 'queued') next[k] = { ...next[k], sync: 'saved' }
+            }
+            return next
+          })
+        } else {
+          timer = setTimeout(attempt, RETRY_MS)
+        }
+      })
+    }
+    attempt()
+
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+  }, [online])
+
+  // Push a cell's current values. Split out of commit() because a set has to be re-sent
+  // whenever it changes, not only when it is first ticked: correcting "10" to "9" after
+  // ticking is the most ordinary thing a lifter does, and before this the correction lived
+  // only in local state and vanished on reload.
+  const sendCell = useCallback(
+    (item: TemplateItemRow, setNumber: number, cell: Cell) => {
+      const key = setKey(item.id, setNumber)
+      const repsNum = cell.reps.trim() ? Number(cell.reps) : null
+      const lbNum = cell.weightLb.trim() ? Number(cell.weightLb) : null
+      void send(key, {
+        assignmentId,
+        exerciseId: item.exerciseId,
+        clientSetId: key,
+        setNumber,
+        reps: Number.isFinite(repsNum as number) ? (repsNum as number) : null,
+        weightKg: Number.isFinite(lbNum as number) ? lbToKg(lbNum as number) : null,
+        completed: true,
+      })
+    },
+    [assignmentId, send],
+  )
+
+  // Re-send an already-logged set once the user finishes editing it. On blur rather than
+  // on change, so a three-keystroke weight is one request, not three.
+  const resendIfLogged = useCallback(
+    (item: TemplateItemRow, setNumber: number) => {
+      const cell = cells[setKey(item.id, setNumber)]
+      if (cell?.done) sendCell(item, setNumber, cell)
+    },
+    [cells, sendCell],
+  )
+
+  const commit = useCallback(
+    (item: TemplateItemRow, setNumber: number, done: boolean) => {
+      const key = setKey(item.id, setNumber)
+      const cell = cells[key]
+      // Optimistic: the tick flips on the press, before any network work. Waiting for a
+      // round trip to confirm a rep count is exactly the latency that kills the feel.
+      patch(key, { done })
+      if (!done) return
+      const repsNum = cell.reps.trim() ? Number(cell.reps) : null
+      const lbNum = cell.weightLb.trim() ? Number(cell.weightLb) : null
+      void send(key, {
+        assignmentId,
+        exerciseId: item.exerciseId,
+        clientSetId: key,
+        setNumber,
+        reps: Number.isFinite(repsNum as number) ? (repsNum as number) : null,
+        weightKg: Number.isFinite(lbNum as number) ? lbToKg(lbNum as number) : null,
+        completed: true,
+      })
+    },
+    [assignmentId, cells, patch, send],
+  )
+
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">
+        This workout has no exercises yet.
+      </p>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {(!online || queuedCount > 0) && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+        >
+          <CloudArrowUpIcon className="h-4 w-4 shrink-0" aria-hidden />
+          {/* Lead with "saved on this phone" in both cases. That is the fact the client
+              needs — their work is not lost — and it stays true whether the sync succeeds
+              in one second or ten minutes. Claiming "syncing…" while a captive portal
+              silently eats every request would be a promise we can't keep. */}
+          {online
+            ? `${queuedCount} ${queuedCount === 1 ? 'set' : 'sets'} saved on this phone — syncing…`
+            : 'Offline — your sets are saved on this phone and will sync automatically.'}
+        </p>
+      )}
+
+      {items.map((item) => (
+        <section key={item.id} className="rounded-xl border border-border bg-card p-4">
+          <header className="mb-3 flex items-baseline justify-between gap-2">
+            <h3 className="min-w-0 truncate font-medium text-fg">
+              {item.groupLabel && (
+                <span className="mr-1.5 rounded bg-brand/15 px-1.5 py-0.5 text-xs text-brand">
+                  {item.groupLabel}
+                </span>
+              )}
+              {item.exerciseName}
+            </h3>
+            <span className="shrink-0 text-xs tabular-nums text-muted">
+              {item.sets} × {item.reps || '—'}
+              {item.weight ? ` · ${item.weight}` : ''}
+            </span>
+          </header>
+
+          <ul className="space-y-2">
+            {Array.from({ length: item.sets }, (_, i) => i + 1).map((n) => {
+              const key = setKey(item.id, n)
+              const cell = cells[key]
+              if (!cell) return null
+              return (
+                <li key={key} className="flex items-center gap-2">
+                  <span className="w-6 shrink-0 text-xs tabular-nums text-subtle">{n}</span>
+
+                  <label className="sr-only" htmlFor={`${key}-reps`}>
+                    {item.exerciseName} set {n} reps
+                  </label>
+                  <input
+                    id={`${key}-reps`}
+                    type="number"
+                    inputMode="numeric"
+                    disabled={readOnly}
+                    value={cell.reps}
+                    onChange={(e) => patch(key, { reps: e.target.value })}
+                    onBlur={() => resendIfLogged(item, n)}
+                    placeholder="reps"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
+                  />
+
+                  <label className="sr-only" htmlFor={`${key}-weight`}>
+                    {item.exerciseName} set {n} weight in pounds
+                  </label>
+                  <input
+                    id={`${key}-weight`}
+                    type="number"
+                    inputMode="decimal"
+                    disabled={readOnly}
+                    value={cell.weightLb}
+                    onChange={(e) => patch(key, { weightLb: e.target.value })}
+                    onBlur={() => resendIfLogged(item, n)}
+                    placeholder="lb"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    aria-pressed={cell.done}
+                    aria-label={`Mark ${item.exerciseName} set ${n} done`}
+                    onClick={() => commit(item, n, !cell.done)}
+                    className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-[transform,background-color,border-color] duration-100 ease-out active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      cell.done
+                        ? 'border-brand bg-brand text-brand-foreground'
+                        : 'border-border text-subtle hover:border-border-strong hover:text-muted'
+                    }`}
+                  >
+                    <CheckIcon className="h-5 w-5" aria-hidden />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+
+          {item.notes && <p className="mt-3 text-xs text-muted">{item.notes}</p>}
+        </section>
+      ))}
+    </div>
+  )
+}

@@ -1,30 +1,160 @@
 import { redirect } from 'next/navigation'
-import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
-import { ComingSoon } from '@/components/ui/coming-soon'
+import { createClient } from '@/lib/supabase/server'
+import {
+  getCheckIns,
+  getForms,
+  getQuestions,
+  getSchedules,
+  summariseCompliance,
+  type QuestionRow,
+} from '@/lib/check-in-data'
+import { tenantToday, type CheckInRow } from '@/lib/check-in-data'
+import { getClients } from '@/lib/scheduling-data'
+import { FormBuilder } from '@/components/check-ins/form-builder'
+import { ScheduleManager } from '@/components/check-ins/schedule-manager'
+import { CheckInList, formatDay } from '@/components/check-ins/check-in-list'
 
 export default async function CheckInsPage() {
   const ctx = await getSessionContext()
   if (!ctx?.active) redirect('/dashboard')
 
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+
+  // Fill in any dates the cron hasn't reached yet and flag overdue ones. Cheap and
+  // idempotent — the unique key on (client, form, due date) makes a re-run a no-op — so
+  // the screen is never stale even if the cron missed a night.
+  await supabase.rpc('materialize_check_ins', { _tenant: tenantId })
+
+  // Materialisation runs two weeks ahead so the cron can miss a night without leaving
+  // holes. That horizon must not leak into the UI: a check-in dated a fortnight out is not
+  // something anyone can act on today.
+  const today = await tenantToday(supabase, tenantId)
+  const actionable = (c: CheckInRow) =>
+    c.status === 'missed' || (c.status === 'pending' && c.dueOn <= today)
+
+  if (!ctx.isCoach) {
+    const checkIns = await getCheckIns(supabase, tenantId, { clientId: ctx.profileId })
+    // Oldest first: the one you're most behind on is the one to do next. (Everything else
+    // on this screen reads newest-first, which is right for history and wrong for a queue.)
+    const open = checkIns.filter(actionable).sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+    const past = checkIns.filter((c) => c.status === 'submitted' || c.status === 'reviewed')
+    const next = checkIns
+      .filter((c) => c.status === 'pending' && c.dueOn > today)
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn))[0]
+
+    return (
+      <>
+        <h1 className="text-2xl font-medium text-fg">Check-ins</h1>
+
+        <section className="mt-6">
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">To do</h2>
+          <CheckInList
+            checkIns={open}
+            showClient={false}
+            emptyMessage="Nothing due right now. Your trainer will schedule your check-ins here."
+          />
+          {/* One line, not a list — knowing the next one is coming is reassurance, not a
+              task, and rendering fourteen future rows as "to do" made it look like a
+              backlog the client was already failing. */}
+          {next && (
+            <p className="mt-3 text-sm text-muted">Next due {formatDay(next.dueOn)}.</p>
+          )}
+        </section>
+
+        {past.length > 0 && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">History</h2>
+            <CheckInList checkIns={past} showClient={false} emptyMessage="" />
+          </section>
+        )}
+      </>
+    )
+  }
+
+  const [forms, schedules, checkIns, clients] = await Promise.all([
+    getForms(supabase, tenantId),
+    getSchedules(supabase, tenantId),
+    getCheckIns(supabase, tenantId),
+    getClients(supabase, tenantId),
+  ])
+
+  const questionLists = await Promise.all(forms.map((f) => getQuestions(supabase, f.id)))
+  const questionsByForm: Record<string, QuestionRow[]> = {}
+  forms.forEach((f, i) => {
+    questionsByForm[f.id] = questionLists[i]
+  })
+
+  const needsReply = checkIns.filter((c) => c.status === 'submitted')
+  const compliance = summariseCompliance(checkIns).filter((r) => r.missed > 0)
+
   return (
     <>
       <h1 className="text-2xl font-medium text-fg">Check-ins</h1>
 
-      {ctx.isCoach ? (
-        <ComingSoon
-          icon={<ClipboardDocumentListIcon className="h-6 w-6" />}
-          title="Check-in forms and replies"
-          description="Build your own check-in form — text, numbers, scales, yes/no and photos, with no cap on questions — put it on a recurring schedule, and reply to each submission in a shared timeline."
-          meanwhile={<>You&apos;ll also get compliance at a glance: who&apos;s submitted, who&apos;s overdue.</>}
-        />
-      ) : (
-        <ComingSoon
-          icon={<ClipboardDocumentListIcon className="h-6 w-6" />}
-          title="Your check-ins"
-          description="Answer your trainer's check-in questions and add progress photos. Everything stays in one timeline with their replies, so you can look back over months of progress."
-        />
+      {needsReply.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+            Waiting on your reply
+          </h2>
+          <CheckInList checkIns={needsReply} showClient emptyMessage="" />
+        </section>
       )}
+
+      {compliance.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Overdue</h2>
+          <ul className="space-y-2">
+            {compliance.map((r) => (
+              <li
+                key={r.clientId}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3"
+              >
+                <span className="min-w-0 truncate text-sm text-fg">
+                  {r.clientName ?? 'Client'}
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-danger">
+                  {r.missed} missed
+                  <span className="ml-2 text-muted">{r.submitted} done</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Your forms</h2>
+        <FormBuilder forms={forms} questionsByForm={questionsByForm} />
+      </section>
+
+      {/* Only once a form exists — a "Schedules" heading with nothing under it is worse
+          than no heading, and there is nothing to schedule yet. */}
+      {forms.some((f) => f.isActive) && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Schedules</h2>
+          <ScheduleManager
+            forms={forms.filter((f) => f.isActive)}
+            clients={clients.map((c) => ({ id: c.client_id, name: c.name || c.email || 'Client' }))}
+            schedules={schedules}
+          />
+        </section>
+      )}
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+          Recent check-ins
+        </h2>
+        {/* Everything up to today. The scheduled-but-not-yet-due rows exist so nothing is
+            lost if the cron misses a night — they are plumbing, and listing them here
+            buried the real activity under a fortnight of placeholders. */}
+        <CheckInList
+          checkIns={checkIns.filter((c) => c.dueOn <= today)}
+          showClient
+          emptyMessage="No check-ins yet. Build a form and put it on a schedule."
+        />
+      </section>
     </>
   )
 }

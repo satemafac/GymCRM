@@ -1,0 +1,102 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { createClient } from '@/lib/supabase/server'
+import { getSessionContext } from '@/lib/auth-context'
+
+export type LogResult = { ok: true } | { ok: false; error: string; retryable: boolean }
+
+export type SetPayload = {
+  assignmentId: string
+  exerciseId: string
+  /** Client-generated idempotency key. Unique per (assignment, set) — replaying is safe. */
+  clientSetId: string
+  setNumber: number
+  reps: number | null
+  weightKg: number | null
+  completed: boolean
+}
+
+// Record one set.
+//
+// Idempotent by construction: (assignment_id, client_set_id) is unique, and the client
+// generates client_set_id before the request leaves the phone. A set logged offline,
+// queued, and replayed three times on reconnect lands exactly once — and an edit to the
+// same set overwrites rather than duplicating.
+export async function logSet(payload: SetPayload): Promise<LogResult> {
+  const ctx = await getSessionContext()
+  // A failed auth check is NOT retryable: replaying it forever would pin a dead item at
+  // the head of the outbox and block every set behind it.
+  if (!ctx?.active) return { ok: false, error: 'Sign in to log sets.', retryable: false }
+
+  if (!payload.assignmentId || !payload.exerciseId || !payload.clientSetId) {
+    return { ok: false, error: 'Incomplete set.', retryable: false }
+  }
+  if (!Number.isInteger(payload.setNumber) || payload.setNumber < 1) {
+    return { ok: false, error: 'Bad set number.', retryable: false }
+  }
+
+  const supabase = await createClient()
+
+  // RLS decides whether this caller may write to the assignment; we read it first only to
+  // get the tenant, and to turn "not yours" into a clear message rather than a policy error.
+  const { data: assignment } = await supabase
+    .from('workout_assignments')
+    .select('id, tenant_id, status')
+    .eq('id', payload.assignmentId)
+    .maybeSingle()
+  if (!assignment) return { ok: false, error: 'Workout not found.', retryable: false }
+
+  const { error } = await supabase.from('logged_sets').upsert(
+    {
+      tenant_id: assignment.tenant_id,
+      assignment_id: payload.assignmentId,
+      exercise_id: payload.exerciseId,
+      client_set_id: payload.clientSetId,
+      set_number: payload.setNumber,
+      reps: payload.reps,
+      weight_kg: payload.weightKg,
+      completed: payload.completed,
+    },
+    { onConflict: 'assignment_id,client_set_id' },
+  )
+  // Network/database faults are worth retrying; a rejected write (RLS, constraint) is not.
+  if (error) return { ok: false, error: error.message, retryable: false }
+
+  // First set logged moves the workout out of "to do" on the trainer's side.
+  if (assignment.status === 'assigned') {
+    await supabase
+      .from('workout_assignments')
+      .update({ status: 'in_progress' })
+      .eq('id', payload.assignmentId)
+  }
+
+  revalidatePath(`/dashboard/workouts/${payload.assignmentId}`)
+  return { ok: true }
+}
+
+export async function finishWorkout(
+  assignmentId: string,
+  note: string,
+): Promise<{ error?: string }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'Sign in first.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('workout_assignments')
+    .update({
+      status: 'completed',
+      completed_at: new Date().toISOString(),
+      client_note: note.trim() || null,
+    })
+    .eq('id', assignmentId)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!data || data.length === 0) return { error: 'Workout not found.' }
+
+  revalidatePath(`/dashboard/workouts/${assignmentId}`)
+  revalidatePath('/dashboard/workouts')
+  revalidatePath('/dashboard')
+  return {}
+}

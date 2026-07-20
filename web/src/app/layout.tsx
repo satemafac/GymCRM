@@ -73,48 +73,6 @@ export default function RootLayout({
             __html: `(function(){try{var w='width=device-width, initial-scale=1, viewport-fit=cover';var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}if(m.content.indexOf('viewport-fit=cover')<0){m.content=w;}}catch(e){}})();`,
           }}
         />
-        {/* Cold-launch viewport probe — diagnostic, see /dashboard/viewport-debug.
-            Samples geometry at head-parse (before first paint), at load, and after a
-            settle delay, so we can see whether the layout viewport is short at launch and
-            grows, which is what a "floating" fixed bar would mean. Only the FIRST load of
-            an app session is recorded; that's the cold launch we care about. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{
-var K='vp-probe';
-if(sessionStorage.getItem(K))return;
-var store={};
-function probe(tag){try{
-  var cs=getComputedStyle(document.documentElement);
-  var d=document.createElement('div');
-  d.style.cssText='position:fixed;bottom:0;left:0;height:0;width:0;padding-bottom:env(safe-area-inset-bottom)';
-  document.documentElement.appendChild(d);
-  var inset=getComputedStyle(d).paddingBottom;
-  d.remove();
-  var nav=document.querySelector('nav[aria-label=Main]');
-  var r=nav?nav.getBoundingClientRect():null;
-  store[tag]={
-    innerHeight:window.innerHeight,
-    outerHeight:window.outerHeight,
-    screenHeight:screen.height,
-    visualViewportH:window.visualViewport?Math.round(window.visualViewport.height):null,
-    visualViewportTop:window.visualViewport?Math.round(window.visualViewport.offsetTop):null,
-    safeAreaBottom:inset,
-    metaViewport:(document.querySelector('meta[name=viewport]')||{}).content||null,
-    standalone:(window.navigator.standalone===true)||matchMedia('(display-mode: standalone)').matches,
-    dpr:window.devicePixelRatio,
-    navBottom:r?Math.round(r.bottom):null,
-    navGapBelow:r?Math.round(window.innerHeight-r.bottom):null,
-    fromServiceWorker:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)
-  };
-  sessionStorage.setItem(K,JSON.stringify(store));
-}catch(e){}}
-probe('1-head-parse');
-addEventListener('DOMContentLoaded',function(){probe('2-dom-ready')});
-addEventListener('load',function(){probe('3-load');setTimeout(function(){probe('4-after-2s')},2000)});
-}catch(e){}})();`,
-          }}
-        />
       </head>
       {/* min-h-dvh, not min-h-full: the dynamic viewport unit tracks the real visible
           height on iOS, where 100% resolves against a layout viewport that can be inset. */}

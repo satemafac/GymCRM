@@ -1,7 +1,12 @@
 'use client'
 
 import { useActionState, useMemo, useState } from 'react'
-import { MagnifyingGlassIcon, PlusIcon, VideoCameraIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowTopRightOnSquareIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  VideoCameraIcon,
+} from '@heroicons/react/24/outline'
 import {
   createExercise,
   setExerciseVideo,
@@ -33,6 +38,22 @@ function VideoForm({ exercise, onDone }: { exercise: ExerciseRow; onDone: () => 
         />
       </div>
       <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">Save</MiniSubmit>
+      {/* Pre-filled YouTube search rather than true auto-suggest.
+          The YouTube Data API would let us list results inline, but it needs an API key,
+          and a keyed integration for what is fundamentally "open a search" is a poor trade —
+          it adds a secret to rotate, a quota to exhaust, and a failure mode, to save one
+          tap. This removes the actual friction: the trainer doesn't type the query or think
+          about what to search, just picks a video and pastes the link. */}
+      <a
+        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + ' exercise form')}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-border px-3 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
+      >
+        Find on YouTube
+        <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
       <button
         type="button"
         onClick={onDone}

@@ -88,6 +88,79 @@ export const adjustCreditsSchema = z.object({
   note: z.string().optional(),
 })
 
+// --- Phase 2: coaching core -------------------------------------------------
+
+// Reps and weight are STRINGS on purpose, and stay that way through validation: "8-10",
+// "AMRAP" and "bodyweight" are all real prescriptions a trainer writes, and coercing them
+// to numbers would throw away the intent to save a cast.
+
+export const workoutTemplateSchema = z.object({
+  name: z.string().trim().min(1, 'Give the workout a name').max(120),
+  notes: z.string().trim().max(500).optional(),
+})
+
+export const templateItemSchema = z.object({
+  templateId: z.string().uuid('Missing workout'),
+  exerciseId: z.string().uuid('Pick an exercise'),
+  sets: z.coerce.number().int().min(1, 'Sets must be at least 1').max(20, 'That is a lot of sets'),
+  reps: z.string().trim().max(40).optional(),
+  weight: z.string().trim().max(40).optional(),
+  groupLabel: z.string().trim().max(8).optional(),
+  notes: z.string().trim().max(300).optional(),
+})
+
+export const assignWorkoutSchema = z.object({
+  templateId: z.string().uuid('Pick a workout'),
+  clientId: z.string().uuid('Pick a client'),
+  // Date-only, not a datetime: a workout is assigned to a DAY, and letting a timestamp in
+  // here is how timezone bugs get planted.
+  scheduledOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date')
+    .optional(),
+})
+
+export const checkInFormSchema = z.object({
+  name: z.string().trim().min(1, 'Give the form a name').max(120),
+  description: z.string().trim().max(300).optional(),
+})
+
+export const checkInQuestionSchema = z.object({
+  formId: z.string().uuid('Missing form'),
+  prompt: z.string().trim().min(1, 'Write the question').max(300),
+  type: z.enum(['text', 'number', 'scale', 'yes_no', 'photo']),
+  required: z.boolean().default(false),
+  config: z
+    .object({
+      min: z.coerce.number().int().optional(),
+      max: z.coerce.number().int().optional(),
+      unit: z.string().trim().max(16).optional(),
+    })
+    .default({})
+    // A scale that runs backwards would render an inverted slider and store values nobody
+    // can interpret later.
+    .refine((c) => c.min == null || c.max == null || c.min < c.max, {
+      message: 'The scale must run from low to high',
+    }),
+})
+
+export const checkInScheduleSchema = z.object({
+  formId: z.string().uuid('Pick a form'),
+  clientId: z.string().uuid('Pick a client'),
+  // 0 = Sunday, matching extract(dow). Deduped so a doubled checkbox can't widen the array
+  // past what the DB expects.
+  weekdays: z
+    .array(z.coerce.number().int().min(0).max(6))
+    .min(1, 'Pick at least one day')
+    .max(7)
+    .transform((d) => [...new Set(d)].sort((a, b) => a - b)),
+})
+
+export const checkInMessageSchema = z.object({
+  checkInId: z.string().uuid('Missing check-in'),
+  body: z.string().trim().min(1, 'Write something first').max(2000),
+})
+
 export type SignInInput = z.infer<typeof signInSchema>
 export type SignUpTrainerInput = z.infer<typeof signUpTrainerSchema>
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>
@@ -98,3 +171,10 @@ export type AvailabilityBlockInput = z.infer<typeof availabilityBlockSchema>
 export type PackageInput = z.infer<typeof packageSchema>
 export type BookingRequestInput = z.infer<typeof bookingRequestSchema>
 export type AdjustCreditsInput = z.infer<typeof adjustCreditsSchema>
+export type WorkoutTemplateInput = z.infer<typeof workoutTemplateSchema>
+export type TemplateItemInput = z.infer<typeof templateItemSchema>
+export type AssignWorkoutInput = z.infer<typeof assignWorkoutSchema>
+export type CheckInFormInput = z.infer<typeof checkInFormSchema>
+export type CheckInQuestionInput = z.infer<typeof checkInQuestionSchema>
+export type CheckInScheduleInput = z.infer<typeof checkInScheduleSchema>
+export type CheckInMessageInput = z.infer<typeof checkInMessageSchema>

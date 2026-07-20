@@ -3,6 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
+import {
+  assignWorkoutSchema,
+  templateItemSchema,
+  workoutTemplateSchema,
+} from '@/lib/validators'
 import { isTenantClient } from '@/lib/check-in-data'
 
 export type ActionState = { error?: string; ok?: string } | undefined
@@ -22,14 +27,18 @@ export async function createTemplate(_prev: ActionState, formData: FormData): Pr
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
 
-  const name = String(formData.get('name') ?? '').trim()
-  if (!name) return { error: 'Give the workout a name.' }
+  const parsed = workoutTemplateSchema.safeParse({
+    name: formData.get('name'),
+    notes: formData.get('notes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { name, notes } = parsed.data
 
   const supabase = await createClient()
   const { error } = await supabase.from('workout_templates').insert({
     tenant_id: ctx.active.tenant_id,
     name,
-    notes: String(formData.get('notes') ?? '').trim() || null,
+    notes: notes || null,
     created_by: ctx.profileId,
   })
   if (error) return { error: error.message }
@@ -67,13 +76,17 @@ export async function addTemplateItem(
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
 
-  const templateId = String(formData.get('templateId') ?? '')
-  const exerciseId = String(formData.get('exerciseId') ?? '')
-  if (!templateId) return { error: 'Missing workout.' }
-  if (!exerciseId) return { error: 'Pick an exercise.' }
-
-  const sets = Number(formData.get('sets') ?? 3)
-  if (!Number.isFinite(sets) || sets < 1) return { error: 'Sets must be at least 1.' }
+  const parsed = templateItemSchema.safeParse({
+    templateId: formData.get('templateId'),
+    exerciseId: formData.get('exerciseId'),
+    sets: formData.get('sets') ?? 3,
+    reps: formData.get('reps') || undefined,
+    weight: formData.get('weight') || undefined,
+    groupLabel: formData.get('groupLabel') || undefined,
+    notes: formData.get('notes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { templateId, exerciseId, sets, reps, weight, groupLabel, notes } = parsed.data
 
   const supabase = await createClient()
   const { data: last } = await supabase
@@ -89,12 +102,12 @@ export async function addTemplateItem(
     template_id: templateId,
     exercise_id: exerciseId,
     position: (last?.position ?? -1) + 1,
-    group_label: String(formData.get('groupLabel') ?? '').trim() || null,
+    group_label: groupLabel || null,
     sets,
     // Free text on purpose: "8-10", "AMRAP" and "bodyweight" are all real prescriptions.
-    reps: String(formData.get('reps') ?? '').trim() || null,
-    weight: String(formData.get('weight') ?? '').trim() || null,
-    notes: String(formData.get('notes') ?? '').trim() || null,
+    reps: reps || null,
+    weight: weight || null,
+    notes: notes || null,
   })
   if (error) return { error: error.message }
 
@@ -179,11 +192,13 @@ export async function assignWorkout(_prev: ActionState, formData: FormData): Pro
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can assign workouts.' }
 
-  const templateId = String(formData.get('templateId') ?? '')
-  const clientId = String(formData.get('clientId') ?? '')
-  const scheduledOn = String(formData.get('scheduledOn') ?? '').trim()
-  if (!templateId) return { error: 'Pick a workout.' }
-  if (!clientId) return { error: 'Pick a client.' }
+  const parsed = assignWorkoutSchema.safeParse({
+    templateId: formData.get('templateId'),
+    clientId: formData.get('clientId'),
+    scheduledOn: formData.get('scheduledOn') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { templateId, clientId, scheduledOn } = parsed.data
 
   const supabase = await createClient()
   // The RLS policy checks that the CALLER is staff of this tenant — not that the TARGET is

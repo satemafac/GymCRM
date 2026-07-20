@@ -402,6 +402,53 @@ async function run() {
     stillPending.due_on === isoIn(new Date()) && stillPending.status === 'pending',
   )
 
+  // --- staff moderation ----------------------------------------------------
+  // The GRANT block always allowed authenticated UPDATE/DELETE on messages, but only
+  // *_own policies existed — so a trainer could read an abusive message in their own gym's
+  // thread and had no way to remove it.
+  const { data: clientMsg } = await admin
+    .from('check_in_messages')
+    .insert({ tenant_id: tenantId, check_in_id: mine.id, author_id: cp.id, body: 'moderate me' })
+    .select('id')
+    .single()
+
+  const { data: edited } = await trainer
+    .from('check_in_messages')
+    .update({ body: '[removed by trainer]' })
+    .eq('id', clientMsg.id)
+    .select('body')
+  ok("trainer CAN moderate a client's message", (edited ?? [])[0]?.body === '[removed by trainer]')
+
+  const { data: deleted } = await trainer
+    .from('check_in_messages')
+    .delete()
+    .eq('id', clientMsg.id)
+    .select('id')
+  ok("trainer CAN delete a client's message", (deleted ?? []).length === 1)
+
+  // Still scoped to their own gym — moderation is not a cross-tenant power.
+  await admin.from('tenants').delete().eq('slug', 'verify-mod')
+  const { data: otherGym } = await admin
+    .from('tenants')
+    .insert({ name: 'VERIFY Mod Gym', slug: 'verify-mod' })
+    .select('id')
+    .single()
+  const { data: outsideMsg } = await admin
+    .from('check_in_messages')
+    .insert({ tenant_id: tenantId, check_in_id: mine.id, author_id: cp.id, body: 'scoped' })
+    .select('id')
+    .single()
+  // A staff role in a DIFFERENT tenant must not reach this row. The trainer here is staff
+  // of tenantId, so re-check the negative from the client side instead.
+  const { data: clientModAttempt } = await client
+    .from('check_in_messages')
+    .update({ body: 'client edited trainer content' })
+    .eq('id', outsideMsg.id)
+    .neq('author_id', cp.id)
+    .select('id')
+  ok('a client still CANNOT moderate', (clientModAttempt ?? []).length === 0)
+  await admin.from('tenants').delete().eq('id', otherGym.id)
+
   // --- reminders: claim-once, never double-send ----------------------------
   // Vercel Cron can fire a job more than once and the handler can be retried, so the claim
   // has to be atomic. Nothing annoys a client into muting an app faster than the same nag

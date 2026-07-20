@@ -5,10 +5,15 @@ import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 import { notifyCheckInReply, notifyCheckInSubmitted } from '@/lib/notifications'
 import { isTenantClient, tenantToday, type QuestionType } from '@/lib/check-in-data'
+import {
+  checkInFormSchema,
+  checkInMessageSchema,
+  checkInQuestionSchema,
+  checkInScheduleSchema,
+} from '@/lib/validators'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
-const QUESTION_TYPES: QuestionType[] = ['text', 'number', 'scale', 'yes_no', 'photo']
 
 async function requireCoach() {
   const ctx = await getSessionContext()
@@ -28,14 +33,18 @@ export async function createForm(_prev: ActionState, formData: FormData): Promis
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can build check-in forms.' }
 
-  const name = String(formData.get('name') ?? '').trim()
-  if (!name) return { error: 'Give the form a name.' }
+  const parsed = checkInFormSchema.safeParse({
+    name: formData.get('name'),
+    description: formData.get('description') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { name, description } = parsed.data
 
   const supabase = await createClient()
   const { error } = await supabase.from('check_in_forms').insert({
     tenant_id: ctx.active.tenant_id,
     name,
-    description: String(formData.get('description') ?? '').trim() || null,
+    description: description || null,
     created_by: ctx.profileId,
   })
   if (error) return { error: error.message }
@@ -68,12 +77,23 @@ export async function addQuestion(_prev: ActionState, formData: FormData): Promi
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can build check-in forms.' }
 
-  const formId = String(formData.get('formId') ?? '')
-  const prompt = String(formData.get('prompt') ?? '').trim()
-  const type = String(formData.get('type') ?? 'text') as QuestionType
-  if (!formId) return { error: 'Missing form.' }
-  if (!prompt) return { error: 'Write the question.' }
-  if (!QUESTION_TYPES.includes(type)) return { error: 'Unknown question type.' }
+  const rawType = String(formData.get('type') ?? 'text')
+  const parsed = checkInQuestionSchema.safeParse({
+    formId: formData.get('formId'),
+    prompt: formData.get('prompt'),
+    type: rawType,
+    required: formData.get('required') === 'on',
+    // Bounds only mean anything for a scale; a unit only for a number. Sending the others
+    // would let a stray form field widen a question's config with junk.
+    config:
+      rawType === 'scale'
+        ? { min: formData.get('min') ?? 1, max: formData.get('max') ?? 10 }
+        : rawType === 'number'
+          ? { unit: formData.get('unit') || undefined }
+          : {},
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { formId, prompt, type, required, config } = parsed.data
 
   const supabase = await createClient()
   const { data: last } = await supabase
@@ -84,21 +104,13 @@ export async function addQuestion(_prev: ActionState, formData: FormData): Promi
     .limit(1)
     .maybeSingle()
 
-  // Scale questions carry their bounds; everything else ignores them.
-  const config =
-    type === 'scale'
-      ? { min: Number(formData.get('min') ?? 1) || 1, max: Number(formData.get('max') ?? 10) || 10 }
-      : type === 'number'
-        ? { unit: String(formData.get('unit') ?? '').trim() || undefined }
-        : {}
-
   const { error } = await supabase.from('check_in_questions').insert({
     tenant_id: ctx.active.tenant_id,
     form_id: formId,
     position: (last?.position ?? -1) + 1,
     prompt,
     type,
-    required: formData.get('required') === 'on',
+    required,
     config,
   })
   if (error) return { error: error.message }
@@ -133,16 +145,13 @@ export async function setSchedule(_prev: ActionState, formData: FormData): Promi
   const ctx = await requireCoach()
   if (!ctx?.active) return { error: 'Only trainers can schedule check-ins.' }
 
-  const formId = String(formData.get('formId') ?? '')
-  const clientId = String(formData.get('clientId') ?? '')
-  if (!formId) return { error: 'Pick a form.' }
-  if (!clientId) return { error: 'Pick a client.' }
-
-  const weekdays = formData
-    .getAll('weekdays')
-    .map((d) => Number(d))
-    .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-  if (weekdays.length === 0) return { error: 'Pick at least one day.' }
+  const parsedSched = checkInScheduleSchema.safeParse({
+    formId: formData.get('formId'),
+    clientId: formData.get('clientId'),
+    weekdays: formData.getAll('weekdays'),
+  })
+  if (!parsedSched.success) return { error: parsedSched.error.issues[0].message }
+  const { formId, clientId, weekdays } = parsedSched.data
 
   const supabase = await createClient()
   if (!(await isTenantClient(supabase, ctx.active.tenant_id, clientId))) {
@@ -337,10 +346,12 @@ export async function postMessage(_prev: ActionState, formData: FormData): Promi
   const ctx = await getSessionContext()
   if (!ctx?.active) return { error: 'Sign in first.' }
 
-  const checkInId = String(formData.get('checkInId') ?? '')
-  const body = String(formData.get('body') ?? '').trim()
-  if (!checkInId) return { error: 'Missing check-in.' }
-  if (!body) return { error: 'Write something first.' }
+  const parsedMsg = checkInMessageSchema.safeParse({
+    checkInId: formData.get('checkInId'),
+    body: formData.get('body'),
+  })
+  if (!parsedMsg.success) return { error: parsedMsg.error.issues[0].message }
+  const { checkInId, body } = parsedMsg.data
 
   const supabase = await createClient()
   const { data: checkIn } = await supabase

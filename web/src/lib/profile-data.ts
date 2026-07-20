@@ -16,6 +16,8 @@ export type ProfileRow = {
   trainingFrequency: string | null
   clientType: 'in_person' | 'virtual' | 'hybrid' | null
   onboardedAt: string | null
+  /** Storage object path in the private `avatars` bucket, not a URL — sign it to display. */
+  avatarPath: string | null
 }
 
 // The §3.8 intake fields other than name/goals — the health-and-context ones a trainer
@@ -45,11 +47,24 @@ function mapRow(data: Record<string, unknown>): ProfileRow {
     trainingFrequency: (data.training_frequency ?? null) as string | null,
     clientType: (data.client_type ?? null) as ProfileRow['clientType'],
     onboardedAt: (data.onboarded_at ?? null) as string | null,
+    avatarPath: (data.avatar_url ?? null) as string | null,
   }
 }
 
 const SELECT =
-  'id, full_name, email, phone, gender, birth_date, height_cm, weight_kg, goals, limitations, training_frequency, client_type, onboarded_at'
+  'id, full_name, email, phone, gender, birth_date, height_cm, weight_kg, goals, limitations, training_frequency, client_type, onboarded_at, avatar_url'
+
+// Signed URL for an avatar, or null. The bucket is private, so a stored path is useless on
+// its own — this is the only way an <img> can render one, and the link expires after the TTL.
+export async function signAvatar(
+  db: DB,
+  path: string | null,
+  ttlSeconds = 3600,
+): Promise<string | null> {
+  if (!path) return null
+  const { data } = await db.storage.from('avatars').createSignedUrl(path, ttlSeconds)
+  return data?.signedUrl ?? null
+}
 
 // RLS scopes reads: a client reads their own row (and dependents'); staff read tenant
 // members. So the same call serves the client's own profile screen and the trainer's view.

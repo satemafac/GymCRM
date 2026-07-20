@@ -249,3 +249,11 @@ export const onboardingSchema = z.object({
 })
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>
+
+// The trainer's editable business identity — the name clients see and a short "about your
+// coach" bio.
+export const businessSchema = z.object({
+  name: z.string().trim().min(2, 'Enter a business name').max(120),
+  bio: z.string().trim().max(2000).optional(),
+})
+export type BusinessInput = z.infer<typeof businessSchema>

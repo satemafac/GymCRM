@@ -5,8 +5,9 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getCheckIns, getProgress, signPhotos } from '@/lib/check-in-data'
 import { getAssignments } from '@/lib/coaching-data'
-import { getProfile } from '@/lib/profile-data'
+import { getProfile, signAvatar } from '@/lib/profile-data'
 import { ProgressView } from '@/components/check-ins/progress-view'
+import { Avatar } from '@/components/profile/avatar'
 import { IntakeCard } from '@/components/profile/intake-card'
 import { CheckInList } from '@/components/check-ins/check-in-list'
 import { AssignmentList } from '@/components/workouts/assignment-list'
@@ -33,10 +34,11 @@ export default async function ClientProgressPage({
   const profile = await getProfile(supabase, id)
   if (!profile) notFound()
 
-  const [progress, checkIns, assignments] = await Promise.all([
+  const [progress, checkIns, assignments, avatarUrl] = await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
     getAssignments(supabase, tenantId, { clientId: id, limit: 8 }),
+    signAvatar(supabase, profile.avatarPath),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -57,7 +59,10 @@ export default async function ClientProgressPage({
         Clients
       </Link>
 
-      <h1 className="mt-2 text-2xl font-medium text-fg">{name}</h1>
+      <div className="mt-2 flex items-center gap-3">
+        <Avatar url={avatarUrl} name={name} size="md" />
+        <h1 className="text-2xl font-medium text-fg">{name}</h1>
+      </div>
 
       <section className="mt-6">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Intake</h2>

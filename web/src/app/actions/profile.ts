@@ -105,3 +105,58 @@ export async function saveProfile(_prev: ActionState, formData: FormData): Promi
   revalidatePath('/dashboard')
   return { ok: 'Saved.' }
 }
+
+// --- Avatar -----------------------------------------------------------------
+
+const AVATAR_MAX = 2 * 1024 * 1024
+
+// Upload a profile picture and record its storage path.
+//
+// The path is built SERVER-SIDE from the caller's own tenant and profile — never from
+// anything the browser sent. The storage policies key off those first two segments, so
+// letting the client name its own path would hand it the authorisation decision. Stable
+// path (no random suffix) with upsert, so a new photo simply replaces the old object.
+export async function uploadAvatar(file: File): Promise<{ error?: string; ok?: boolean }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.profileId) return { error: 'Sign in first.' }
+  if (!file || file.size === 0) return { error: 'No photo selected.' }
+  if (file.size > AVATAR_MAX) return { error: 'Photo must be under 2 MB.' }
+  if (!file.type.startsWith('image/')) return { error: 'That is not an image.' }
+
+  const supabase = await createClient()
+  const path = `${ctx.active.tenant_id}/${ctx.profileId}/avatar`
+  const { error: upErr } = await supabase.storage
+    .from('avatars')
+    .upload(path, file, { upsert: true, contentType: file.type })
+  if (upErr) return { error: upErr.message }
+
+  // avatar_url holds the object PATH (the bucket is private); it's signed at render.
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: path })
+    .eq('id', ctx.profileId)
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/profile')
+  revalidatePath('/dashboard')
+  return { ok: true }
+}
+
+export async function removeAvatar(): Promise<{ error?: string; ok?: boolean }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.profileId) return { error: 'Sign in first.' }
+
+  const supabase = await createClient()
+  const path = `${ctx.active.tenant_id}/${ctx.profileId}/avatar`
+  // Clear the pointer first: even if the object delete fails, the app must stop showing it.
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: null })
+    .eq('id', ctx.profileId)
+  if (error) return { error: error.message }
+  await supabase.storage.from('avatars').remove([path])
+
+  revalidatePath('/dashboard/profile')
+  revalidatePath('/dashboard')
+  return { ok: true }
+}

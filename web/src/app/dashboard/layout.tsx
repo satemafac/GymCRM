@@ -1,6 +1,10 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowRightStartOnRectangleIcon, UserCircleIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowRightStartOnRectangleIcon,
+  BuildingStorefrontIcon,
+  UserCircleIcon,
+} from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
@@ -79,9 +83,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
               <div className="flex shrink-0 items-center gap-2">
                 <InstallPrompt />
-                {/* Client's way to their own intake. Top-right is where account access
-                    lives, and it's a client concern — a trainer has no intake to edit. */}
-                {!ctx.isCoach && (
+                {/* Top-right is where account access lives. A client edits their intake; a
+                    trainer edits the business identity clients see. */}
+                {ctx.isCoach ? (
+                  <Link
+                    href="/dashboard/business"
+                    aria-label="Business profile"
+                    title="Business profile"
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition-colors hover:border-border-strong hover:text-fg"
+                  >
+                    <BuildingStorefrontIcon className="h-5 w-5" aria-hidden />
+                  </Link>
+                ) : (
                   <Link
                     href="/dashboard/profile"
                     aria-label="Your details"

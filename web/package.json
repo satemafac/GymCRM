@@ -25,6 +25,7 @@
     "verify:grants": "node --env-file=.env.local scripts/verify-grants.mjs",
     "verify:workouts": "node --env-file=.env.local scripts/verify-workouts.mjs",
     "verify:check-ins": "node --env-file=.env.local scripts/verify-check-ins.mjs",
+    "verify:profile": "node --env-file=.env.local scripts/verify-profile.mjs",
     "verify:onboarding": "node --env-file=.env.local scripts/verify-onboarding.mjs"
   },
   "dependencies": {

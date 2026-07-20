@@ -122,3 +122,30 @@ export async function sendBookingDecisionEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+export async function sendCheckInReminderEmail(opts: {
+  to: string
+  tenantName: string
+  title: string
+  dueText: string
+  checkInId: string
+  /** Set when the check-in belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const whose = opts.forName ? `${opts.forName}'s` : 'Your'
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `${whose} ${opts.title} is due`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">${opts.title}</h2>
+       <p>${whose} check-in with ${opts.tenantName} is due <strong>${opts.dueText}</strong>.</p>
+       <p>It takes a couple of minutes, and it's what your coaching is built on — your trainer reads every one.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard/check-ins/${opts.checkInId}`, 'Open your check-in')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

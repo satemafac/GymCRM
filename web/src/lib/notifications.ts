@@ -1,5 +1,10 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { sendBookingRequestEmail, sendBookingDecisionEmail, sendPurchaseEmail } from '@/lib/email'
+import {
+  sendBookingRequestEmail,
+  sendBookingDecisionEmail,
+  sendCheckInReminderEmail,
+  sendPurchaseEmail,
+} from '@/lib/email'
 import { formatDateTime } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -281,6 +286,70 @@ export async function notifyCheckInReply(params: {
     ])
   } catch {
     // ignore
+  }
+}
+
+// Remind a client their check-in is due — in-app bell and email.
+//
+// Routed through notifyTarget so a dependent's reminder reaches their guardian's inbox
+// rather than an account with no login. Best-effort like every other notification: the
+// caller has already marked the reminder claimed, so a bounced email must not throw.
+export async function notifyCheckInDue(params: {
+  tenantId: string
+  clientId: string
+  checkInId: string
+  title: string
+  dueText: string
+}): Promise<{ emailed: boolean }> {
+  try {
+    const admin = createAdminClient()
+    const [{ data: tenant }, { data: client }, target] = await Promise.all([
+      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
+      notifyTarget(admin, params.clientId),
+    ])
+
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'check_in_due',
+        title: `${params.title} is due`,
+        body: params.dueText,
+        link: `/dashboard/check-ins/${params.checkInId}`,
+      },
+    ])
+
+    // A dependent has no inbox of their own — fall back to the guardian, addressed on
+    // their behalf so the email isn't confusing.
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'Your family member'
+    }
+    if (!to) return { emailed: false }
+
+    const res = await sendCheckInReminderEmail({
+      to,
+      tenantName: tenant?.name ?? 'your trainer',
+      title: params.title,
+      dueText: params.dueText,
+      checkInId: params.checkInId,
+      forName,
+    })
+    return { emailed: res.sent }
+  } catch {
+    return { emailed: false }
   }
 }
 

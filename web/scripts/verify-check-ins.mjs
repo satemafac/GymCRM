@@ -402,6 +402,70 @@ async function run() {
     stillPending.due_on === isoIn(new Date()) && stillPending.status === 'pending',
   )
 
+  // --- reminders: claim-once, never double-send ----------------------------
+  // Vercel Cron can fire a job more than once and the handler can be retried, so the claim
+  // has to be atomic. Nothing annoys a client into muting an app faster than the same nag
+  // three times in one morning.
+  // Its own form: (client, form, due date) is unique, and materialisation already owns
+  // today's row on the main form.
+  const { data: remForm } = await admin
+    .from('check_in_forms')
+    .insert({ tenant_id: tenantId, name: 'VERIFY Reminder Form' })
+    .select('id')
+    .single()
+  const { data: dueRow, error: dueErr } = await admin
+    .from('check_ins')
+    .insert({
+      tenant_id: tenantId,
+      form_id: remForm.id,
+      client_id: cp.id,
+      title: 'VERIFY Reminder',
+      due_on: isoIn(new Date()),
+      status: 'pending',
+    })
+    .select('id')
+    .single()
+  if (dueErr) throw dueErr
+
+  const first = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
+  const claimedIds = (first.data ?? []).map((r) => r.check_in_id)
+  ok('reminder sweep claims a check-in due today', claimedIds.includes(dueRow.id))
+
+  const second = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
+  ok(
+    'a second sweep does NOT re-claim it (no double-send)',
+    !(second.data ?? []).map((r) => r.check_in_id).includes(dueRow.id),
+  )
+
+  const { data: stampedReminder } = await admin
+    .from('check_ins')
+    .select('reminded_at')
+    .eq('id', dueRow.id)
+    .single()
+  ok('claiming stamps reminded_at', !!stampedReminder.reminded_at)
+
+  // A submitted check-in is finished business — reminding about it would be nagging
+  // someone for work they already did.
+  await admin
+    .from('check_ins')
+    .update({ status: 'submitted', reminded_at: null })
+    .eq('id', dueRow.id)
+  const third = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
+  ok(
+    'a SUBMITTED check-in is never reminded about',
+    !(third.data ?? []).map((r) => r.check_in_id).includes(dueRow.id),
+  )
+
+  // The RPC writes reminded_at, so it must not be reachable from the browser.
+  const { error: clientClaimErr } = await client.rpc('claim_due_check_in_reminders', {
+    _tenant: tenantId,
+  })
+  ok('client CANNOT run the reminder sweep', !!clientClaimErr)
+  const { error: trainerClaimErr } = await trainer.rpc('claim_due_check_in_reminders', {
+    _tenant: tenantId,
+  })
+  ok('even a trainer CANNOT run it (service-role only)', !!trainerClaimErr)
+
   // --- progress photos -----------------------------------------------------
   // Paths are <tenant>/<client>/<check-in>/<question>, and the storage policies key off
   // the first two segments. Getting that indexing wrong would expose every client's

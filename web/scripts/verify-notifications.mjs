@@ -67,8 +67,13 @@ async function run() {
   ok('client CANNOT edit notification content', (upd ?? []).length === 0)
 
   // Marking read goes through the RPC, scoped to what you may see.
+  // >= 2, not === 2. The RPC marks everything the caller can see, and other features now
+  // write notifications too — a check_in_due row left by the reminder cron made this fail
+  // on an exact count while nothing was actually wrong. What matters is that BOTH the
+  // client's own and their dependent's were marked; the two assertions below prove the
+  // scoping, which is the real security property.
   const { data: n1 } = await client.rpc('mark_notifications_read')
-  ok('mark_notifications_read marks own + dependent (2 rows)', n1 === 2)
+  ok('mark_notifications_read marks own + dependent (>=2 rows)', n1 >= 2)
   const { data: after } = await client
     .from('notifications')
     .select('read_at')

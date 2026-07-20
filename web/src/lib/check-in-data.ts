@@ -336,6 +336,102 @@ export async function signPhotos(
   )
 }
 
+export type MetricSeries = {
+  /** The question as the trainer worded it — this is the metric's name. */
+  prompt: string
+  unit: string | null
+  points: { on: string; value: number }[]
+}
+
+export type ProgressPhoto = {
+  checkInId: string
+  on: string
+  prompt: string
+  path: string
+}
+
+export type Progress = {
+  metrics: MetricSeries[]
+  photos: ProgressPhoto[]
+}
+
+// Everything a client has tracked over time, derived from their submitted check-ins.
+//
+// Deliberately NOT hard-coded to bodyweight. The trainer defines the questions, so whatever
+// numbers they decided to ask for — weight, sleep hours, resting heart rate — become
+// trends automatically. A `metric: 'bodyweight'` marker column would have meant a migration
+// AND the trainer remembering to set it; grouping by prompt costs neither and covers more.
+export async function getProgress(
+  db: DB,
+  tenantId: string,
+  clientId: string,
+): Promise<Progress> {
+  const { data: checkIns } = await db
+    .from('check_ins')
+    .select('id, due_on, status')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+    .in('status', ['submitted', 'reviewed'])
+    .order('due_on')
+
+  const rows = checkIns ?? []
+  if (rows.length === 0) return { metrics: [], photos: [] }
+
+  const dueById = new Map(rows.map((c) => [c.id as string, c.due_on as string]))
+  const { data: answers } = await db
+    .from('check_in_answers')
+    .select('check_in_id, prompt, type, number_value, photo_path, position')
+    .in(
+      'check_in_id',
+      rows.map((c) => c.id),
+    )
+    .order('position')
+
+  const byPrompt = new Map<string, MetricSeries>()
+  const photos: ProgressPhoto[] = []
+
+  for (const a of answers ?? []) {
+    const on = dueById.get(a.check_in_id as string)
+    if (!on) continue
+
+    if (a.type === 'photo' && a.photo_path) {
+      photos.push({
+        checkInId: a.check_in_id as string,
+        on,
+        prompt: a.prompt as string,
+        path: a.photo_path as string,
+      })
+      continue
+    }
+    // Scales are 1-10 opinions, not measurements — charting them beside bodyweight would
+    // imply a comparability that isn't there.
+    if (a.type !== 'number' || a.number_value === null) continue
+
+    const prompt = a.prompt as string
+    const series = byPrompt.get(prompt) ?? { prompt, unit: null, points: [] }
+    series.points.push({ on, value: Number(a.number_value) })
+    byPrompt.set(prompt, series)
+  }
+
+  // Newest photo first — the most recent one is the one anybody opens this for.
+  photos.sort((x, y) => y.on.localeCompare(x.on))
+
+  // Points MUST be sorted by date, not by the order the answers came back. The answer query
+  // is ordered by `position` (the question's place in the form), so without this a series
+  // is plotted in question order — which drew a zigzag through data that actually declined
+  // monotonically, and put the wrong values on the first/last labels. Caught by looking at
+  // the chart against known seed data; no type would have flagged it.
+  for (const m of byPrompt.values()) {
+    m.points.sort((x, y) => x.on.localeCompare(y.on))
+  }
+
+  return {
+    // A single point isn't a trend; it's a reading. Needs at least two to say anything.
+    metrics: [...byPrompt.values()].filter((m) => m.points.length >= 2),
+    photos,
+  }
+}
+
 export type ComplianceRow = {
   clientId: string
   clientName: string | null

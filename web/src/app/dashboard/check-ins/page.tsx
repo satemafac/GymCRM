@@ -4,8 +4,10 @@ import { createClient } from '@/lib/supabase/server'
 import {
   getCheckIns,
   getForms,
+  getProgress,
   getQuestionsByForm,
   getSchedules,
+  signPhotos,
   summariseCompliance,
   tenantToday,
   type CheckInRow,
@@ -14,6 +16,7 @@ import { getClients } from '@/lib/scheduling-data'
 import { FormBuilder } from '@/components/check-ins/form-builder'
 import { ScheduleManager } from '@/components/check-ins/schedule-manager'
 import { CheckInList, formatDay } from '@/components/check-ins/check-in-list'
+import { ProgressView } from '@/components/check-ins/progress-view'
 
 export default async function CheckInsPage() {
   const ctx = await getSessionContext()
@@ -40,7 +43,13 @@ export default async function CheckInsPage() {
     c.status === 'missed' || (c.status === 'pending' && c.dueOn <= today)
 
   if (!ctx.isCoach) {
-    const checkIns = await getCheckIns(supabase, tenantId, { clientId: ctx.profileId })
+    const [checkIns, progress] = await Promise.all([
+      getCheckIns(supabase, tenantId, { clientId: ctx.profileId }),
+      getProgress(supabase, tenantId, ctx.profileId),
+    ])
+    const progressPhotoUrls = Object.fromEntries(
+      await signPhotos(supabase, progress.photos.map((p) => p.path)),
+    )
     // Oldest first: the one you're most behind on is the one to do next. (Everything else
     // on this screen reads newest-first, which is right for history and wrong for a queue.)
     const open = checkIns.filter(actionable).sort((a, b) => a.dueOn.localeCompare(b.dueOn))
@@ -67,6 +76,15 @@ export default async function CheckInsPage() {
             <p className="mt-3 text-sm text-muted">Next due {formatDay(next.dueOn)}.</p>
           )}
         </section>
+
+        {(progress.metrics.length > 0 || progress.photos.length > 0) && (
+          <section className="mt-8">
+            <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+              Your progress
+            </h2>
+            <ProgressView progress={progress} photoUrls={progressPhotoUrls} />
+          </section>
+        )}
 
         {past.length > 0 && (
           <section className="mt-8">

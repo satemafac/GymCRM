@@ -143,6 +143,70 @@ export async function getLoggedSets(db: DB, assignmentId: string): Promise<Logge
   }))
 }
 
+export type LastSession = {
+  /** When they last did this movement, ISO. */
+  performedAt: string
+  /** The sets they hit, in order. */
+  sets: { reps: number | null; weightKg: number | null }[]
+}
+
+// What the client last did for each of these exercises, before the assignment they're
+// currently in.
+//
+// This is the difference between a logbook and a training app: you cannot progressively
+// overload if you can't see what you lifted last time. One query for every exercise on the
+// screen (the history index is on tenant_id, exercise_id, performed_at desc), then grouped
+// in memory — a query per exercise would be a round trip per exercise mid-workout.
+export async function getLastSessions(
+  db: DB,
+  opts: { tenantId: string; clientId: string; exerciseIds: string[]; excludeAssignmentId: string },
+): Promise<Record<string, LastSession>> {
+  const out: Record<string, LastSession> = {}
+  if (opts.exerciseIds.length === 0) return out
+
+  const { data } = await db
+    .from('logged_sets')
+    .select('exercise_id, set_number, reps, weight_kg, performed_at, assignment_id, workout_assignments!inner(client_id)')
+    .eq('tenant_id', opts.tenantId)
+    .eq('workout_assignments.client_id', opts.clientId)
+    .in('exercise_id', opts.exerciseIds)
+    .neq('assignment_id', opts.excludeAssignmentId)
+    .eq('completed', true)
+    .order('performed_at', { ascending: false })
+    .limit(400)
+
+  // Rows arrive newest-first, so the FIRST assignment seen for an exercise is that
+  // exercise's most recent session. Latch onto it and ignore every older one.
+  const sessionFor = new Map<string, string>()
+  const collected = new Map<string, { performedAt: string; sets: Map<number, { reps: number | null; weightKg: number | null }> }>()
+
+  for (const row of data ?? []) {
+    const exerciseId = row.exercise_id as string
+    const assignmentId = row.assignment_id as string
+
+    if (!sessionFor.has(exerciseId)) {
+      sessionFor.set(exerciseId, assignmentId)
+      collected.set(exerciseId, { performedAt: row.performed_at as string, sets: new Map() })
+    }
+    if (sessionFor.get(exerciseId) !== assignmentId) continue
+
+    // Keyed by set_number so the sets come back in the order they were performed, which
+    // the performed_at sort throws away.
+    collected.get(exerciseId)!.sets.set((row.set_number ?? 1) as number, {
+      reps: row.reps === null ? null : Number(row.reps),
+      weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
+    })
+  }
+
+  for (const [exerciseId, v] of collected) {
+    out[exerciseId] = {
+      performedAt: v.performedAt,
+      sets: [...v.sets.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
+    }
+  }
+  return out
+}
+
 export type AssignmentDetail = {
   id: string
   tenantId: string

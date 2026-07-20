@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
@@ -46,14 +47,19 @@ function ClientCard({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-medium text-fg">
+        {/* The name is the way in to this client's history — the roster answers "who and
+            how many credits", the detail view answers "how are they actually doing". */}
+        <Link
+          href={`/dashboard/clients/${c.client_id}`}
+          className="-mx-1 inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-fg transition-colors hover:text-brand"
+        >
           {c.name ?? c.email ?? 'Client'}
           {isDependent && (
             <span className="ml-2 rounded-full bg-card px-2 py-0.5 text-xs font-normal text-muted">
               family member
             </span>
           )}
-        </span>
+        </Link>
         <span className="text-xs tabular-nums text-muted">
           {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
           {c.locationName ? ` · ${c.locationName}` : ''}

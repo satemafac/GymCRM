@@ -4,8 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
 import { logSet, type SetPayload } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
-import type { TemplateItemRow } from '@/lib/coaching-data'
-import type { LoggedSetRow } from '@/lib/coaching-data'
+import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
 
 const LB_PER_KG = 2.2046226218
 
@@ -26,6 +25,29 @@ function kgToLb(kg: number): number {
 // second one — and a replay from the outbox must be a no-op.
 function setKey(itemId: string, setNumber: number): string {
   return `${itemId}:${setNumber}`
+}
+
+// "3 Aug · 8×135, 8×135, 6×135 lb" — dense on purpose. It's read between sets, at arm's
+// length, by someone slightly out of breath. Identical weights collapse to one mention so
+// the line stays scannable.
+function formatLast(last: LastSession): string {
+  const when = new Date(last.performedAt).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  })
+  const weights = new Set(last.sets.map((s) => s.weightKg).filter((w): w is number => w != null))
+  const oneWeight = weights.size === 1 ? kgToLb([...weights][0]) : null
+
+  const parts = last.sets.map((s) => {
+    const reps = s.reps ?? '—'
+    if (oneWeight !== null) return String(reps)
+    return s.weightKg == null ? String(reps) : `${reps}×${kgToLb(s.weightKg)}`
+  })
+
+  if (parts.length === 0) return when
+  return oneWeight !== null
+    ? `${when} · ${parts.join(', ')} @ ${oneWeight} lb`
+    : `${when} · ${parts.join(', ')} lb`
 }
 
 function subscribeOnline(onChange: () => void) {
@@ -94,11 +116,14 @@ export function WorkoutLogger({
   assignmentId,
   items,
   logged,
+  lastSessions,
   readOnly = false,
 }: {
   assignmentId: string
   items: TemplateItemRow[]
   logged: LoggedSetRow[]
+  /** Keyed by exercise id — what this client last did for that movement. */
+  lastSessions: Record<string, LastSession>
   readOnly?: boolean
 }) {
   const [cells, setCells] = useState<Cells>(() => buildInitial(items, logged))
@@ -295,19 +320,28 @@ export function WorkoutLogger({
 
       {items.map((item) => (
         <section key={item.id} className="rounded-xl border border-border bg-card p-4">
-          <header className="mb-3 flex items-baseline justify-between gap-2">
-            <h3 className="min-w-0 truncate font-medium text-fg">
-              {item.groupLabel && (
-                <span className="mr-1.5 rounded bg-brand/15 px-1.5 py-0.5 text-xs text-brand">
-                  {item.groupLabel}
-                </span>
-              )}
-              {item.exerciseName}
-            </h3>
-            <span className="shrink-0 text-xs tabular-nums text-muted">
-              {item.sets} × {item.reps || '—'}
-              {item.weight ? ` · ${item.weight}` : ''}
-            </span>
+          <header className="mb-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="min-w-0 truncate font-medium text-fg">
+                {item.groupLabel && (
+                  <span className="mr-1.5 rounded bg-brand/15 px-1.5 py-0.5 text-xs text-brand">
+                    {item.groupLabel}
+                  </span>
+                )}
+                {item.exerciseName}
+              </h3>
+              <span className="shrink-0 text-xs tabular-nums text-muted">
+                {item.sets} × {item.reps || '—'}
+                {item.weight ? ` · ${item.weight}` : ''}
+              </span>
+            </div>
+            {/* What they did last time. Without this the client is guessing at their own
+                history mid-set, and progressive overload is impossible to judge. */}
+            {lastSessions[item.exerciseId] && (
+              <p className="mt-1 text-xs tabular-nums text-subtle">
+                Last · {formatLast(lastSessions[item.exerciseId])}
+              </p>
+            )}
           </header>
 
           <ul className="space-y-2">

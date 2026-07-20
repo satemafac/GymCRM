@@ -3,7 +3,12 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
-import { getAssignment, getLoggedSets, getTemplateItems } from '@/lib/coaching-data'
+import {
+  getAssignment,
+  getLastSessions,
+  getLoggedSets,
+  getTemplateItems,
+} from '@/lib/coaching-data'
 import { WorkoutLogger } from '@/components/workouts/workout-logger'
 import { FinishWorkout } from '@/components/workouts/finish-workout'
 
@@ -23,6 +28,15 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
       : Promise.resolve([]),
     getLoggedSets(supabase, id),
   ])
+
+  // What this client last did for each movement on the sheet. Excludes the current
+  // assignment so "last" never means "the set you just logged ten seconds ago".
+  const lastSessions = await getLastSessions(supabase, {
+    tenantId: assignment.tenantId,
+    clientId: assignment.clientId,
+    exerciseIds: [...new Set(items.map((i) => i.exerciseId))],
+    excludeAssignmentId: id,
+  })
 
   // The trainer reviews; the person who owns the workout logs it.
   const canLog = !ctx.isCoach
@@ -55,6 +69,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           assignmentId={assignment.id}
           items={items}
           logged={logged}
+          lastSessions={lastSessions}
           readOnly={!canLog || done}
         />
       </div>

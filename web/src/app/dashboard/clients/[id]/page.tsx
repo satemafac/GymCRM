@@ -1,0 +1,84 @@
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { getSessionContext } from '@/lib/auth-context'
+import { createClient } from '@/lib/supabase/server'
+import { getCheckIns, getProgress, signPhotos } from '@/lib/check-in-data'
+import { getAssignments } from '@/lib/coaching-data'
+import { ProgressView } from '@/components/check-ins/progress-view'
+import { CheckInList } from '@/components/check-ins/check-in-list'
+import { AssignmentList } from '@/components/workouts/assignment-list'
+
+// One client, over time — the trainer's answer to "how is she actually doing?".
+//
+// The roster shows a snapshot (credits, location); this shows the trend, which is what a
+// coaching conversation is built on.
+export default async function ClientProgressPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  const ctx = await getSessionContext()
+  if (!ctx?.active) redirect('/dashboard')
+  // Staff-only. A client reaching this URL for someone else gets nothing back from RLS
+  // anyway, but failing here is clearer than rendering an empty shell.
+  if (!ctx.isCoach) redirect('/dashboard')
+
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('id, full_name, email')
+    .eq('id', id)
+    .maybeSingle()
+  if (!profile) notFound()
+
+  const [progress, checkIns, assignments] = await Promise.all([
+    getProgress(supabase, tenantId, id),
+    getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
+    getAssignments(supabase, tenantId, { clientId: id, limit: 8 }),
+  ])
+  const photoUrls = Object.fromEntries(
+    await signPhotos(
+      supabase,
+      progress.photos.map((p) => p.path),
+    ),
+  )
+
+  const name = profile.full_name || profile.email || 'Client'
+
+  return (
+    <>
+      <Link
+        href="/dashboard/clients"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted transition-colors hover:text-fg"
+      >
+        <ArrowLeftIcon className="h-4 w-4" aria-hidden />
+        Clients
+      </Link>
+
+      <h1 className="mt-2 text-2xl font-medium text-fg">{name}</h1>
+
+      <section className="mt-6">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Progress</h2>
+        <ProgressView progress={progress} photoUrls={photoUrls} />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+          Recent check-ins
+        </h2>
+        <CheckInList checkIns={checkIns} showClient={false} emptyMessage="No check-ins yet." />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+          Recent workouts
+        </h2>
+        <AssignmentList assignments={assignments} showClient={false} />
+      </section>
+    </>
+  )
+}

@@ -50,6 +50,8 @@ export const profiles = pgTable('profiles', {
   limitations: text('limitations'),
   trainingFrequency: text('training_frequency'),
   clientType: clientType('client_type'),
+  // Stamped once the client has been through onboarding; null gates them into the flow.
+  onboardedAt: timestamp('onboarded_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
@@ -58,6 +60,8 @@ export const tenants = pgTable('tenants', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
+  // Short "about your coach" blurb, editable on the business-profile screen.
+  bio: text('bio'),
   branding: jsonb('branding').notNull().default({ theme: 'dark' }),
   locations: jsonb('locations').notNull().default([]),
   policies: jsonb('policies').notNull().default({}),
@@ -397,7 +401,27 @@ export const notifications = pgTable(
   (t) => [index('notifications_recipient_idx').on(t.tenantId, t.recipientId, t.createdAt)],
 )
 
+// Web-push subscriptions — one row per browser/device. User-owned (created and deleted by
+// the client), unlike notifications; sends read these with the service role.
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('push_subscriptions_profile_idx').on(t.profileId)],
+)
+
 export type Notification = typeof notifications.$inferSelect
+export type PushSubscription = typeof pushSubscriptions.$inferSelect
 
 export type Location = typeof locations.$inferSelect
 export type AvailabilityRule = typeof availabilityRules.$inferSelect
@@ -637,6 +661,9 @@ export const checkIns = pgTable(
     status: checkInStatus('status').notNull().default('pending'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    // Set when the reminder cron has nudged this one — the idempotency key that stops a
+    // re-fired job double-sending.
+    remindedAt: timestamp('reminded_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

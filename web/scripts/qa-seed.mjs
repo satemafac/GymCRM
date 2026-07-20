@@ -1,0 +1,284 @@
+// QA sandbox: stand up (or tear down) an ISOLATED tenant with enough representative data to
+// run every Phase 2 flow end-to-end — book → approve → log a workout → submit a check-in →
+// reply → upload a photo → enable push. Safe to run against production: everything lives
+// under its own `qa-sandbox` tenant and `qa-*@untapped.dev` logins, so it never touches the
+// real studio, and `--teardown` removes all of it.
+//
+//   Local:  node --env-file=.env.local scripts/qa-seed.mjs
+//           node --env-file=.env.local scripts/qa-seed.mjs --teardown
+//   Prod:   point SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY at the hosted project, then run
+//           the same commands (e.g. with an .env.production the CLI loads).
+//
+// Requires SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY (or
+// SUPABASE_SECRET_KEY). Uses the service role, which bypasses RLS — this is a fixture tool.
+
+import { createClient } from '@supabase/supabase-js'
+
+const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
+if (!url || !serviceKey) {
+  throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY)')
+}
+
+const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
+
+const SLUG = 'qa-sandbox'
+const PASSWORD = 'qa-sandbox-2026'
+const TRAINER_EMAIL = 'qa-trainer@untapped.dev'
+const CLIENT_EMAIL = 'qa-client@untapped.dev'
+const teardown = process.argv.includes('--teardown')
+
+const iso = (d) => d.toISOString()
+const today = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+async function findUserId(email) {
+  // listUsers is paginated; the QA project is tiny, but page a couple times to be safe.
+  for (let page = 1; page <= 5; page++) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+    const hit = data.users.find((u) => u.email === email)
+    if (hit) return hit.id
+    if (data.users.length < 200) break
+  }
+  return null
+}
+
+async function ensureUser(email, fullName) {
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: PASSWORD,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  })
+  if (error) {
+    if (error.message.toLowerCase().includes('already')) {
+      const id = await findUserId(email)
+      if (id) return id
+    }
+    throw error
+  }
+  return data.user.id
+}
+
+async function doTeardown() {
+  console.log('Tearing down QA sandbox…')
+  const { data: tenant } = await admin.from('tenants').select('id').eq('slug', SLUG).maybeSingle()
+  if (tenant) {
+    // Best-effort storage cleanup first — objects aren't FK'd to the tenant, so a tenant
+    // delete would otherwise orphan them.
+    for (const bucket of ['avatars', 'check-in-photos']) {
+      const { data: objs } = await admin.storage.from(bucket).list(tenant.id, { limit: 1000 })
+      // list() is shallow; walk one level (tenant/<profile>/…) which is how we key paths.
+      const paths = []
+      for (const entry of objs ?? []) {
+        const { data: sub } = await admin.storage.from(bucket).list(`${tenant.id}/${entry.name}`, { limit: 1000 })
+        for (const f of sub ?? []) paths.push(`${tenant.id}/${entry.name}/${f.name}`)
+      }
+      if (paths.length) await admin.storage.from(bucket).remove(paths)
+    }
+    await admin.from('tenants').delete().eq('id', tenant.id) // cascades members/bookings/etc.
+    console.log(`  ✓ removed tenant ${SLUG} (${tenant.id})`)
+  }
+  for (const email of [TRAINER_EMAIL, CLIENT_EMAIL]) {
+    const id = await findUserId(email)
+    if (id) {
+      await admin.auth.admin.deleteUser(id) // cascades the profiles row
+      console.log(`  ✓ removed ${email}`)
+    }
+  }
+  console.log('QA sandbox removed.')
+}
+
+async function doSeed() {
+  console.log('Seeding QA sandbox…')
+
+  const trainerId = await ensureUser(TRAINER_EMAIL, 'QA Trainer')
+  const clientId = await ensureUser(CLIENT_EMAIL, 'QA Client')
+
+  const { data: tenant, error: tErr } = await admin
+    .from('tenants')
+    .upsert(
+      {
+        name: 'QA Sandbox Studio',
+        slug: SLUG,
+        bio: 'Throwaway tenant for end-to-end verification. Safe to delete.',
+        branding: { theme: 'dark' },
+        policies: { cancellation_window_hours: 24 },
+      },
+      { onConflict: 'slug' },
+    )
+    .select()
+    .single()
+  if (tErr) throw tErr
+  const tenantId = tenant.id
+
+  await admin
+    .from('tenant_members')
+    .upsert(
+      [
+        { tenant_id: tenantId, user_id: trainerId, role: 'owner', status: 'active' },
+        { tenant_id: tenantId, user_id: clientId, role: 'client', status: 'active' },
+      ],
+      { onConflict: 'tenant_id,user_id' },
+    )
+    .throwOnError()
+  // Onboard the client so they land straight on the dashboard; onboarding itself is tested
+  // separately via a fresh invite (see docs/prod-verification.md).
+  await admin
+    .from('profiles')
+    .update({
+      client_type: 'hybrid',
+      goals: 'Verification run — build strength',
+      limitations: 'None',
+      training_frequency: '3x/week',
+      height_cm: 175,
+      weight_kg: 72,
+      onboarded_at: iso(new Date()),
+    })
+    .eq('id', clientId)
+
+  // Wipe this tenant's transactional data so every run produces one clean, known state —
+  // and, importantly, re-stamps the "due today" / "scheduled today" dates to the current day
+  // rather than leaving a stale check-in from a run days ago. Everything here is tenant-scoped
+  // and cascades where it needs to (a form deletes its questions + schedule; a template its
+  // items). check_ins reference form/schedule as SET NULL, so they're cleared explicitly.
+  await admin.from('check_ins').delete().eq('tenant_id', tenantId)
+  await admin.from('workout_assignments').delete().eq('tenant_id', tenantId)
+  await admin.from('workout_templates').delete().eq('tenant_id', tenantId)
+  await admin.from('check_in_forms').delete().eq('tenant_id', tenantId)
+  await admin.from('availability_rules').delete().eq('tenant_id', tenantId)
+  // Reset credits to a known 5 rather than granting another 5 on top each run.
+  await admin.from('credit_ledger').delete().eq('tenant_id', tenantId)
+  await admin.from('credit_balances').delete().eq('tenant_id', tenantId)
+
+  // Location + availability every weekday, so a bookable slot always exists.
+  const { data: location } = await admin
+    .from('locations')
+    .upsert(
+      { tenant_id: tenantId, name: 'QA Studio', slug: 'qa-studio', timezone: 'America/New_York' },
+      { onConflict: 'tenant_id,slug' },
+    )
+    .select()
+    .single()
+  await admin
+    .from('availability_rules')
+    .insert(
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        tenant_id: tenantId,
+        location_id: location.id,
+        trainer_id: trainerId,
+        weekday,
+        start_time: '06:00',
+        end_time: '20:00',
+        slot_minutes: 60,
+      })),
+    )
+    .throwOnError()
+
+  // Credits so the client can actually request bookings (no live Stripe needed).
+  await admin
+    .rpc('grant_credits', {
+      _tenant: tenantId,
+      _client: clientId,
+      _amount: 5,
+      _type: 'purchase',
+      _note: 'QA sandbox grant',
+    })
+    .throwOnError()
+
+  // Exercises → template → assignment for today, so there's a workout to log actuals against.
+  const { data: ex } = await admin
+    .from('exercises')
+    .upsert(
+      [
+        { tenant_id: tenantId, name: 'Back Squat', category: 'Legs' },
+        { tenant_id: tenantId, name: 'Bench Press', category: 'Chest' },
+      ],
+      { onConflict: 'tenant_id,name,category' },
+    )
+    .select()
+  const { data: template } = await admin
+    .from('workout_templates')
+    .insert({ tenant_id: tenantId, name: 'QA Full Body A', created_by: trainerId })
+    .select()
+    .single()
+  await admin
+    .from('workout_template_items')
+    .insert(
+      (ex ?? []).map((e, i) => ({
+        tenant_id: tenantId,
+        template_id: template.id,
+        exercise_id: e.id,
+        position: i,
+        sets: 3,
+        reps: '8-10',
+        rest_seconds: 90,
+      })),
+    )
+    .throwOnError()
+  await admin
+    .from('workout_assignments')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      template_id: template.id,
+      title: 'QA Full Body A',
+      scheduled_on: today(),
+      status: 'assigned',
+    })
+    .throwOnError()
+
+  // Check-in form + questions + a due check-in for today, so the client can submit one and
+  // the trainer can reply.
+  const { data: form } = await admin
+    .from('check_in_forms')
+    .insert({ tenant_id: tenantId, name: 'QA Weekly Check-in', created_by: trainerId })
+    .select()
+    .single()
+    .throwOnError()
+  // Every row carries the SAME keys: a heterogeneous bulk insert makes PostgREST send an
+  // explicit NULL for any key a row omits (not the column default), which would trip the
+  // NOT NULL on `required`.
+  await admin
+    .from('check_in_questions')
+    .insert([
+      { tenant_id: tenantId, form_id: form.id, position: 0, prompt: 'How was your week?', type: 'scale', required: true, config: { min: 1, max: 10 } },
+      { tenant_id: tenantId, form_id: form.id, position: 1, prompt: 'Anything I should know?', type: 'text', required: false, config: {} },
+      { tenant_id: tenantId, form_id: form.id, position: 2, prompt: 'Front progress photo', type: 'photo', required: false, config: {} },
+    ])
+    .throwOnError()
+  await admin
+    .from('check_in_schedules')
+    .upsert(
+      { tenant_id: tenantId, form_id: form.id, client_id: clientId, starts_on: today() },
+      { onConflict: 'form_id,client_id' },
+    )
+    .throwOnError()
+  // A concrete due check-in for today (deterministic — doesn't depend on cadence math).
+  await admin
+    .from('check_ins')
+    .insert({
+      tenant_id: tenantId,
+      form_id: form.id,
+      client_id: clientId,
+      title: 'QA Weekly Check-in',
+      due_on: today(),
+      status: 'pending',
+    })
+    .throwOnError()
+
+  console.log(`\n✓ QA sandbox ready — tenant ${SLUG} (${tenantId})`)
+  console.log('  Trainer:  ' + TRAINER_EMAIL + '  /  ' + PASSWORD)
+  console.log('  Client:   ' + CLIENT_EMAIL + '  /  ' + PASSWORD)
+  console.log('  Seeded: 5 credits · all-week availability · 1 workout (today) · 1 due check-in (today)')
+  console.log('  Follow docs/prod-verification.md, then run with --teardown to remove it all.')
+}
+
+;(teardown ? doTeardown() : doSeed())
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })

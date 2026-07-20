@@ -5,6 +5,7 @@ import {
   sendCheckInReminderEmail,
   sendPurchaseEmail,
 } from '@/lib/email'
+import { sendPushToRecipients } from '@/lib/push'
 import { formatDateTime } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -42,11 +43,31 @@ type NotificationRow = {
   booking_id?: string | null
 }
 
-// Write in-app notifications. Service-role: the table has no write policies, because
-// content is server-authored. Best-effort like the emails beside it.
+// Write in-app notifications, and fan the same content out as web push to whichever of the
+// recipients' devices have subscribed. Service-role: the notifications table has no write
+// policies, because content is server-authored. Best-effort like the emails beside it — a
+// push failure must never keep the bell from getting its row, so the send is fire-and-swallow.
 async function pushInApp(admin: Admin, rows: NotificationRow[]): Promise<void> {
   if (rows.length === 0) return
   await admin.from('notifications').insert(rows.map((r) => ({ link: '/dashboard', ...r })))
+
+  try {
+    await sendPushToRecipients(
+      admin,
+      rows.map((r) => ({
+        recipient_id: r.recipient_id,
+        payload: {
+          title: r.title,
+          body: r.body,
+          link: r.link ?? '/dashboard',
+          // Collapse repeats about the same kind of event into one OS notification.
+          tag: r.type,
+        },
+      })),
+    )
+  } catch {
+    // Push is a side channel; the in-app row above is the source of truth.
+  }
 }
 
 // Who actually sees a client's notification. A dependent has no login, so anything

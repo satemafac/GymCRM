@@ -489,6 +489,48 @@ async function run() {
     ok('client CAN still submit', (submittedOk ?? [])[0]?.status === 'submitted')
   }
 
+  // --- tenant_id on child rows is derived, not trusted ---------------------
+  // The write policies authorise via the PARENT row and never constrain tenant_id, so a
+  // client could stamp their own answer with another real gym's tenant id — which then
+  // satisfies that gym's staff policies. tenant_id is now set from the parent by a trigger.
+  await admin.from('tenants').delete().eq('slug', 'verify-victim')
+  const { data: victim } = await admin
+    .from('tenants')
+    .insert({ name: 'VERIFY Victim Gym', slug: 'verify-victim' })
+    .select('id')
+    .single()
+
+  const { data: stamped } = await client
+    .from('check_in_answers')
+    .upsert(
+      {
+        tenant_id: victim.id,
+        check_in_id: mine.id,
+        question_id: q2.id,
+        prompt: 'Bodyweight',
+        type: 'number',
+        position: 1,
+        number_value: 180,
+      },
+      { onConflict: 'check_in_id,question_id' },
+    )
+    .select('tenant_id')
+  ok(
+    'answer tenant_id is derived from its check-in, not the client',
+    (stamped ?? [])[0]?.tenant_id === tenantId,
+  )
+
+  const { data: stampedMsg } = await client
+    .from('check_in_messages')
+    .insert({ tenant_id: victim.id, check_in_id: mine.id, author_id: cp.id, body: 'tenant probe' })
+    .select('tenant_id')
+  ok(
+    'message tenant_id is derived from its check-in',
+    (stampedMsg ?? [])[0]?.tenant_id === tenantId,
+  )
+
+  await admin.from('tenants').delete().eq('id', victim.id)
+
   // --- a missed check-in cannot be laundered clean -------------------------
   // The first guard allowed any status in (pending, submitted), so a client could walk
   // missed -> pending -> submitted. The sweep only reverts 'pending', so that rewrote the

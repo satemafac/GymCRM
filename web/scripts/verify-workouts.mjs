@@ -161,6 +161,29 @@ async function run() {
     .eq('assignment_id', assignment.id)
   ok("trainer CAN read their client's log", (trainerSees ?? []).length === 1)
 
+  // tenant_id is derived from the parent assignment, not taken from the request. The write
+  // policy authorises via the assignment and never constrains this column, so without the
+  // trigger a client could stamp their set with another real gym's id — which then
+  // satisfies that gym's staff policies.
+  await admin.from('tenants').delete().eq('slug', 'verify-victim-w')
+  const { data: victim } = await admin
+    .from('tenants')
+    .insert({ name: 'VERIFY Victim W', slug: 'verify-victim-w' })
+    .select('id')
+    .single()
+  const { data: stamped } = await client
+    .from('logged_sets')
+    .upsert(
+      { ...setRow(2, 8), tenant_id: victim.id },
+      { onConflict: 'assignment_id,client_set_id' },
+    )
+    .select('tenant_id')
+  ok(
+    'logged set tenant_id is derived from its assignment, not the client',
+    (stamped ?? [])[0]?.tenant_id === tenantId,
+  )
+  await admin.from('tenants').delete().eq('id', victim.id)
+
   // --- another client's workout is untouchable -----------------------------
   const { data: otherProfile, error: otherProfileErr } = await admin
     .from('profiles')

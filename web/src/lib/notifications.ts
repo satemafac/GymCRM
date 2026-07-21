@@ -6,11 +6,11 @@ import {
   sendPurchaseEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
-// revisit if tenants span timezones.
-const DEFAULT_TZ = 'America/New_York'
+// revisit if tenants span timezones. Single source of truth in lib/utils.
+const DEFAULT_TZ = STUDIO_TIME_ZONE
 
 type Admin = ReturnType<typeof createAdminClient>
 

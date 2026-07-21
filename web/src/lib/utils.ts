@@ -15,8 +15,18 @@ export function slugify(input: string): string {
     .slice(0, 48)
 }
 
-// Human-friendly datetime, e.g. "Fri, Jul 10, 9:00 AM". Optionally in a location tz.
-export function formatDateTime(iso: string, timeZone?: string): string {
+// The studio's timezone. Every scheduling surface in the app already assumes Eastern
+// (check-in-data, slots, scheduling-data, validators all default to it); this is the shared
+// client-safe constant for that assumption. Revisit when tenants span timezones.
+export const STUDIO_TIME_ZONE = 'America/New_York'
+
+// Human-friendly datetime, e.g. "Fri, Jul 10, 9:00 AM". Defaults to the studio timezone —
+// NOT the runtime's. Without a pinned zone, a server component renders the time in Vercel's
+// UTC while the browser renders it in the viewer's local zone: the wall-clock time is wrong
+// on the server (a 6:30 PM ET session showed as 10:30 PM), and in a client component the two
+// renders disagree and React throws a hydration mismatch (#418). Pass an explicit zone (e.g.
+// a location's) to override.
+export function formatDateTime(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',
     month: 'short',

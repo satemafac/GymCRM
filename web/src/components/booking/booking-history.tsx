@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
+import { cn, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 type Booking = {
   id: string
@@ -10,13 +10,29 @@ type Booking = {
   locationName?: string | null
 }
 
-const dayKey = (iso: string) => new Date(iso).toDateString()
+// All three pin the studio timezone. This is a client component, so anything time-derived
+// must format identically on the server (Vercel UTC) and in the browser (Eastern), or React
+// throws a hydration mismatch (#418) — grouping by an unpinned day boundary desyncs too.
+const dayKey = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: STUDIO_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso))
 const dateLabel = (iso: string) =>
-  new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(
-    new Date(iso),
-  )
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: STUDIO_TIME_ZONE,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(iso))
 const timeLabel = (iso: string) =>
-  new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso))
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: STUDIO_TIME_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso))
 
 function StatusBadge({ status }: { status: string }) {
   const tone =

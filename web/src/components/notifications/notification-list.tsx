@@ -13,7 +13,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { clearNotifications, markNotificationsRead } from '@/app/actions/notifications'
-import { cn } from '@/lib/utils'
+import { cn, STUDIO_TIME_ZONE } from '@/lib/utils'
 import type { NotificationRow } from '@/lib/scheduling-data'
 
 // Relative time, coarse on purpose — "3h" reads better than a timestamp in a feed.
@@ -27,7 +27,11 @@ function ago(iso: string): string {
   const days = Math.floor(hours / 24)
   return days < 7
     ? `${days}d`
-    : new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : new Date(iso).toLocaleDateString('en-US', {
+        timeZone: STUDIO_TIME_ZONE,
+        month: 'short',
+        day: 'numeric',
+      })
 }
 
 // An icon per kind so the feed is scannable without reading every line. Prefix-matched so a

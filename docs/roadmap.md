@@ -115,6 +115,10 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 ### 4.10 Multi-tenant / white-label platform (P2)
 - Self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing, tenant admin. The SaaS play (see §8.4).
 
+### 4.11 AI assistant — "Coach Copilot" (P2, planned/deferred)
+- Natural-language assistant over the app for **both** audiences on one shared tool registry: a client assistant (book / log / check-in by text or voice) and a trainer copilot (draft check-in replies, compliance summaries, assign/schedule). Reuses the existing RLS-guarded server actions as typed tools — zero new business logic — with **confirmation-gated writes** (model proposes, human confirms) and **zero-data-retention** model access. Reviewed + approved 2026-07-20, deferred to post-MVP. Full design: [designs/ai-assistant.md](designs/ai-assistant.md).
+- **Edge:** no sub-$100 coaching tool has a natural-language agent that actually *does* the booking/logging/replying; and the tool-registry design is **MCP-ready**, so external agents can drive the business.
+
 ---
 
 ## 5. Phased development plan
@@ -149,6 +153,11 @@ Timeline assumes the part-time build cadence (~$300/mo engagement, ~$4–5K tota
 **Goal:** deepen the product and open the SaaS opportunity.
 - Nutrition + macro lookup; **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin); two-way Google Calendar sync; advanced analytics.
 **Business capability unlocked:** recurring revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
+
+### Phase 5 — AI assistant ("Coach Copilot") · post-launch → *future-proofing*
+**Goal:** a natural-language assistant that acts on the app, for both clients and the trainer, without re-implementing any business logic.
+- Reviewed + approved 2026-07-20; **deferred to post-MVP** (a differentiator, not an MVP blocker; sequenced after Phases 0–2, independent of Phase 3/4). Wraps the existing RLS-guarded server actions as typed tools; **confirmation-gated writes** (the model proposes, the human confirms the exact effect + credit cost); **zero-data-retention** model access via Vercel AI Gateway. Client assistant (book / log / check-in by text or voice) + trainer copilot (draft check-in replies, compliance summaries, assign/schedule). Full design: [designs/ai-assistant.md](designs/ai-assistant.md).
+**Business capability unlocked:** the operational load of a solo trainer drops (draft replies, progress synthesis, at-risk triage) so one person serves more clients at the same quality; and the app becomes AI-native, defensible, and MCP-ready (external agents can drive the business).
 
 ---
 
@@ -260,5 +269,6 @@ Full open-question list lives in [PRD §6](PRD.md); design questions in [UX note
 | 2 | Coaching core | ~3–4 wk | Sep–early Oct 2026 | My PT Hub | Online/hybrid coaching (**MVP**) |
 | 3 | Growth | ~2–3 wk | Oct 2026 | — | Acquisition funnel + mass comms |
 | 4 | Scale | post-launch | late 2026+ | — | Nutrition + multi-tenant SaaS |
+| 5 | AI assistant (Coach Copilot) | post-launch | 2026+ (deferred) | — | Natural-language actions; AI-native, MCP-ready |
 
-**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the meeting asked for ships by Phase 3; the SaaS upside is Phase 4.
+**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the meeting asked for ships by Phase 3; the SaaS upside is Phase 4; the AI assistant (Phase 5) is a reviewed-and-approved post-MVP bet.

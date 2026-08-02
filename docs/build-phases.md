@@ -66,6 +66,22 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 - Multi-tenant GA: self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing ($39–49/mo flat benchmark; branded-PWA tier $79–99/mo), tenant admin
 - Whatever the first month of real usage demands
 
+## Phase 5 — AI assistant ("Coach Copilot") · post-launch → *the future-proofing bet* — **planned 2026-07-20, deferred to post-MVP**
+
+Reviewed (CEO/eng/design) and approved as a blueprint on 2026-07-20; **implementation deferred until after MVP launch** — it's a differentiator, not an MVP blocker, and sits after Phases 0–2 independent of the Phase 3/4 ordering. Full design: [designs/ai-assistant.md](designs/ai-assistant.md).
+
+A natural-language assistant for **both** audiences on one shared tool registry: a **client assistant** ("book me Thursday at 6", "log 3×10 at 135", "did I check in?") and a **trainer copilot** ("draft a reply to Atem's check-in", "who's slipping on compliance", "assign my Upper Body to the 3 I saw today"). The architecture is the point: it re-implements zero business logic — it wraps the ~40 existing RLS-guarded server actions + RPCs as typed tools, so every capability the app already has (and every one it gains) becomes an assistant capability for free.
+
+- **Tools = existing actions.** Zod schemas reused from `validators.ts`; each tool calls an existing action/data-loader. Runs under the user's own RLS-scoped Supabase client (never the service-role admin client), so a prompt injection can't cross tenant/client boundaries — the DB rejects it.
+- **Confirmation-gated writes.** The model can only *propose* a write (`propose_*` tool → `ConfirmDialog` showing the exact effect + credit cost); the human taps Confirm, which invokes the real audited action. Reads run inline.
+- **Zero-data-retention** via Vercel AI Gateway (latest capable Claude) — health-adjacent client data processed transiently, with a one-line client-privacy disclosure.
+- **Placement (hybrid, sequenced):** client 5th bottom tab + trainer header button → `/dashboard/assistant`; plus a "Draft reply" contextual entry on the check-in thread. (Trainer nav is at its hard 6-tab ceiling.)
+- **New schema:** `assistant_threads`, `assistant_messages`, `assistant_tool_calls` (audit) with RLS own-access + explicit grants.
+- **Prereq:** the user sets `AI_GATEWAY_API_KEY` (server-only). Streaming route needs `runtime='nodejs'` + explicit `maxDuration`, excluded from the Serwist service worker (it buffers SSE).
+- **Later within the initiative:** proactive nudges, voice input, multimodal (photo→log), and exposing the tool registry as an **MCP server** so external agents can drive the app.
+
+**Exit criteria:** a client books a session and logs a workout by natural language (each gated by an explicit confirm), and the trainer drafts a check-in reply from the thread — all under RLS, with `verify:assistant` proving no tool crosses tenant/client boundaries and an adversarial prompt-injection test proving injected text can't trigger an unconfirmed write.
+
 ---
 
 ## Standing risks & mitigations

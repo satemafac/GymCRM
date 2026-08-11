@@ -43,8 +43,12 @@ async function run() {
     .single()
   const tenantId = t.id
 
-  // Make sure the library is seeded (the RPC is what the trainer's button calls).
-  await admin.rpc('seed_exercise_library', { _tenant: tenantId })
+  // Seed as the TRAINER, not the service role: seed_exercise_library gates on
+  // has_tenant_role(auth.uid()), which is null for service_role, so an admin call raises
+  // 'not allowed' and would leave the suite asserting against whatever happened to be in
+  // the database already.
+  const { error: seedErr } = await trainer.rpc('seed_exercise_library', { _tenant: tenantId })
+  if (seedErr) throw new Error(`could not seed library: ${seedErr.message}`)
 
   // --- the seeded library carries anatomy ------------------------------------
   const { data: seeded } = await admin
@@ -66,6 +70,21 @@ async function run() {
     (e.primary_muscles ?? []).some((m) => (e.secondary_muscles ?? []).includes(m)),
   )
   ok('no exercise lists a muscle as both primary and secondary', overlapping.length === 0)
+
+  // The trainer's sheet lists a few movements under two categories (e.g. Renegade row is
+  // both Upper Body and Stability). Same movement, so the anatomy must match — they drifted
+  // apart in the first mapping pass and nothing but this check would have caught it.
+  const byName = new Map()
+  for (const e of seeded ?? []) {
+    const key = `${(e.primary_muscles ?? []).join(',')}|${(e.secondary_muscles ?? []).join(',')}`
+    if (!byName.has(e.name)) byName.set(e.name, new Set())
+    byName.get(e.name).add(key)
+  }
+  const divergent = [...byName.entries()].filter(([, keys]) => keys.size > 1).map(([n]) => n)
+  ok(
+    `an exercise in two categories maps identically${divergent.length ? ` (${divergent.join(', ')})` : ''}`,
+    divergent.length === 0,
+  )
 
   // --- the constraint keeps the DB and lib/muscles.ts in sync ----------------
   const { error: junkErr } = await admin

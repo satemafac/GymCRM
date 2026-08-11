@@ -82,11 +82,13 @@ export async function addTemplateItem(
     sets: formData.get('sets') ?? 3,
     reps: formData.get('reps') || undefined,
     weight: formData.get('weight') || undefined,
+    restSeconds: formData.get('restSeconds') || undefined,
     groupLabel: formData.get('groupLabel') || undefined,
     notes: formData.get('notes') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { templateId, exerciseId, sets, reps, weight, groupLabel, notes } = parsed.data
+  const { templateId, exerciseId, sets, reps, weight, restSeconds, groupLabel, notes } =
+    parsed.data
 
   const supabase = await createClient()
   const { data: last } = await supabase
@@ -107,6 +109,9 @@ export async function addTemplateItem(
     // Free text on purpose: "8-10", "AMRAP" and "bodyweight" are all real prescriptions.
     reps: reps || null,
     weight: weight || null,
+    // 0 is a real answer ("no rest, straight into the next set"), so only an absent value
+    // becomes null — which is what leaves the client's rest timer switched off.
+    rest_seconds: restSeconds ?? null,
     notes: notes || null,
   })
   if (error) return { error: error.message }

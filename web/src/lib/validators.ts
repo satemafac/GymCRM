@@ -147,6 +147,9 @@ export const templateItemSchema = z.object({
   sets: z.coerce.number().int().min(1, 'Sets must be at least 1').max(20, 'That is a lot of sets'),
   reps: z.string().trim().max(40).optional(),
   weight: z.string().trim().max(40).optional(),
+  // Prescribed rest between sets, in seconds — what the client's rest timer counts down.
+  // Capped at 10 minutes: anything longer is a break, not a rest interval.
+  restSeconds: z.coerce.number().int().min(0).max(600).optional(),
   groupLabel: z.string().trim().max(8).optional(),
   notes: z.string().trim().max(300).optional(),
 })

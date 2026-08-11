@@ -144,6 +144,20 @@ function AddExercise({ templateId, exercises }: { templateId: string; exercises:
           <Input id={`wt-${templateId}`} name="weight" placeholder="bodyweight" />
         </div>
         <div>
+          <Label htmlFor={`rest-${templateId}`}>Rest (sec)</Label>
+          {/* Drives the client's rest timer, which starts itself when they check off a set.
+              Left blank means no timer — the prescription simply doesn't mention rest. */}
+          <Input
+            id={`rest-${templateId}`}
+            name="restSeconds"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={600}
+            placeholder="90"
+          />
+        </div>
+        <div>
           <Label htmlFor={`grp-${templateId}`}>Group</Label>
           <Input id={`grp-${templateId}`} name="groupLabel" placeholder="A1" />
         </div>

@@ -336,6 +336,7 @@ export function WorkoutLogger({
               <span className="shrink-0 text-xs tabular-nums text-muted">
                 {item.sets} × {item.reps || '—'}
                 {item.weight ? ` · ${item.weight}` : ''}
+                {item.restSeconds ? ` · ${item.restSeconds}s rest` : ''}
               </span>
             </div>
             {/* What they did last time. Without this the client is guessing at their own

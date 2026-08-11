@@ -50,11 +50,20 @@ export function ProgressChart({ points, metric }: { points: SessionPoint[]; metr
 
   const line = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ')
   const area = `${line} L${x(values.length - 1)},${PAD.top + plotH} L${x(0)},${PAD.top + plotH} Z`
-  const ticks = [bottom, (bottom + top) / 2, top]
-
   const unit = METRIC_UNIT[metric] === 'lb' ? 'lb' : ''
   const tickLabel = (v: number) =>
     `${Math.round(v).toLocaleString()}${unit ? ` ${unit}` : ''}`
+
+  // Drop gridlines whose label repeats. A single session (or a perfectly flat run) collapses
+  // the value band, so all three ticks round to the same number — three lines labelled
+  // "15 reps" reads like a broken axis rather than a flat one.
+  const seenLabels = new Set<string>()
+  const ticks = [bottom, (bottom + top) / 2, top].filter((t) => {
+    const label = tickLabel(t)
+    if (seenLabels.has(label)) return false
+    seenLabels.add(label)
+    return true
+  })
 
   return (
     <svg

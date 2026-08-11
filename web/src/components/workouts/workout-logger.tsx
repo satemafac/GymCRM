@@ -7,6 +7,7 @@ import { logSet, type SetPayload } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
 import { kgToLb, lbToKg } from '@/lib/units'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
+import { RestTimer } from '@/components/workouts/rest-timer'
 
 // How long to wait before re-attempting a stuck outbox. Long enough not to hammer a dead
 // connection, short enough that a set is on the server before the client leaves the gym.
@@ -124,6 +125,7 @@ export function WorkoutLogger({
   const [cells, setCells] = useState<Cells>(() => buildInitial(items, logged))
   const online = useOnline()
   const [queuedCount, setQueuedCount] = useState(0)
+  const [rest, setRest] = useState<{ endsAt: number; label: string } | null>(null)
 
   const patch = useCallback((key: string, next: Partial<Cell>) => {
     setCells((prev) => ({ ...prev, [key]: { ...prev[key], ...next } }))
@@ -389,7 +391,19 @@ export function WorkoutLogger({
                     disabled={readOnly}
                     aria-pressed={cell.done}
                     aria-label={`Mark ${item.exerciseName} set ${n} done`}
-                    onClick={() => commit(item, n, !cell.done)}
+                    onClick={() => {
+                      const marking = !cell.done
+                      commit(item, n, marking)
+                      // Start resting the moment the set is checked off — the one moment a
+                      // lifter reliably will not tap an extra button. Unchecking a set (a
+                      // correction) should not start a timer.
+                      if (marking && !readOnly && item.restSeconds) {
+                        setRest({
+                          endsAt: Date.now() + item.restSeconds * 1000,
+                          label: item.exerciseName,
+                        })
+                      }
+                    }}
                     className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-[transform,background-color,border-color] duration-100 ease-out active:scale-90 disabled:cursor-not-allowed disabled:opacity-50 ${
                       cell.done
                         ? 'border-brand bg-brand text-brand-foreground'
@@ -406,6 +420,22 @@ export function WorkoutLogger({
           {item.notes && <p className="mt-3 text-xs text-muted">{item.notes}</p>}
         </section>
       ))}
+
+      <RestTimer
+        key={rest?.endsAt ?? 'idle'}
+        endsAt={rest?.endsAt ?? null}
+        label={rest?.label ?? null}
+        onDismiss={() => setRest(null)}
+        onExtend={(seconds) =>
+          setRest((r) =>
+            r
+              ? // Extend from whichever is later: a timer that already expired should give a
+                // full 15 seconds, not 15 seconds measured from a deadline in the past.
+                { ...r, endsAt: Math.max(r.endsAt, Date.now()) + seconds * 1000 }
+              : r,
+          )
+        }
+      />
     </div>
   )
 }

@@ -10,6 +10,10 @@ import {
   getTemplates,
 } from '@/lib/coaching-data'
 import { getClients, getLocations } from '@/lib/scheduling-data'
+import { tenantToday } from '@/lib/check-in-data'
+import { addDays, getConsistency, getMuscleBalance } from '@/lib/training-load'
+import { ConsistencyCard } from '@/components/training/consistency'
+import { MuscleBalance } from '@/components/training/muscle-balance'
 import { TemplateList } from '@/components/workouts/template-list'
 import { AssignForm } from '@/components/workouts/assign-form'
 import { AssignmentList } from '@/components/workouts/assignment-list'
@@ -33,13 +37,32 @@ export default async function WorkoutsPage() {
   const tenantId = ctx.active.tenant_id
 
   if (!ctx.isCoach) {
-    const assignments = await getAssignments(supabase, tenantId, { clientId: ctx.profileId })
+    const today = await tenantToday(supabase, tenantId)
+    const [assignments, balance, consistency] = await Promise.all([
+      getAssignments(supabase, tenantId, { clientId: ctx.profileId }),
+      getMuscleBalance(supabase, {
+        tenantId,
+        clientId: ctx.profileId,
+        since: addDays(today, -29),
+      }),
+      getConsistency(supabase, { tenantId, clientId: ctx.profileId, today }),
+    ])
     return (
       <>
         <h1 className="text-2xl font-medium text-fg">Workouts</h1>
         <div className="mt-6">
           <AssignmentList assignments={assignments} showClient={false} />
         </div>
+        {consistency.daysTrained > 0 && (
+          <div className="mt-8 space-y-4">
+            <ConsistencyCard consistency={consistency} />
+            <MuscleBalance
+              load={balance.load}
+              totalSets={balance.totalSets}
+              windowLabel="Last 30 days"
+            />
+          </div>
+        )}
       </>
     )
   }

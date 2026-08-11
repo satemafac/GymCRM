@@ -9,6 +9,7 @@ import {
   getLoggedSets,
   getTemplateItems,
 } from '@/lib/coaching-data'
+import { getSessionMinutes } from '@/lib/training-load'
 import { WorkoutLogger } from '@/components/workouts/workout-logger'
 import { FinishWorkout } from '@/components/workouts/finish-workout'
 
@@ -42,6 +43,11 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
   const canLog = !ctx.isCoach
   const done = assignment.status === 'completed'
 
+  // How long the session actually took, from the first logged set to the last. Tells the
+  // trainer who is rushing and who is resting half an hour between sets — neither of which
+  // the set numbers alone reveal.
+  const minutes = await getSessionMinutes(supabase, id)
+
   return (
     <>
       <Link
@@ -56,6 +62,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
       <p className="mt-1 text-sm text-muted">
         {ctx.isCoach && assignment.clientName ? `${assignment.clientName} · ` : ''}
         {done ? 'Completed' : assignment.status === 'in_progress' ? 'In progress' : 'Not started'}
+        {minutes != null && <span className="tabular-nums"> · {minutes} min</span>}
       </p>
 
       {assignment.trainerNote && (

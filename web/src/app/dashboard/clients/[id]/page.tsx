@@ -3,7 +3,10 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
-import { getCheckIns, getProgress, signPhotos } from '@/lib/check-in-data'
+import { getCheckIns, getProgress, signPhotos, tenantToday } from '@/lib/check-in-data'
+import { addDays, getConsistency, getMuscleBalance } from '@/lib/training-load'
+import { ConsistencyCard } from '@/components/training/consistency'
+import { MuscleBalance } from '@/components/training/muscle-balance'
 import { getAssignments } from '@/lib/coaching-data'
 import { getProfile, signAvatar } from '@/lib/profile-data'
 import { ProgressView } from '@/components/check-ins/progress-view'
@@ -34,11 +37,14 @@ export default async function ClientProgressPage({
   const profile = await getProfile(supabase, id)
   if (!profile) notFound()
 
-  const [progress, checkIns, assignments, avatarUrl] = await Promise.all([
+  const today = await tenantToday(supabase, tenantId)
+  const [progress, checkIns, assignments, avatarUrl, balance, consistency] = await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
     getAssignments(supabase, tenantId, { clientId: id, limit: 8 }),
     signAvatar(supabase, profile.avatarPath),
+    getMuscleBalance(supabase, { tenantId, clientId: id, since: addDays(today, -29) }),
+    getConsistency(supabase, { tenantId, clientId: id, today }),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -67,6 +73,19 @@ export default async function ClientProgressPage({
       <section className="mt-6">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Intake</h2>
         <IntakeCard profile={profile} />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Training</h2>
+        <div className="space-y-4">
+          <ConsistencyCard consistency={consistency} />
+          <MuscleBalance
+            load={balance.load}
+            totalSets={balance.totalSets}
+            windowLabel="Last 30 days"
+            emptyMessage={`${name} hasn't logged any sets in the last 30 days.`}
+          />
+        </div>
       </section>
 
       <section className="mt-8">

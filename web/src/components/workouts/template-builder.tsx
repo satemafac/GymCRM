@@ -224,6 +224,9 @@ export function TemplateBuilder({
                       {item.sets}
                       {item.reps ? ` × ${item.reps}` : ''}
                       {item.weight ? ` · ${item.weight}` : ''}
+                      {/* Rest belongs here too: the trainer sets it in the form below and
+                          would otherwise have no way to see which exercises carry it. */}
+                      {item.restSeconds ? ` · ${item.restSeconds}s rest` : ''}
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center">

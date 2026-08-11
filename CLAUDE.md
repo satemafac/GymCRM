@@ -39,6 +39,8 @@ pnpm verify:grants      # least-privilege table grants (anon/authenticated)
 pnpm verify:notifications  # in-app notification boundary
 pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
 pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
+pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
+pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 pnpm typecheck && pnpm lint && pnpm build
 ```
 

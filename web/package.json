@@ -27,6 +27,8 @@
     "verify:check-ins": "node --env-file=.env.local scripts/verify-check-ins.mjs",
     "verify:profile": "node --env-file=.env.local scripts/verify-profile.mjs",
     "verify:onboarding": "node --env-file=.env.local scripts/verify-onboarding.mjs",
+    "verify:exercises": "node --env-file=.env.local scripts/verify-exercises.mjs",
+    "verify:stats": "tsx scripts/verify-exercise-stats.ts",
     "verify:push": "node --env-file=.env.local scripts/verify-push.mjs",
     "qa:seed": "node --env-file=.env.local scripts/qa-seed.mjs",
     "qa:teardown": "node --env-file=.env.local scripts/qa-seed.mjs --teardown"

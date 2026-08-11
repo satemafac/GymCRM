@@ -68,19 +68,21 @@ Migrations `20260719000001` (notifications), `…000004` (exercise library + wor
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `exercises` | the trainer's exercise catalog (seeded from the curated 127-exercise library) | `category`, `muscle_groups[]`, `video_url` (keyless YouTube lookup), `is_public` vs tenant-owned |
-| `workout_templates` | reusable workout definitions | authored by staff; `title`, `notes` |
-| `workout_template_items` | ordered exercises within a template | `position`, prescribed `sets`/`reps`/`rest_seconds`/`tempo` |
-| `workout_assignments` | a template assigned to a client on a date | state: assigned → in_progress → completed; the unit a client logs against |
-| `logged_sets` | **client's actual performance** per set | `reps`, `weight_kg`, `rpe`; written offline-first and reconciled — idempotent on `(assignment_id, item_id, set_index)` so a replayed offline queue can't double-insert |
+| `exercises` | the trainer's exercise catalog (seeded from the curated 127-exercise library) | `name`, `category` (the 6 seed categories), `video_url` (free-form demo link, any host), `notes`, `primary_muscles[]` / `secondary_muscles[]` (see **Exercise anatomy** below), `is_seeded` (curated 127 vs trainer-added, so a library refresh can replace seeds without touching custom work), `is_active`; unique `(tenant_id, name, category)` |
+| `workout_templates` | reusable workout definitions | authored by staff; `name`, `notes`, `created_by` |
+| `workout_template_items` | ordered exercises within a template | `position`, `group_label` (the A1/A2 superset pairing), prescribed `sets` (int) + `reps`/`weight` (**text** on purpose — "8-10", "AMRAP", "bodyweight"), `rest_seconds`, `notes` |
+| `workout_assignments` | a template assigned to a client on a date | `title`, `scheduled_on`, state assigned → in_progress → completed (`workout_status`), `client_note`/`trainer_note`; the unit a client logs against |
+| `logged_sets` | **client's actual performance** per set | `set_number`, `reps`, `weight_kg`, `rpe`, `completed`, `performed_at`; written offline-first and reconciled — idempotent on unique `(assignment_id, client_set_id)` (a client-generated set id) so a replayed offline queue can't double-insert |
+
+**Exercise anatomy** (migration `20260810000001`, from the 2026-08-10 demo feedback — the trainer wanted Hevy's "muscle diagram, not a YouTube video"). `exercises.primary_muscles[]` / `secondary_muscles[]` hold keys from a fixed 20-muscle vocabulary plus `full_body`, mirrored in [`web/src/lib/muscles.ts`](../web/src/lib/muscles.ts); a `exercises_muscles_known` **check constraint** rejects anything outside it, so the DB and the TypeScript vocabulary cannot silently drift. All 127 seeded exercises are mapped. One reusable SVG body map is drawn from this data rather than licensing per-exercise artwork, so exercises the trainer adds later are covered for free. `public._exercise_seed_muscles()` is the single source of truth for both the backfill and `seed_exercise_library()`.
 
 ### Check-ins
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `check_in_forms` | a questionnaire template | staff-authored; `title` |
-| `check_in_questions` | ordered questions on a form | `kind` (scale/text/number/photo/boolean), `position`, `required` |
-| `check_in_schedules` | cadence binding a form to a client | `frequency` (weekly/biweekly/monthly), drives materialization |
+| `check_in_forms` | a questionnaire template | staff-authored; `name`, `description`, `is_active`, `created_by` |
+| `check_in_questions` | ordered questions on a form | `prompt`, `type` (`check_in_question_type`: scale/text/number/photo/boolean), `position`, `required`, `config` jsonb |
+| `check_in_schedules` | cadence binding a form to a client | `weekdays smallint[]` (which days are due — not a fixed weekly/monthly enum), `starts_on`/`ends_on`, `is_active`; unique `(form_id, client_id)`; drives materialization |
 | `check_ins` | **one row per due date** — compliance only means something if an un-submitted check-in still exists | status: pending → submitted → reviewed, plus terminal `missed`; `due_on`, `submitted_at`, `reviewed_at`, `reminded_at` (reminder-cron idempotency key) |
 | `check_in_answers` | a client's answer to one question | scale/number/text/boolean value + optional photo path |
 | `check_in_messages` | the per-check-in comment thread | client ↔ coach; tenant_id derived from the parent check-in |

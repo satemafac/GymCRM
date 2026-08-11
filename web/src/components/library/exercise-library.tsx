@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useMemo, useState } from 'react'
+import Link from 'next/link'
 import {
   ArrowTopRightOnSquareIcon,
   MagnifyingGlassIcon,
@@ -254,7 +255,12 @@ export function ExerciseLibrary({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
-                        <span className="truncate">{e.name}</span>
+                        <Link
+                          href={`/dashboard/exercises/${e.id}?from=library`}
+                          className="truncate underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
+                        >
+                          {e.name}
+                        </Link>
                         {!e.isActive && (
                           <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted">
                             archived

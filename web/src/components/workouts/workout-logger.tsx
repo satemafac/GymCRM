@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import Link from 'next/link'
 import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
 import { logSet, type SetPayload } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
@@ -109,6 +110,7 @@ export function WorkoutLogger({
   logged,
   lastSessions,
   readOnly = false,
+  clientId,
 }: {
   assignmentId: string
   items: TemplateItemRow[]
@@ -116,6 +118,8 @@ export function WorkoutLogger({
   /** Keyed by exercise id — what this client last did for that movement. */
   lastSessions: Record<string, LastSession>
   readOnly?: boolean
+  /** Whose workout this is, so the exercise link charts the right person's history. */
+  clientId?: string
 }) {
   const [cells, setCells] = useState<Cells>(() => buildInitial(items, logged))
   const online = useOnline()
@@ -319,7 +323,13 @@ export function WorkoutLogger({
                     {item.groupLabel}
                   </span>
                 )}
-                {item.exerciseName}
+                {/* Tap the movement to see what it works and your own history on it. */}
+                <Link
+                  href={`/dashboard/exercises/${item.exerciseId}${clientId ? `?client=${clientId}` : ''}`}
+                  className="underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
+                >
+                  {item.exerciseName}
+                </Link>
               </h3>
               <span className="shrink-0 text-xs tabular-nums text-muted">
                 {item.sets} × {item.reps || '—'}

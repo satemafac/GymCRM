@@ -71,6 +71,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           logged={logged}
           lastSessions={lastSessions}
           readOnly={!canLog || done}
+          clientId={assignment.clientId}
         />
       </div>
 

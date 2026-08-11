@@ -453,6 +453,9 @@ export const exercises = pgTable(
     category: text('category').notNull(),
     videoUrl: text('video_url'),
     notes: text('notes'),
+    // Muscle keys from lib/muscles.ts; a check constraint keeps the two in sync.
+    primaryMuscles: text('primary_muscles').array().notNull().default([]),
+    secondaryMuscles: text('secondary_muscles').array().notNull().default([]),
     isSeeded: boolean('is_seeded').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

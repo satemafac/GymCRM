@@ -51,6 +51,8 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 
 **Exit criteria:** full online-coaching loop — assign program → client logs actuals (incl. offline) → client checks in with photo → trainer replies — end-to-end on the PWA.
 
+**Post-demo addition (2026-08-10) — exercise detail page.** Demo feedback: he uses **Hevy** and wants its exercise screen, where the tutorial "won't be a full like YouTube video, it'll just be like a muscle diagram showing how the exercise looks." Shipped: `/dashboard/exercises/[id]` with **Summary / History / How to** tabs — a muscle-map diagram (primary muscles lit in brand green, secondary dimmed), a per-exercise progress chart with the five metric toggles he recognised (Heaviest Weight, One Rep Max, Best Set Volume, Session Volume, Total Reps), a range picker, and **PR badges**. Every chart is computed from `logged_sets` we were already collecting; the only new data is `exercises.primary_muscles[]` / `secondary_muscles[]` (all 127 seeded exercises mapped, migration `20260810000001`). Reachable by tapping any exercise in the workout player (charts that client's own history) or in the trainer's library. Deliberately **one reusable SVG body map** driven by data rather than 127 licensed anatomical renders, so new exercises are covered for free. Verified by `pnpm verify:exercises` (12) + `pnpm verify:stats` (20).
+
 **≈ MVP: Phases 0–2, ~8–10 weeks, landing September–early October 2026** — inside the 2–3-month expectation, launched in slow season.
 
 ## Phase 3 — Growth features (~2–3 weeks)

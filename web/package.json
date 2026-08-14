@@ -29,6 +29,7 @@
     "verify:onboarding": "node --env-file=.env.local scripts/verify-onboarding.mjs",
     "verify:exercises": "node --env-file=.env.local scripts/verify-exercises.mjs",
     "verify:stats": "tsx scripts/verify-exercise-stats.ts",
+    "verify:all": "pnpm verify && pnpm verify:family && pnpm verify:purchase && pnpm verify:grants && pnpm verify:notifications && pnpm verify:workouts && pnpm verify:check-ins && pnpm verify:profile && pnpm verify:onboarding && pnpm verify:exercises && pnpm verify:stats && pnpm verify:push",
     "verify:push": "node --env-file=.env.local scripts/verify-push.mjs",
     "qa:seed": "node --env-file=.env.local scripts/qa-seed.mjs",
     "qa:teardown": "node --env-file=.env.local scripts/qa-seed.mjs --teardown"

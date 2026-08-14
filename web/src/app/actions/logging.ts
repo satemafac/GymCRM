@@ -6,7 +6,15 @@ import { getSessionContext } from '@/lib/auth-context'
 
 export type LogResult = { ok: true } | { ok: false; error: string; retryable: boolean }
 
-export const SET_TYPES = ['working', 'warmup', 'drop', 'failure'] as const
+// NOT exported, and it must stay that way. A 'use server' module may only export async
+// functions: exporting this array made the whole module throw at load on the server, so every
+// logSet POST answered 500 and no set could reach the database from the moment set types
+// shipped. Types are fine — they are erased before the check ever runs.
+//
+// It fails only in the server graph at runtime, so `pnpm build` is clean, every suite is
+// green, and the client degrades quietly into the offline outbox: the client sees "saved on
+// this phone — syncing…" forever. Nothing short of driving the deployed app finds this.
+const SET_TYPES = ['working', 'warmup', 'drop', 'failure'] as const
 export type SetType = (typeof SET_TYPES)[number]
 
 export type SetPayload = {

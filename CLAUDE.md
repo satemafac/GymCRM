@@ -44,6 +44,7 @@ pnpm db:start           # local Postgres/Auth (needs Docker); paste printed keys
 pnpm db:reset           # apply migrations
 pnpm seed               # first tenant + dev trainer/client (trainer@untapped.dev / devpassword123)
 pnpm dev                # http://localhost:3000
+pnpm verify:actions     # every 'use server' export is an async function (static, no DB)
 pnpm verify             # RLS multi-tenant isolation check
 pnpm verify:family      # family sub-accounts: guardian/dependent isolation + add_dependent RPC
 pnpm verify:purchase    # Stripe fulfilment: renewal credits, idempotent invoice replay
@@ -59,14 +60,23 @@ pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation,
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All thirteen suites are expected green (**234 assertions**) — `pnpm verify:all` runs the lot; the
+All fourteen suites are expected green (**251 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
-reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a
+reachable end to end. Five shipped bugs were found only by driving the deployed app — most starkly a
 rest timer whose column and reader existed while **nothing could ever write it**. Before calling a
 feature done, trace the whole path (input field → Zod schema → server action → column → reader) and
 exercise it on prod.
+
+**Server actions are not covered by any suite, and their worst failure is invisible.** On
+2026-08-14 `export const SET_TYPES` in `actions/logging.ts` made the module throw on load — a
+'use server' file may export only async functions — so every `logSet` POST answered 500 and no
+set reached the database for hours. `next build` compiled clean, 234 assertions stayed green, and
+the client degraded *politely*: a rejected action is indistinguishable from a network fault, so
+the offline outbox swallowed every set and told the client "saved on this phone — syncing…"
+forever. Nothing looked broken. `verify:actions` now catches that specific class statically;
+everything else about an action still needs a real POST on prod.
 
 **A suite that swaps in the service role proves nothing about RLS.** The 2026-08-14 review found
 `verify:renewal` asserting its read-back with the `admin` client while production ran the same query

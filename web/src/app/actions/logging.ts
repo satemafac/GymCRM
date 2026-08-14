@@ -77,7 +77,26 @@ export async function logSet(payload: SetPayload): Promise<LogResult> {
     { onConflict: 'assignment_id,client_set_id' },
   )
   // Network/database faults are worth retrying; a rejected write (RLS, constraint) is not.
-  if (error) return { ok: false, error: error.message, retryable: false }
+  //
+  // The distinction has to be made from the code, because PostgREST returns BOTH as a
+  // returned error rather than a throw. Flagging everything non-retryable meant a pooler
+  // hiccup or a statement timeout dropped the set on the floor: the caller skips the outbox,
+  // the tick is already green from the optimistic update, and the set is simply gone on
+  // reload. Default to retryable and name the genuinely permanent classes instead — losing a
+  // client's set is far worse than an outbox entry that retries a few times and gives up.
+  //
+  // 42501 insufficient_privilege (RLS) · 23xxx integrity constraint · 22xxx data exception ·
+  // PGRST* schema-cache/shape errors, which is what a deploy landing ahead of its migration
+  // looks like — retrying cannot fix any of them.
+  if (error) {
+    const code = error.code ?? ''
+    const permanent =
+      code === '42501' ||
+      code.startsWith('23') ||
+      code.startsWith('22') ||
+      code.startsWith('PGRST')
+    return { ok: false, error: error.message, retryable: !permanent }
+  }
 
   // First set logged moves the workout out of "to do" on the trainer's side.
   if (assignment.status === 'assigned') {

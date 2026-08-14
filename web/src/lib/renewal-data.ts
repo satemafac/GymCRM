@@ -1,3 +1,6 @@
+import 'server-only'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { STUDIO_TIME_ZONE } from '@/lib/utils'
 import type { createClient } from '@/lib/supabase/server'
 
 type DB = Awaited<ReturnType<typeof createClient>>
@@ -104,7 +107,17 @@ export async function getRenewalRadar(
   // A dependent has no inbox of their own, so their nudge lands on the guardian — the same
   // rule notifications use. Look the reminder up against whoever actually received it.
   const targetOf = (p: ProfileLite) => (!p.auth_user_id && p.managed_by ? p.managed_by : p.id)
-  const { data: nudges } = await db
+  // Read with the service role, deliberately, and narrowly.
+  //
+  // `notifications_select` grants a row to its recipient or their guardian — never to staff.
+  // That is the right boundary: a client's bell is their own space, and a trainer has no
+  // business reading it. But it also meant this query returned nothing when it ran as the
+  // trainer, so "reminded 2d ago" never appeared and the quiet window never fired — the
+  // trainer could chase the same client every day with no signal that they already had.
+  //
+  // So: scoped to this tenant, to the one type the trainer's own Remind button authored, and
+  // to the quiet window, returning only WHEN it was sent. No message content crosses over.
+  const { data: nudges } = await createAdminClient()
     .from('notifications')
     .select('recipient_id, created_at')
     .eq('tenant_id', tenantId)
@@ -117,15 +130,32 @@ export async function getRenewalRadar(
     if (!nudgedAt.has(id)) nudgedAt.set(id, n.created_at as string)
   }
 
+  // Pinned to the studio's clock. On Vercel (UTC) an expiry at 9pm ET otherwise renders as
+  // the following day, and the trainer quotes the client a deadline that is a day out.
   const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    new Date(iso).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: STUDIO_TIME_ZONE,
+    })
 
   const rows: RadarRow[] = []
   for (const p of clients) {
     const balance = balanceOf.get(p.id) ?? 0
     const statuses = subsOf.get(p.id) ?? []
     const autoRenews = statuses.includes('active')
-    const broken = statuses.find((s) => s === 'past_due' || s === 'canceled')
+    // A CURRENT problem only. `subscriptions` keeps history, so a client who switched plans
+    // has a canceled row sitting next to their active one — treating that as broken pinned a
+    // paying customer to the top of the radar, permanently, over a cancellation that was just
+    // them upgrading. past_due is checked first so a real failure isn't masked by wording.
+    // past_due is a live failure — a card is being declined right now — so it counts even
+    // alongside a second active subscription. A cancellation only counts when nothing is
+    // still renewing.
+    const broken = statuses.includes('past_due')
+      ? 'past_due'
+      : !autoRenews && statuses.includes('canceled')
+        ? 'canceled'
+        : undefined
     const exp = expiringOf.get(p.id)
     const base = {
       clientId: p.id,

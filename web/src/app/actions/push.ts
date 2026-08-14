@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSessionContext } from '@/lib/auth-context'
+import { mayClaimEndpoint } from '@/lib/push-ownership'
 
 // Persist / remove a browser's web-push subscription.
 //
@@ -22,6 +23,26 @@ export async function savePushSubscription(
   if (!sub?.endpoint || !sub.p256dh || !sub.auth) return { error: 'Invalid subscription.' }
 
   const admin = createAdminClient()
+
+  // Re-pointing an endpoint that belongs to someone else is only legitimate for a SHARED
+  // BROWSER — one device, two logins. Prove that rather than assume it: the browser hands
+  // back the same keys for the same endpoint (`pushManager.subscribe` returns the existing
+  // subscription intact; unsubscribing changes both), so matching keys means the caller
+  // genuinely holds this subscription.
+  //
+  // Without the check, `onConflict: 'endpoint'` trusted a caller-supplied string outright:
+  // anyone signed in could post a victim's endpoint, take ownership of the row, and both
+  // silence the victim's notifications and have their own pushed to the victim's device.
+  const { data: existing } = await admin
+    .from('push_subscriptions')
+    .select('profile_id, p256dh, auth')
+    .eq('endpoint', sub.endpoint)
+    .maybeSingle()
+
+  if (!mayClaimEndpoint(existing, sub, ctx.profileId)) {
+    return { error: 'That subscription belongs to another account.' }
+  }
+
   const { error } = await admin.from('push_subscriptions').upsert(
     {
       profile_id: ctx.profileId,

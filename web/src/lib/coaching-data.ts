@@ -176,6 +176,10 @@ export async function getLastSessions(
     .in('exercise_id', opts.exerciseIds)
     .neq('assignment_id', opts.excludeAssignmentId)
     .eq('completed', true)
+    // Same rule as every other stat reader: a 45lb ramp-up is not what you did last time.
+    // Without this the logger's "Last · …" line disagreed with the charts on the same data,
+    // and a warm-up in the set also broke the compact "@ 135 lb" form.
+    .neq('set_type', 'warmup')
     .order('performed_at', { ascending: false })
     .limit(400)
 

@@ -80,14 +80,31 @@ async function run() {
   ok('the client sees their own reminder', (seen ?? []).length === 1)
 
   // --- the radar reads the nudge back ------------------------------------------
+  // Run this the way the radar does, or it proves nothing. This assertion originally used
+  // `admin`, which bypasses RLS — so it passed green while the real read (as the trainer)
+  // returned nothing, because notifications_select grants rows to the recipient and their
+  // guardian only. "Reminded Xd ago" could never appear and the quiet window never fired.
+  // The fix was to give getRenewalRadar an explicitly-scoped service-role read; this asserts
+  // BOTH halves of why that is necessary.
+  const { data: rlsReadBack } = await trainer
+    .from('notifications')
+    .select('recipient_id')
+    .eq('tenant_id', tenantId)
+    .eq('type', 'credits_low')
+  ok(
+    'RLS still hides a client notification from staff (the reason the radar needs admin)',
+    (rlsReadBack ?? []).length === 0,
+  )
+
+  const quietSince = new Date(Date.now() - 7 * 86400_000).toISOString()
   const { data: readBack } = await admin
     .from('notifications')
     .select('recipient_id, created_at')
     .eq('tenant_id', tenantId)
     .eq('type', 'credits_low')
-    .gte('created_at', new Date(Date.now() - 7 * 86400_000).toISOString())
+    .gte('created_at', quietSince)
   ok(
-    'a nudge inside the quiet window is readable as "already reminded"',
+    'the radar\'s scoped read finds the nudge inside the quiet window',
     (readBack ?? []).length === 1 && readBack[0].recipient_id === cp.id,
   )
 

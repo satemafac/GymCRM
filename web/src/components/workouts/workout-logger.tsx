@@ -6,6 +6,7 @@ import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
 import { logSet, type SetPayload, type SetType } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
 import { kgToLb, lbToKg } from '@/lib/units'
+import { STUDIO_TIME_ZONE } from '@/lib/utils'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
 import { RestTimer } from '@/components/workouts/rest-timer'
 
@@ -46,9 +47,13 @@ function setKey(itemId: string, setNumber: number): string {
 // length, by someone slightly out of breath. Identical weights collapse to one mention so
 // the line stays scannable.
 function formatLast(last: LastSession): string {
-  const when = new Date(last.performedAt).toLocaleDateString(undefined, {
+  // Pinned to the studio's clock, not the device's. Without it a set logged at 8pm ET
+  // renders as the next day on a UTC server and today's date after hydration — the
+  // date-drift and React #418 pair this codebase has already fixed twice.
+  const when = new Date(last.performedAt).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    timeZone: STUDIO_TIME_ZONE,
   })
   const weights = new Set(last.sets.map((s) => s.weightKg).filter((w): w is number => w != null))
   const oneWeight = weights.size === 1 ? kgToLb([...weights][0]) : null
@@ -91,8 +96,12 @@ type Cell = {
   rpe: string
   setType: SetType
   done: boolean
-  /** saved = the server has it; pending = in flight; queued = waiting for signal. */
-  sync: 'saved' | 'pending' | 'queued' | 'idle'
+  /**
+   * saved = the server has it; pending = in flight; queued = waiting for signal;
+   * failed = permanently rejected, and NOT in the outbox — the one state the client has to
+   * be told about, because retrying will never fix it.
+   */
+  sync: 'saved' | 'pending' | 'queued' | 'idle' | 'failed'
 }
 
 type Cells = Record<string, Cell>
@@ -169,9 +178,10 @@ export function WorkoutLogger({
           return
         }
         if (!res.retryable) {
-          // Rejected outright (not signed in, not your workout). Queueing would retry
-          // forever, so surface it as unsaved rather than pretending it's safe.
-          patch(key, { sync: 'idle' })
+          // Rejected outright (not signed in, not your workout, schema behind the app).
+          // Queueing would retry forever, so this set is genuinely lost — say so on the row
+          // rather than leaving a green tick over nothing.
+          patch(key, { sync: 'failed' })
           return
         }
         throw new Error(res.error)
@@ -287,27 +297,28 @@ export function WorkoutLogger({
     [assignmentId, send],
   )
 
-  // Re-send an already-logged set once the user finishes editing it. On blur rather than
-  // on change, so a three-keystroke weight is one request, not three.
-  const resendIfLogged = useCallback(
-    (item: TemplateItemRow, setNumber: number) => {
-      const cell = cells[setKey(item.id, setNumber)]
-      if (cell?.done) sendCell(item, setNumber, cell)
-    },
-    [cells, sendCell],
-  )
-
-  const commit = useCallback(
-    (item: TemplateItemRow, setNumber: number, done: boolean) => {
+  // Apply an edit and, if the set is already logged, push the corrected values — in that
+  // order, from one merged cell.
+  //
+  // Every write goes through here on purpose. The obvious form, `patch(...)` followed by a
+  // separate resend, is broken and looks fine: `patch` only *schedules* the state change, so
+  // the resend still reads this render's cell and sends the value from BEFORE the tap. RPE
+  // shipped that way and could never persist a rating; tapping a set type after ticking it
+  // was simply dropped. Merging the patch by hand here is what makes the sent payload match
+  // what the client just saw.
+  //
+  // Passing no patch (`{}`) is the plain "re-send what's on screen" case, used on blur so a
+  // three-keystroke weight is one request, not three.
+  const patchAndResend = useCallback(
+    (item: TemplateItemRow, setNumber: number, next: Partial<Cell> = {}) => {
       const key = setKey(item.id, setNumber)
-      const cell = cells[key]
+      const merged = { ...cells[key], ...next }
       // Optimistic: the tick flips on the press, before any network work. Waiting for a
       // round trip to confirm a rep count is exactly the latency that kills the feel.
-      patch(key, { done })
-      if (!done) return
-      // One payload builder, shared with the edit-and-resend path — the two drifted apart
-      // once already when set type and RPE were added to only one of them.
-      sendCell(item, setNumber, cell)
+      patch(key, next)
+      // One payload builder for every edit path — they drifted apart once already when set
+      // type and RPE were added to only one of them.
+      if (merged.done) sendCell(item, setNumber, merged)
     },
     [cells, patch, sendCell],
   )
@@ -385,10 +396,10 @@ export function WorkoutLogger({
                   <button
                     type="button"
                     disabled={readOnly}
-                    onClick={() => patch(key, { setType: nextSetType(cell.setType) })}
+                    onClick={() => patchAndResend(item, n, { setType: nextSetType(cell.setType) })}
                     aria-label={`${item.exerciseName} set ${n} type: ${SET_TYPE_LABEL[cell.setType]}. Tap to change.`}
                     title={SET_TYPE_LABEL[cell.setType]}
-                    className={`inline-flex h-8 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed ${SET_TYPE_STYLE[cell.setType]}`}
+                    className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed ${SET_TYPE_STYLE[cell.setType]}`}
                   >
                     {cell.setType === 'working' ? n : SET_TYPE_SHORT[cell.setType]}
                   </button>
@@ -403,7 +414,7 @@ export function WorkoutLogger({
                     disabled={readOnly}
                     value={cell.reps}
                     onChange={(e) => patch(key, { reps: e.target.value })}
-                    onBlur={() => resendIfLogged(item, n)}
+                    onBlur={() => patchAndResend(item, n)}
                     placeholder="reps"
                     className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
                   />
@@ -418,7 +429,7 @@ export function WorkoutLogger({
                     disabled={readOnly}
                     value={cell.weightLb}
                     onChange={(e) => patch(key, { weightLb: e.target.value })}
-                    onBlur={() => resendIfLogged(item, n)}
+                    onBlur={() => patchAndResend(item, n)}
                     placeholder="lb"
                     className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
                   />
@@ -430,7 +441,7 @@ export function WorkoutLogger({
                     aria-label={`Mark ${item.exerciseName} set ${n} done`}
                     onClick={() => {
                       const marking = !cell.done
-                      commit(item, n, marking)
+                      patchAndResend(item, n, { done: marking })
                       // Start resting the moment the set is checked off — the one moment a
                       // lifter reliably will not tap an extra button. Unchecking a set (a
                       // correction) should not start a timer.
@@ -450,6 +461,14 @@ export function WorkoutLogger({
                     <CheckIcon className="h-5 w-5" aria-hidden />
                   </button>
 
+                  {/* The one sync state worth a client's attention. queued/pending already
+                      have the banner at the top; this set is not coming back on its own. */}
+                  {cell.sync === 'failed' && (
+                    <p role="alert" className="w-full pl-13 text-xs text-danger">
+                      Couldn&rsquo;t save this set — reload and enter it again.
+                    </p>
+                  )}
+
                   {/* RPE only appears once the set is done — you can't rate an effort you
                       haven't made yet, and it keeps a third input off the row until then. */}
                   {cell.done && !readOnly && (
@@ -465,11 +484,8 @@ export function WorkoutLogger({
                             aria-label={`${item.exerciseName} set ${n} RPE ${v}`}
                             // Tapping the active value clears it — rating is optional, and
                             // there must be a way back out of a mis-tap.
-                            onClick={() => {
-                              patch(key, { rpe: active ? '' : String(v) })
-                              resendIfLogged(item, n)
-                            }}
-                            className={`h-7 flex-1 cursor-pointer rounded text-xs tabular-nums transition-colors ${
+                            onClick={() => patchAndResend(item, n, { rpe: active ? '' : String(v) })}
+                            className={`min-h-11 flex-1 cursor-pointer rounded text-xs tabular-nums transition-colors ${
                               active
                                 ? 'bg-brand text-brand-foreground'
                                 : 'bg-elevated text-muted hover:text-fg'

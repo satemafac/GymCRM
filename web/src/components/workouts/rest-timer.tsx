@@ -38,9 +38,17 @@ export function RestTimer({
   const [now, setNow] = useState(() => Date.now())
   const buzzed = useRef(false)
 
+  // Tick once a second — the display's smallest unit — and stop dead at zero. A client who
+  // walks off without dismissing an expired timer had this re-rendering a screen full of
+  // controlled inputs four times a second for the rest of the session, on a phone, while a
+  // screen reader re-announced the countdown on every tick.
   useEffect(() => {
-    if (endsAt == null) return
-    const id = setInterval(() => setNow(Date.now()), 250)
+    if (endsAt == null || Date.now() >= endsAt) return
+    const id = setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t >= endsAt) clearInterval(id)
+    }, 1000)
     return () => clearInterval(id)
   }, [endsAt])
 

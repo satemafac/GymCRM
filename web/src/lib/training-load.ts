@@ -70,7 +70,8 @@ async function fetchSets(
     .eq('completed', true)
     // Working sets only — see the note in exercise-stats. This is what lets the balance
     // card drop its "warm-ups included" disclaimer.
-    .eq('set_type', 'working')
+    // Excludes warm-ups only. Drop sets and sets to failure count as work — see exercise-stats.ts.
+    .neq('set_type', 'warmup')
     .order('performed_at', { ascending: true })
     .limit(opts.limit ?? 5000)
 

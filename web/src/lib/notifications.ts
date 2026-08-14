@@ -48,9 +48,15 @@ type NotificationRow = {
 // recipients' devices have subscribed. Service-role: the notifications table has no write
 // policies, because content is server-authored. Best-effort like the emails beside it — a
 // push failure must never keep the bell from getting its row, so the send is fire-and-swallow.
-async function pushInApp(admin: Admin, rows: NotificationRow[]): Promise<void> {
-  if (rows.length === 0) return
-  await admin.from('notifications').insert(rows.map((r) => ({ link: '/dashboard', ...r })))
+// Returns the in-app insert's error so a caller that is REPORTING the notification to a user
+// ("Reminder sent.") can tell the truth. Every other caller fires this as a side effect of
+// some other action and rightly ignores it — a failed bell must not break a booking.
+async function pushInApp(admin: Admin, rows: NotificationRow[]): Promise<{ error?: string }> {
+  if (rows.length === 0) return {}
+  const { error } = await admin
+    .from('notifications')
+    .insert(rows.map((r) => ({ link: '/dashboard', ...r })))
+  if (error) return { error: error.message }
 
   try {
     await sendPushToRecipients(
@@ -69,6 +75,7 @@ async function pushInApp(admin: Admin, rows: NotificationRow[]): Promise<void> {
   } catch {
     // Push is a side channel; the in-app row above is the source of truth.
   }
+  return {}
 }
 
 // Who actually sees a client's notification. A dependent has no login, so anything
@@ -431,7 +438,9 @@ export async function notifyLowCredits(params: {
       notifyTarget(admin, params.clientId),
     ])
 
-    await pushInApp(admin, [
+    // Unlike every other notify* helper this one backs a button whose entire job is to say
+    // "sent", so a swallowed failure would be a lie to the trainer AND silence to the client.
+    const { error } = await pushInApp(admin, [
       {
         tenant_id: params.tenantId,
         recipient_id: target,
@@ -443,6 +452,7 @@ export async function notifyLowCredits(params: {
             : `${params.balance} session${params.balance === 1 ? '' : 's'} left.`,
       },
     ])
+    if (error) return { error }
 
     // A dependent has no inbox of their own — fall back to the guardian, addressed on their
     // behalf so the email is not confusing.
@@ -466,8 +476,9 @@ export async function notifyLowCredits(params: {
       })
     }
     return {}
-  } catch {
-    // Best-effort like every other notification: the trainer's tap must not throw.
-    return {}
+  } catch (e) {
+    // Still never throws into the trainer's tap — but it reports, so the button can't claim
+    // a reminder was sent when nothing was written.
+    return { error: e instanceof Error ? e.message : 'Could not send the reminder.' }
   }
 }

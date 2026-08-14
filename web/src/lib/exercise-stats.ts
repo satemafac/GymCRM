@@ -200,7 +200,10 @@ export async function getExerciseSessions(
     // Working sets only. A warm-up is real training history but it is not what progress is
     // measured on — counting a 45lb ramp-up set would drag session volume and total reps
     // around for reasons that have nothing to do with getting stronger.
-    .eq('set_type', 'working')
+    // Everything except warm-ups. A drop set and a set taken to failure ARE work — they are
+    // the hardest sets in the session — so excluding them would delete a client's best effort
+    // from their own PRs. Only the ramp-up sets are noise.
+    .neq('set_type', 'warmup')
     .order('performed_at', { ascending: true })
     .limit(opts.limit ?? 2000)
 

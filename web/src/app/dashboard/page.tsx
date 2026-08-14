@@ -330,10 +330,13 @@ async function TrainerView({
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
 }) {
+  // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
+  // from the same instant the rows were selected against — and never from the browser's.
+  const nowIso = new Date().toISOString()
   const [pending, confirmed, radar] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
-    getRenewalRadar(supabase, tenantId),
+    getRenewalRadar(supabase, tenantId, nowIso),
   ])
 
   return (
@@ -369,7 +372,7 @@ async function TrainerView({
 
       {/* Churn risk sits under the request queue: requests have a client waiting on an
           answer, this is important but not time-critical in the same way. */}
-      <RenewalRadar rows={radar} />
+      <RenewalRadar rows={radar} nowIso={nowIso} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming sessions</h2>

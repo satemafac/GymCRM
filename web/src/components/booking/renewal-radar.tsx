@@ -7,7 +7,7 @@ import { nudgeRenewal, type ActionState } from '@/app/actions/renewal'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { MiniSubmit } from '@/components/ui/form'
 import type { RadarRow } from '@/lib/renewal-data'
-import { cn } from '@/lib/utils'
+import { cn, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // The renewal radar: who is about to run out, and one tap to tell them.
 //
@@ -15,8 +15,21 @@ import { cn } from '@/lib/utils'
 // quietly reaching zero is invisible until they stop booking, by which point the
 // conversation is a win-back rather than a top-up.
 
-function relativeDays(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400_000)
+// "YYYY-MM-DD" on the studio's calendar. Local to this file rather than imported from
+// training-load, which is a server module.
+const dayOf = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: STUDIO_TIME_ZONE }).format(new Date(iso))
+
+// Whole CALENDAR days in the studio's timezone, measured against a clock read once on the
+// server and passed down.
+//
+// Two bugs in one line before this. Reading Date.now() during render is impure under the
+// React compiler and disagrees with the server's HTML across a day boundary (React #418 —
+// already chased twice in this codebase). And 24-hour blocks are not days: a nudge sent at
+// 11pm still read "today" at 10am the next morning, which is exactly when the trainer is
+// deciding whether to chase again.
+function relativeDays(iso: string, nowIso: string): string {
+  const days = Math.round((Date.parse(dayOf(nowIso)) - Date.parse(dayOf(iso))) / 86400_000)
   if (days <= 0) return 'today'
   return days === 1 ? 'yesterday' : `${days}d ago`
 }
@@ -46,7 +59,7 @@ function NudgeButton({ row }: { row: RadarRow }) {
   )
 }
 
-export function RenewalRadar({ rows }: { rows: RadarRow[] }) {
+export function RenewalRadar({ rows, nowIso }: { rows: RadarRow[]; nowIso: string }) {
   if (rows.length === 0) {
     return (
       <section className="rounded-2xl border border-border bg-card p-4">
@@ -101,7 +114,9 @@ export function RenewalRadar({ rows }: { rows: RadarRow[] }) {
                   </span>
                 )}
                 {row.lastNudgedAt && (
-                  <span className="text-subtle">reminded {relativeDays(row.lastNudgedAt)}</span>
+                  <span className="text-subtle">
+                    reminded {relativeDays(row.lastNudgedAt, nowIso)}
+                  </span>
                 )}
               </p>
             </div>

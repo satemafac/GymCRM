@@ -36,11 +36,14 @@ export async function nudgeRenewal(_prev: ActionState, formData: FormData): Prom
     .eq('client_id', clientId)
     .maybeSingle()
 
-  await notifyLowCredits({
+  // Report what actually happened. "Reminder sent." on a write that failed is worse than an
+  // error: the trainer stops chasing a client who was never told anything.
+  const { error } = await notifyLowCredits({
     tenantId,
     clientId,
     balance: Number(balanceRow?.balance ?? 0),
   })
+  if (error) return { error: 'Could not send the reminder. Try again.' }
 
   revalidatePath('/dashboard')
   return { ok: 'Reminder sent.' }

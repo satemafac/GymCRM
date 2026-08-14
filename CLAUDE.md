@@ -54,18 +54,27 @@ pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-pho
 pnpm verify:profile     # avatars + business bio boundary
 pnpm verify:onboarding  # client intake gating
 pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
-pnpm verify:push        # web-push subscription boundary
+pnpm verify:push        # web-push subscription boundary + endpoint-ownership unit tests
 pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All thirteen suites are expected green (**222 assertions**) — `pnpm verify:all` runs the lot; the
+All thirteen suites are expected green (**229 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
+
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a
 rest timer whose column and reader existed while **nothing could ever write it**. Before calling a
 feature done, trace the whole path (input field → Zod schema → server action → column → reader) and
 exercise it on prod.
+
+**A suite that swaps in the service role proves nothing about RLS.** The 2026-08-14 review found
+`verify:renewal` asserting its read-back with the `admin` client while production ran the same query
+as the trainer, where `notifications_select` returns zero rows — so a green suite sat on top of a
+feature ("reminded 2d ago", and the anti-spam window behind it) that could never work. Assert as the
+role the code actually runs as. Where a boundary is enforced in application code rather than by a
+policy — anything written with the service role, e.g. `push_subscriptions` — an RLS suite *cannot*
+reach it: extract the rule and unit-test it (`lib/push-ownership.ts` + `verify-push-ownership.ts`).
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm build

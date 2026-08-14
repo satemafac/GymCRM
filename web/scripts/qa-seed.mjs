@@ -11,7 +11,12 @@
 //
 // Requires SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY (or
 // SUPABASE_SECRET_KEY). Uses the service role, which bypasses RLS — this is a fixture tool.
+//
+// The QA logins get a RANDOM password each run, printed at the end (override with
+// QA_SEED_PASSWORD). Tear the sandbox down when you are finished: against production these
+// are real, email-confirmed accounts, one of them a tenant owner.
 
+import { randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -23,7 +28,11 @@ if (!url || !serviceKey) {
 const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })
 
 const SLUG = 'qa-sandbox'
-const PASSWORD = 'qa-sandbox-2026'
+// Generated per run and printed at the end — never committed. The previous fixed literal was
+// a working, email-confirmed login (including a tenant OWNER) sitting in a repo on GitHub,
+// against a script whose own header invites pointing it at production.
+const PASSWORD =
+  process.env.QA_SEED_PASSWORD ?? `qa-${randomBytes(12).toString('base64url')}`
 const TRAINER_EMAIL = 'qa-trainer@untapped.dev'
 const CLIENT_EMAIL = 'qa-client@untapped.dev'
 const teardown = process.argv.includes('--teardown')
@@ -55,7 +64,12 @@ async function ensureUser(email, fullName) {
   if (error) {
     if (error.message.toLowerCase().includes('already')) {
       const id = await findUserId(email)
-      if (id) return id
+      // Re-point the existing login at THIS run's password, or the credentials printed at
+      // the end would be wrong on every run after the first.
+      if (id) {
+        await admin.auth.admin.updateUserById(id, { password: PASSWORD })
+        return id
+      }
     }
     throw error
   }

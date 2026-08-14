@@ -22,7 +22,9 @@ The app is a **multi-tenant hybrid personal-trainer platform**, delivered as an 
 - **Supabase** — Postgres + Auth + Storage + Row-Level Security + Realtime. Supabase owns migrations (`web/supabase/migrations/`); **RLS is the security boundary** (the analog of the old Firestore rules).
 - **Drizzle** (`web/src/db/`) — typed query layer that mirrors the SQL schema. **Stripe** — payments. **Serwist** — PWA/service worker. **Resend** — transactional email.
 
-Current status: **Phases 0–2 are complete, verified, and migrated to production** — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) all have their schema live on hosted Supabase; 13 migrations, none pending. **App code for Phase 2 is not deployed to Vercel yet** — the schema leads, as it must. Phase 3 (growth: tags/groups, mass email, program sales) is next.
+Current status: **Phases 0–2 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 22 migrations, none pending. Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth: tags/groups, mass email, program sales) is next; Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
+
+**Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
 ## Working in `web/`
 
@@ -39,8 +41,21 @@ pnpm verify:grants      # least-privilege table grants (anon/authenticated)
 pnpm verify:notifications  # in-app notification boundary
 pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
 pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
+pnpm verify:profile     # avatars + business bio boundary
+pnpm verify:onboarding  # client intake gating
+pnpm verify:push        # web-push subscription boundary
 pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
+```
+
+All eleven suites are expected green (**177 assertions**); the DB-backed ones need Docker + `pnpm db:start`.
+Note what they do *not* cover: they prove units and security boundaries, not that a capability is
+reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a
+rest timer whose column and reader existed while **nothing could ever write it**. Before calling a
+feature done, trace the whole path (input field → Zod schema → server action → column → reader) and
+exercise it on prod.
+
+```bash
 pnpm typecheck && pnpm lint && pnpm build
 ```
 

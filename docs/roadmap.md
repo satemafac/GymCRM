@@ -86,6 +86,7 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - **Workout builder**: prescribed sets × reps × weight, with **rep ranges** (min/max) and a **per-exercise metric template** (strength = weight/reps/rest; cardio = time/incline/speed; isometric = work-time; bodyweight = reps). **Supersets as reorderable A1/A2 groups** — beating My PT Hub, which groups by checkbox but can't reorder.
 - **Client workout player** (designed better than any competitor's): one-exercise-at-a-time, prescribed values pre-filled to edit into **actuals** per set, last-session performance inline, inline video, rest timer, superset navigation, and **offline-queued logging** that never loses a set.
 - **Exercise detail** (added 2026-08-10 from demo feedback, modelled on Hevy): tapping any exercise opens Summary / History / How to — a **muscle-map diagram** instead of a mandatory video (his explicit ask), a progress chart with five metric toggles (heaviest weight, one-rep max, best-set/session volume, total reps), and **PR badges**. Drawn from muscle data on each exercise, so one SVG covers the whole library.
+- **Rest timer** (2026-08-11): the rest the trainer prescribes now counts itself down on the client's phone when a set is checked off, with skip and +15s.
 - **Edge:** TrueCoach's loved builder ergonomics + a curated library + reorderable supersets + reliable offline logging — no single competitor has all four.
 
 ### 4.5 Progress tracking & check-ins — the accountability engine (P0, his #1)
@@ -94,7 +95,8 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - **Reminders** (push + email) for check-ins, weigh-ins, and tasks; missed ones flagged.
 - Trainer **Inbox / Overdue** triage queues; compliance/streak indicators.
 - Progress history (weight, photos, measurements) accumulates on the client profile — charts open straight to data, never a "pick a report type" gate.
-- **Edge:** beats Trainerize's 10-question/no-photo cap; surfaces the accountability triage My PT Hub buried.
+- **Training load** (added 2026-08-11): a **training-balance** view of sets per muscle group over 30 days, and a **12-week consistency heatmap** with streaks, on both the trainer's client page and the client's own Workouts tab; plus session duration. Computed from logged sets crossed with each exercise's muscles — no extra input from anyone.
+- **Edge:** beats Trainerize's 10-question/no-photo cap; surfaces the accountability triage My PT Hub buried. The muscle-balance view is the sharpest of these — it turns "42 sets of quads, 6 of hamstrings" into a programming decision, and **no competitor in the sub-$100 tier surfaces it to the coach at all**.
 
 ### 4.6 Communication (P1)
 - **Mass email** to tag/group-segmented lists ("all Maryland clients") over SendGrid — a genuine differentiator in the sub-$100 tier. Template manager already built.

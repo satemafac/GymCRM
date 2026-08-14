@@ -1,6 +1,6 @@
 # Data Model — Postgres (Supabase)
 
-**v2.2 — 2026-07-20.** Rewritten for the Vercel/Supabase/Next.js re-platform (Phase 0), now extended through Phase 2 (coaching core). This supersedes the previous Firestore schema. Authoritative DDL lives in [web/supabase/migrations/](../web/supabase/migrations/); the typed query mirror is [web/src/db/schema.ts](../web/src/db/schema.ts). See [roadmap.md](roadmap.md) and [build-phases.md](build-phases.md) for phase scope.
+**v2.3 — 2026-08-11.** Rewritten for the Vercel/Supabase/Next.js re-platform (Phase 0), extended through Phase 2 (coaching core) and the post-demo additions of 2026-08-10/11 (exercise anatomy). This supersedes the previous Firestore schema. Authoritative DDL lives in [web/supabase/migrations/](../web/supabase/migrations/); the typed query mirror is [web/src/db/schema.ts](../web/src/db/schema.ts). See [roadmap.md](roadmap.md) and [build-phases.md](build-phases.md) for phase scope.
 
 ## Principles
 
@@ -75,6 +75,8 @@ Migrations `20260719000001` (notifications), `…000004` (exercise library + wor
 | `logged_sets` | **client's actual performance** per set | `set_number`, `reps`, `weight_kg`, `rpe`, `completed`, `performed_at`; written offline-first and reconciled — idempotent on unique `(assignment_id, client_set_id)` (a client-generated set id) so a replayed offline queue can't double-insert |
 
 **Exercise anatomy** (migration `20260810000001`, from the 2026-08-10 demo feedback — the trainer wanted Hevy's "muscle diagram, not a YouTube video"). `exercises.primary_muscles[]` / `secondary_muscles[]` hold keys from a fixed 20-muscle vocabulary plus `full_body`, mirrored in [`web/src/lib/muscles.ts`](../web/src/lib/muscles.ts); a `exercises_muscles_known` **check constraint** rejects anything outside it, so the DB and the TypeScript vocabulary cannot silently drift. All 127 seeded exercises are mapped. One reusable SVG body map is drawn from this data rather than licensing per-exercise artwork, so exercises the trainer adds later are covered for free. `public._exercise_seed_muscles()` is the single source of truth for both the backfill and `seed_exercise_library()`.
+
+**Derived, not stored.** The training-balance view (sets per muscle group), the consistency heatmap/streak, session duration, and every per-exercise metric (heaviest weight, one-rep max, best-set and session volume, total reps, PR detection) add **no tables and no columns** — they are computed in [`lib/training-load.ts`](../web/src/lib/training-load.ts) and [`lib/exercise-stats.ts`](../web/src/lib/exercise-stats.ts) from `logged_sets` joined to `exercises`. If you are looking for a `muscle_volume` table, there isn't one on purpose.
 
 ### Check-ins
 

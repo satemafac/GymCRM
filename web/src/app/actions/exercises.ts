@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
+import { isSafeExternalUrl } from '@/lib/utils'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -45,6 +46,9 @@ export async function createExercise(
   const name = String(formData.get('name') ?? '').trim()
   const category = String(formData.get('category') ?? '').trim()
   const videoUrl = String(formData.get('videoUrl') ?? '').trim()
+  if (videoUrl && !isSafeExternalUrl(videoUrl)) {
+    return { error: 'Give a full http(s) link to the video.' }
+  }
   if (!name) return { error: 'Give the exercise a name.' }
   if (!category) return { error: 'Pick a category.' }
 
@@ -81,6 +85,9 @@ export async function setExerciseVideo(
   const id = String(formData.get('id') ?? '')
   if (!id) return { error: 'Missing exercise.' }
   const videoUrl = String(formData.get('videoUrl') ?? '').trim()
+  if (videoUrl && !isSafeExternalUrl(videoUrl)) {
+    return { error: 'Give a full http(s) link to the video.' }
+  }
 
   const supabase = await createClient()
   const { data, error } = await supabase

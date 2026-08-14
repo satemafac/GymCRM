@@ -5,7 +5,7 @@
 // enforced in application code, so a green RLS suite says nothing about it. That gap is
 // exactly how an endpoint-hijack shipped — the upsert conflicted on `endpoint` alone, letting
 // any signed-in caller take over another user's subscription row.
-import { mayClaimEndpoint } from '../src/lib/push-ownership'
+import { isAllowedEndpoint, mayClaimEndpoint } from '../src/lib/push-ownership'
 
 let pass = 0,
   fail = 0
@@ -49,6 +49,18 @@ ok(
   'a half-match is not possession — both keys must agree',
   !mayClaimEndpoint({ profile_id: THEM, ...KEYS }, { p256dh: 'key-a', auth: 'auth-b' }, ME),
 )
+
+// --- endpoint scheme -------------------------------------------------------------------
+// web-push POSTs to this URL verbatim, so it is SSRF-shaped. Real push services are all
+// https; nothing else should be reachable.
+ok(
+  'a real FCM endpoint is accepted',
+  isAllowedEndpoint('https://fcm.googleapis.com/fcm/send/abc123'),
+)
+ok('an Apple endpoint is accepted', isAllowedEndpoint('https://web.push.apple.com/xyz'))
+ok('plain http is refused', !isAllowedEndpoint('http://169.254.169.254/latest/meta-data/'))
+ok('a non-http scheme is refused', !isAllowedEndpoint('file:///etc/passwd'))
+ok('garbage is refused rather than thrown on', !isAllowedEndpoint('not a url'))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

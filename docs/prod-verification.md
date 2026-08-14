@@ -26,10 +26,20 @@ and re-stamps the "due today" dates, so you can start a fresh run any day.
 
 **Logins** (open the client in a second browser or a private window so both sessions coexist):
 
-| Role    | Email                     | Password          |
-|---------|---------------------------|-------------------|
-| Trainer | `qa-trainer@untapped.dev` | `qa-sandbox-2026` |
-| Client  | `qa-client@untapped.dev`  | `qa-sandbox-2026` |
+| Role    | Email                     | Password                              |
+|---------|---------------------------|---------------------------------------|
+| Trainer | `qa-trainer@untapped.dev` | printed by the seed script, per run   |
+| Client  | `qa-client@untapped.dev`  | printed by the seed script, per run   |
+
+The password is **generated fresh on every run** and printed at the end — copy it from there, or
+set `QA_SEED_PASSWORD` yourself before running. Re-running re-points both logins at the new
+password.
+
+> Do not write the password back into this file. These are real, email-confirmed accounts, and
+> `qa-trainer` is an **owner** of the `qa-sandbox` tenant — against production that is a working
+> login to the live app. It was published here once, in the same change that removed the
+> hardcoded literal from the script; `qa-sandbox-2026` should be treated as burned, and the
+> sandbox torn down (`--teardown`) after every prod run.
 
 **Prerequisites**
 - Prod migrations applied (`pnpm db:status` shows none pending) — the app reads columns the

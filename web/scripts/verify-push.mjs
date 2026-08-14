@@ -78,6 +78,10 @@ async function run() {
     p256dh: 'k-t',
     auth: 'a-t',
   })
+  // Load-bearing for savePushSubscription's ownership check (see lib/push-ownership.ts):
+  // that check lets a caller claim someone else's endpoint ONLY by presenting its keys,
+  // which is safe precisely because `auth` is a secret no other user can read. Widen this
+  // policy and the endpoint-hijack defence collapses with it.
   const { data: crossRead } = await client
     .from('push_subscriptions')
     .select('id')

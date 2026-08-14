@@ -5,6 +5,24 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// A link we are willing to put in an href.
+//
+// `javascript:` in an href executes on click, so an exercise's demo-video URL — authored by a
+// trainer, rendered to their CLIENTS — is a stored-XSS sink. The trainer is trusted with their
+// own tenant's data, but not with running script in a client's session, which is what this
+// would let a compromised or malicious staff account do. `type="url"` on the input is
+// client-side only and does not restrict the scheme, so this is checked on write AND on
+// render: the write boundary stops new ones, the render guard neutralises anything already
+// stored.
+export function isSafeExternalUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 // URL-safe slug for tenant subdomains / booking links.
 export function slugify(input: string): string {
   return input

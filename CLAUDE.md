@@ -59,7 +59,7 @@ pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation,
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All thirteen suites are expected green (**229 assertions**) — `pnpm verify:all` runs the lot; the
+All thirteen suites are expected green (**234 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is

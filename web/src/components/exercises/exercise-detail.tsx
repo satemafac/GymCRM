@@ -11,7 +11,7 @@ import {
 } from '@/lib/exercise-stats'
 import { type Muscle, muscleList } from '@/lib/muscles'
 import { kgToLb } from '@/lib/units'
-import { cn } from '@/lib/utils'
+import { cn, isSafeExternalUrl } from '@/lib/utils'
 import { MuscleMap } from '@/components/exercises/muscle-map'
 import { ProgressChart, formatValue } from '@/components/exercises/progress-chart'
 
@@ -256,7 +256,7 @@ export function ExerciseDetail({
 
           {notes && <p className="whitespace-pre-wrap text-sm text-fg">{notes}</p>}
 
-          {videoUrl ? (
+          {videoUrl && isSafeExternalUrl(videoUrl) ? (
             <a
               href={videoUrl}
               target="_blank"

@@ -13,6 +13,24 @@ export type StoredSubscription = { profile_id: string; p256dh: string; auth: str
 export type IncomingSubscription = { p256dh: string; auth: string }
 
 /**
+ * Is this endpoint something we are willing to POST to later?
+ *
+ * The endpoint is caller-supplied and `web-push` sends to it verbatim, which is
+ * server-side-request-forgery in shape. It is weak in practice — the send is blind, the body
+ * is ciphertext, and it only fires for a notification addressed to the caller's own profile —
+ * but every real push service (FCM, Mozilla, WNS, Apple) is https, so requiring https costs
+ * nothing and takes internal http:// and non-http schemes off the table entirely. Deliberately
+ * NOT a host allow-list: that would break the day a browser ships a new push service.
+ */
+export function isAllowedEndpoint(endpoint: string): boolean {
+  try {
+    return new URL(endpoint).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
  * May `profileId` write this endpoint's row?
  *
  * Re-pointing an endpoint someone else owns is legitimate for exactly one case — a SHARED

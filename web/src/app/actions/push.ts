@@ -2,7 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSessionContext } from '@/lib/auth-context'
-import { mayClaimEndpoint } from '@/lib/push-ownership'
+import { isAllowedEndpoint, mayClaimEndpoint } from '@/lib/push-ownership'
 
 // Persist / remove a browser's web-push subscription.
 //
@@ -21,6 +21,7 @@ export async function savePushSubscription(
   const ctx = await getSessionContext()
   if (!ctx?.user) return { error: 'You are not signed in.' }
   if (!sub?.endpoint || !sub.p256dh || !sub.auth) return { error: 'Invalid subscription.' }
+  if (!isAllowedEndpoint(sub.endpoint)) return { error: 'Invalid subscription.' }
 
   const admin = createAdminClient()
 

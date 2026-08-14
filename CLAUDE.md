@@ -26,7 +26,11 @@ Current status: **Phases 0–2 are complete and fully live in production** (sche
 
 **Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
-**Deploys are Git-triggered as of 2026-08-11.** The Vercel project is connected to `github.com/satemafac/GymCRM` with **Root Directory = `web`** — pushing to `main` builds and promotes to production, so `git push` is the deploy. (Before this, deploys were CLI-only from inside `web/`, which is how eleven commits ended up live in production but absent from GitHub.) The root directory matters: `web/vercel.json` carries the `pdx1` region pin and both cron schedules, and a build rooted at the repo root would not find it. `cd web && vercel --prod` still works for an out-of-band deploy.
+**Deploys are Git-triggered as of 2026-08-11.** The Vercel project is connected to `github.com/satemafac/GymCRM` with **Root Directory = `web`** — pushing to `main` builds and promotes to production, so `git push` is the deploy.
+
+> **Two Vercel toggles must both stay _Disabled_, or every build fails.** Settings → General → Root Directory:
+> - **"Include files outside the root directory in the Build Step"** — enabling it moves the build root to the repo root, so Next builds `web/.next` while the deploy step looks for `/vercel/path0/.next` and dies with `ENOENT … /vercel/path0/.next/package.json`. The build *succeeds* first, so the logs look fine until the last line.
+> - **"Skip deployments when there are no changes to the root directory"** — this is the monorepo *skip-unaffected-projects* feature and it does not apply here: it requires npm/yarn/pnpm workspaces plus a lockfile at the repo root, and this repo has neither (`web/` is standalone with its own lockfile). Worse, **enabling it silently re-enables the include-outside toggle above, and disabling it does not put that back** — which is how the pipeline broke twice. Use the Ignored Build Step (`git diff --quiet HEAD^ HEAD -- .`) if doc-only commits ever need skipping. (Before this, deploys were CLI-only from inside `web/`, which is how eleven commits ended up live in production but absent from GitHub.) The root directory matters: `web/vercel.json` carries the `pdx1` region pin and both cron schedules, and a build rooted at the repo root would not find it. `cd web && vercel --prod` still works for an out-of-band deploy.
 
 ## Working in `web/`
 

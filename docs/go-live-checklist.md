@@ -1,0 +1,73 @@
+# Go-live checklist
+
+**Opened 2026-08-14.** Everything deferred during the build, parked here deliberately rather than done early — most of it is content, credentials or physical-device checks that can only be settled close to launch. Tick items off as they land; nothing here is blocked on engineering unless it says so.
+
+Status of the build itself: **Phases 0–2 complete and live** at untapped-potential-rho.vercel.app. This list is what stands between "live" and "real clients using it".
+
+---
+
+## 1. Needs Terrence
+
+| # | Item | Why it blocks | Where |
+|---|---|---|---|
+| 1.1 | **Exercise muscle mappings** — 7 names we guessed, 7 judgement calls, 1 wording question | The muscle diagram is the feature he asked for; wrong mappings mislead clients | [exercise-muscle-review.xlsx](exercise-muscle-review.xlsx) (fillable) · [notes](exercise-muscle-review.md) |
+| 1.2 | **Package prices** — confirm $1,500/10, $1,800/12, $600/4 or correct them | Clients buy at whatever is configured | `/dashboard/scheduling` |
+| 1.3 | **Cancellation window** — currently 24h | Drives whether a late cancel forfeits a credit | `tenants.policies` |
+| 1.4 | **Real availability** per location | Clients can only book into windows that exist | `/dashboard/scheduling` |
+| 1.5 | **His check-in questions** — the actual weekly set | Check-ins are his #1 feature; the demo set is placeholder | `/dashboard/check-ins` |
+| 1.6 | **Exercise library review** — names, categories, which need demo links | 127 seeded from his sheet; some shorthand may be wrong | `/dashboard/library` |
+| 1.7 | **Branding** — final app name, logo, colours; his bio + profile photo | Working title is "Untapped Potential" | `/dashboard/business` |
+| 1.8 | **Legacy Acuity credit balances** per client | Existing clients must not lose paid-for sessions | credit adjust on each client |
+| 1.9 | **Stripe activation** — his own account, live keys | Test keys today; no real money can move | Vercel env |
+
+## 2. Needs Stalanic (config / infra)
+
+| # | Item | Notes |
+|---|---|---|
+| 2.1 | **Fix the demo locations** | Prod has *Frederick + Rockville*; his real locations are **Frederick + Vienna, VA**. Rockville is demo data. |
+| 2.2 | **Custom domain** | Currently `untapped-potential-rho.vercel.app` |
+| 2.3 | **Resend custom sending domain** | The built-in mailer rate-limits hard (a few/hour) — will not survive mass-inviting real clients |
+| 2.4 | **Stripe live keys into Vercel env** | Paired with 1.9. Claude cannot set secrets. |
+| 2.5 | **Remove demo/test data before real clients** | See §4 |
+
+## 3. Verification that needs a device or elapsed time
+
+Everything else is covered by the automated suites; these three genuinely cannot be:
+
+| # | Item | Why it is still open |
+|---|---|---|
+| 3.1 | **PR badges rendering** | Needs two sessions of one exercise on **different days** with an improvement. Logic covered by 5 unit assertions; never seen live. |
+| 3.2 | **Web push on a real phone** | Requires the PWA installed to a home screen (iOS mandates it). `verify:push` covers the RLS boundary, not the OS notification arriving. |
+| 3.3 | **Offline logging + rest timer together** | Needs real network throttling on a device. Offline idempotency itself is covered by `verify:workouts`. |
+
+## 4. Demo/test data currently on production
+
+Deliberately left as a live demo — **remove before real clients onboard**:
+
+- **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
+- Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
+- Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
+- `qa-sandbox` tenant if `pnpm qa:seed` was ever run against prod
+
+## 5. Known roadmap items not built
+
+Not defects — scoped out or superseded. Listed so they are decisions, not surprises.
+
+| Item | Roadmap ref | Status / recommendation |
+|---|---|---|
+| **"Running low" renewal radar** — clients at ≤2 credits or packages expiring in 7/14 days, with a one-tap nudge | §4.8, §8.2 (P0→P1) | **Not built.** The roadmap frames retention as "the product's job, not the trainer's", and this is the main mechanism. Cheap — `credit_balances` and `subscriptions` already hold everything needed. **Recommend building before or with Phase 3.** |
+| Per-exercise **metric templates** (cardio = time/incline/speed, isometric = work-time) | §4.4 | Not built. `reps`/`weight` are free text, so "30s", "AMRAP", "6.0 mph" all work today. Low value unless he asks. |
+| **Superset navigation** in the player (bracketed A1/A2 stepping) | §4.4 | Labels render (`A1`), stepping does not. Cosmetic. |
+| Inline video **inside** the player | §4.4 | Video lives on the exercise detail page, one tap away. |
+| Two-way Google Calendar sync | §4.2 | Deliberately Phase 4; iCal feed ships today. |
+| Nutrition | §4.9 | Phase 4. Meeting said "later"; his written notes list it — **confirm at a sync**. |
+
+## 6. Launch sequence (suggested)
+
+1. Terrence returns §1 content → configure §1.2–1.8 in the app
+2. Fix §2.1 locations; set up §2.2 domain and §2.3 email domain
+3. Stripe live keys (§1.9 + §2.4), then one real card transaction end to end
+4. Clear demo data (§4)
+5. Import Acuity balances (§1.8) and invite real clients
+6. Walk §3 on his phone once clients are logging
+7. He cancels Acuity, Square, My PT Hub

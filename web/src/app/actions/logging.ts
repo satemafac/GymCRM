@@ -6,6 +6,9 @@ import { getSessionContext } from '@/lib/auth-context'
 
 export type LogResult = { ok: true } | { ok: false; error: string; retryable: boolean }
 
+export const SET_TYPES = ['working', 'warmup', 'drop', 'failure'] as const
+export type SetType = (typeof SET_TYPES)[number]
+
 export type SetPayload = {
   assignmentId: string
   exerciseId: string
@@ -14,6 +17,10 @@ export type SetPayload = {
   setNumber: number
   reps: number | null
   weightKg: number | null
+  /** Rate of perceived exertion, 6–10 in half steps. Optional. */
+  rpe: number | null
+  /** Only 'working' counts toward volume, PRs and training balance. */
+  setType: SetType
   completed: boolean
 }
 
@@ -35,6 +42,13 @@ export async function logSet(payload: SetPayload): Promise<LogResult> {
   if (!Number.isInteger(payload.setNumber) || payload.setNumber < 1) {
     return { ok: false, error: 'Bad set number.', retryable: false }
   }
+  // An outbox item written by an older build has no setType; treat it as a working set
+  // rather than rejecting it, or an offline queue would strand sets across a deploy.
+  const setType: SetType = SET_TYPES.includes(payload.setType) ? payload.setType : 'working'
+  // Out-of-range RPE is dropped rather than refused — it is an optional note, and losing the
+  // whole set over a stray digit would be the wrong trade.
+  const rpe =
+    payload.rpe != null && payload.rpe >= 1 && payload.rpe <= 10 ? payload.rpe : null
 
   const supabase = await createClient()
 
@@ -56,6 +70,8 @@ export async function logSet(payload: SetPayload): Promise<LogResult> {
       set_number: payload.setNumber,
       reps: payload.reps,
       weight_kg: payload.weightKg,
+      rpe,
+      set_type: setType,
       completed: payload.completed,
     },
     { onConflict: 'assignment_id,client_set_id' },

@@ -21,6 +21,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 export const appRole = pgEnum('app_role', ['owner', 'trainer', 'client', 'admin'])
+export const setType = pgEnum('set_type', ['working', 'warmup', 'drop', 'failure'])
 export const clientType = pgEnum('client_type', ['in_person', 'virtual', 'hybrid'])
 export const memberStatus = pgEnum('member_status', ['active', 'invited', 'inactive'])
 export const invitationStatus = pgEnum('invitation_status', [
@@ -547,6 +548,8 @@ export const loggedSets = pgTable(
     reps: integer('reps'),
     weightKg: numeric('weight_kg', { precision: 6, scale: 2 }),
     rpe: numeric('rpe', { precision: 3, scale: 1 }),
+    // Only 'working' sets feed volume, PR and balance maths.
+    setType: setType('set_type').notNull().default('working'),
     completed: boolean('completed').notNull().default(true),
     note: text('note'),
     performedAt: timestamp('performed_at', { withTimezone: true }).notNull().defaultNow(),

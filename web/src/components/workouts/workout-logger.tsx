@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { CheckIcon, CloudArrowUpIcon } from '@heroicons/react/24/outline'
-import { logSet, type SetPayload } from '@/app/actions/logging'
+import { logSet, type SetPayload, type SetType } from '@/app/actions/logging'
 import { allQueued, drain, enqueue } from '@/lib/offline-queue'
 import { kgToLb, lbToKg } from '@/lib/units'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
@@ -12,6 +12,28 @@ import { RestTimer } from '@/components/workouts/rest-timer'
 // How long to wait before re-attempting a stuck outbox. Long enough not to hammer a dead
 // connection, short enough that a set is on the server before the client leaves the gym.
 const RETRY_MS = 15_000
+
+// Set types. Only 'working' feeds volume, PRs and training balance — the rest are recorded
+// so the log is honest without letting a 45lb warm-up count as training.
+const SET_TYPE_LABEL: Record<SetType, string> = {
+  working: 'Working set',
+  warmup: 'Warm-up',
+  drop: 'Drop set',
+  failure: 'To failure',
+}
+const SET_TYPE_SHORT: Record<SetType, string> = { working: '', warmup: 'W', drop: 'D', failure: 'F' }
+const SET_TYPE_STYLE: Record<SetType, string> = {
+  working: 'text-subtle hover:bg-elevated',
+  warmup: 'bg-warning/15 text-warning',
+  drop: 'bg-accent/15 text-accent',
+  failure: 'bg-danger/15 text-danger',
+}
+const CYCLE: SetType[] = ['working', 'warmup', 'drop', 'failure']
+const nextSetType = (t: SetType): SetType => CYCLE[(CYCLE.indexOf(t) + 1) % CYCLE.length]
+
+// Whole numbers only. Half-point RPE is a real thing, but not worth a second tap on a phone
+// between sets — the column stores decimals if we ever want finer input.
+const RPE_CHOICES = [6, 7, 8, 9, 10]
 
 // Deterministic idempotency key. Derived from the item and set number rather than a random
 // UUID on purpose: correcting a set you already logged must overwrite that row, not add a
@@ -66,6 +88,8 @@ function useOnline(): boolean {
 type Cell = {
   reps: string
   weightLb: string
+  rpe: string
+  setType: SetType
   done: boolean
   /** saved = the server has it; pending = in flight; queued = waiting for signal. */
   sync: 'saved' | 'pending' | 'queued' | 'idle'
@@ -97,6 +121,8 @@ function buildInitial(items: TemplateItemRow[], logged: LoggedSetRow[]): Cells {
       cells[key] = {
         reps: prior?.reps != null ? String(prior.reps) : '',
         weightLb: prior?.weightKg != null ? String(kgToLb(prior.weightKg)) : '',
+        rpe: prior?.rpe != null ? String(prior.rpe) : '',
+        setType: prior?.setType ?? 'working',
         done: prior ? prior.completed : false,
         sync: prior ? 'saved' : 'idle',
       }
@@ -189,6 +215,8 @@ export function WorkoutLogger({
             ...cell,
             reps: p.reps != null ? String(p.reps) : cell.reps,
             weightLb: p.weightKg != null ? String(kgToLb(p.weightKg)) : cell.weightLb,
+            rpe: p.rpe != null ? String(p.rpe) : cell.rpe,
+            setType: p.setType ?? cell.setType,
             done: p.completed,
             sync: 'queued',
           }
@@ -243,6 +271,7 @@ export function WorkoutLogger({
       const key = setKey(item.id, setNumber)
       const repsNum = cell.reps.trim() ? Number(cell.reps) : null
       const lbNum = cell.weightLb.trim() ? Number(cell.weightLb) : null
+      const rpeNum = cell.rpe.trim() ? Number(cell.rpe) : null
       void send(key, {
         assignmentId,
         exerciseId: item.exerciseId,
@@ -250,6 +279,8 @@ export function WorkoutLogger({
         setNumber,
         reps: Number.isFinite(repsNum as number) ? (repsNum as number) : null,
         weightKg: Number.isFinite(lbNum as number) ? lbToKg(lbNum as number) : null,
+        rpe: Number.isFinite(rpeNum as number) ? (rpeNum as number) : null,
+        setType: cell.setType,
         completed: true,
       })
     },
@@ -274,19 +305,11 @@ export function WorkoutLogger({
       // round trip to confirm a rep count is exactly the latency that kills the feel.
       patch(key, { done })
       if (!done) return
-      const repsNum = cell.reps.trim() ? Number(cell.reps) : null
-      const lbNum = cell.weightLb.trim() ? Number(cell.weightLb) : null
-      void send(key, {
-        assignmentId,
-        exerciseId: item.exerciseId,
-        clientSetId: key,
-        setNumber,
-        reps: Number.isFinite(repsNum as number) ? (repsNum as number) : null,
-        weightKg: Number.isFinite(lbNum as number) ? lbToKg(lbNum as number) : null,
-        completed: true,
-      })
+      // One payload builder, shared with the edit-and-resend path — the two drifted apart
+      // once already when set type and RPE were added to only one of them.
+      sendCell(item, setNumber, cell)
     },
-    [assignmentId, cells, patch, send],
+    [cells, patch, sendCell],
   )
 
   if (items.length === 0) {
@@ -354,8 +377,21 @@ export function WorkoutLogger({
               const cell = cells[key]
               if (!cell) return null
               return (
-                <li key={key} className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-xs tabular-nums text-subtle">{n}</span>
+                <li key={key} className="flex flex-wrap items-center gap-2">
+                  {/* The set number doubles as the set-type control: tap to cycle
+                      working -> warm-up -> drop -> failure. Hidden behind a tap the way
+                      Hevy does it, because most sets are working sets and the row has no
+                      room for a permanent selector on a 375px phone. */}
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => patch(key, { setType: nextSetType(cell.setType) })}
+                    aria-label={`${item.exerciseName} set ${n} type: ${SET_TYPE_LABEL[cell.setType]}. Tap to change.`}
+                    title={SET_TYPE_LABEL[cell.setType]}
+                    className={`inline-flex h-8 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed ${SET_TYPE_STYLE[cell.setType]}`}
+                  >
+                    {cell.setType === 'working' ? n : SET_TYPE_SHORT[cell.setType]}
+                  </button>
 
                   <label className="sr-only" htmlFor={`${key}-reps`}>
                     {item.exerciseName} set {n} reps
@@ -413,6 +449,38 @@ export function WorkoutLogger({
                   >
                     <CheckIcon className="h-5 w-5" aria-hidden />
                   </button>
+
+                  {/* RPE only appears once the set is done — you can't rate an effort you
+                      haven't made yet, and it keeps a third input off the row until then. */}
+                  {cell.done && !readOnly && (
+                    <div className="flex w-full items-center gap-1 pl-9">
+                      <span className="text-[11px] uppercase tracking-wide text-subtle">RPE</span>
+                      {RPE_CHOICES.map((v) => {
+                        const active = cell.rpe === String(v)
+                        return (
+                          <button
+                            key={v}
+                            type="button"
+                            aria-pressed={active}
+                            aria-label={`${item.exerciseName} set ${n} RPE ${v}`}
+                            // Tapping the active value clears it — rating is optional, and
+                            // there must be a way back out of a mis-tap.
+                            onClick={() => {
+                              patch(key, { rpe: active ? '' : String(v) })
+                              resendIfLogged(item, n)
+                            }}
+                            className={`h-7 flex-1 cursor-pointer rounded text-xs tabular-nums transition-colors ${
+                              active
+                                ? 'bg-brand text-brand-foreground'
+                                : 'bg-elevated text-muted hover:text-fg'
+                            }`}
+                          >
+                            {v}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </li>
               )
             })}

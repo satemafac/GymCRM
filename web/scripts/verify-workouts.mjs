@@ -155,11 +155,72 @@ async function run() {
     (corrected ?? []).length === 1 && corrected[0].reps === 12,
   )
 
+  // --- set types ------------------------------------------------------------
+  // The whole point of the feature: a warm-up is stored, but every metric built on
+  // logged_sets must ignore it. If this ever regresses, a 45lb ramp-up set starts counting
+  // as training volume again.
+  const { data: defaulted } = await admin
+    .from('logged_sets')
+    .select('set_type')
+    .eq('assignment_id', assignment.id)
+    .limit(1)
+    .maybeSingle()
+  ok("a set logged without a type defaults to 'working'", defaulted?.set_type === 'working')
+
+  const warmup = { ...setRow(2, 15), client_set_id: `${item.id}:2`, weight_kg: 20, set_type: 'warmup' }
+  const { error: warmErr } = await client
+    .from('logged_sets')
+    .upsert(warmup, { onConflict: 'assignment_id,client_set_id' })
+  ok('client logs a warm-up set', !warmErr)
+
+  const { data: allSets } = await admin
+    .from('logged_sets')
+    .select('set_type')
+    .eq('assignment_id', assignment.id)
+  const { data: workingOnly } = await admin
+    .from('logged_sets')
+    .select('set_type')
+    .eq('assignment_id', assignment.id)
+    .eq('set_type', 'working')
+  ok(
+    'the warm-up is stored but excluded by the working-set filter the stats use',
+    (allSets ?? []).length === 2 && (workingOnly ?? []).length === 1,
+  )
+
+  const { error: badTypeErr } = await client
+    .from('logged_sets')
+    .upsert(
+      { ...setRow(3, 5), client_set_id: `${item.id}:3`, set_type: 'not_a_real_type' },
+      { onConflict: 'assignment_id,client_set_id' },
+    )
+  ok('an unknown set type is rejected by the enum', !!badTypeErr)
+
+  // RPE has a column since Phase 2 but was never written until now.
+  await client
+    .from('logged_sets')
+    .upsert({ ...setRow(1, 12), rpe: 8.5 }, { onConflict: 'assignment_id,client_set_id' })
+  const { data: withRpe } = await admin
+    .from('logged_sets')
+    .select('rpe')
+    .eq('client_set_id', `${item.id}:1`)
+    .maybeSingle()
+  ok('client records an RPE', Number(withRpe?.rpe) === 8.5)
+
   const { data: trainerSees } = await trainer
     .from('logged_sets')
     .select('id')
     .eq('assignment_id', assignment.id)
-  ok("trainer CAN read their client's log", (trainerSees ?? []).length === 1)
+  // Counts the working set AND the warm-up: the trainer sees the whole log, including the
+  // sets the metrics exclude. Asserted as "everything the admin can see" rather than a fixed
+  // number, so adding a set above doesn't silently turn this into a different test.
+  const { data: adminSees } = await admin
+    .from('logged_sets')
+    .select('id')
+    .eq('assignment_id', assignment.id)
+  ok(
+    "trainer CAN read their client's whole log",
+    (trainerSees ?? []).length === (adminSees ?? []).length && (trainerSees ?? []).length > 1,
+  )
 
   // tenant_id is derived from the parent assignment, not taken from the request. The write
   // policy authorises via the assignment and never constrains this column, so without the

@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/market-research.md` — verified competitive analysis (My PT Hub, Acuity, Trainerize, TrueCoach, Everfit, PT Distinction + landscape)
 - `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
 - `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
-- `docs/data-model.md` — Postgres/Supabase data model (v2.1, 2026-07-07)
+- `docs/data-model.md` — Postgres/Supabase data model (v2.3, 2026-08-14)
 
 Raw client-provided competitor captures (screenshots + strategy PDF) live outside the repo at `/Volumes/Developing/GymCRM Competitor Captures/`.
 
@@ -57,7 +57,7 @@ pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation,
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All twelve suites are expected green (**198 assertions**) — `pnpm verify:all` runs the lot; the
+All twelve suites are expected green (**214 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a

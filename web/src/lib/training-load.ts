@@ -44,9 +44,8 @@ export type MuscleLoad = {
 // weekly volume: counting a bench press as a full set of triceps overstates it, counting it
 // as none pretends the triceps did nothing.
 //
-// NOTE: every completed set counts. Without a warm-up/working set distinction (not modelled
-// yet) a light warm-up counts the same as a top set, so read this as "sets performed", not
-// "hard sets".
+// Warm-up, drop and failure sets are excluded (see fetchSets): this counts WORKING sets, so
+// the number means "hard sets" rather than "times you picked something up".
 const PRIMARY_WEIGHT = 1
 const SECONDARY_WEIGHT = 0.5
 
@@ -69,6 +68,9 @@ async function fetchSets(
     .eq('tenant_id', opts.tenantId)
     .eq('workout_assignments.client_id', opts.clientId)
     .eq('completed', true)
+    // Working sets only — see the note in exercise-stats. This is what lets the balance
+    // card drop its "warm-ups included" disclaimer.
+    .eq('set_type', 'working')
     .order('performed_at', { ascending: true })
     .limit(opts.limit ?? 5000)
 

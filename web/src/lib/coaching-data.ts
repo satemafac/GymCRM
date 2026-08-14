@@ -118,6 +118,8 @@ export type LoggedSetRow = {
   setNumber: number
   reps: number | null
   weightKg: number | null
+  rpe: number | null
+  setType: 'working' | 'warmup' | 'drop' | 'failure'
   completed: boolean
   performedAt: string
 }
@@ -125,7 +127,7 @@ export type LoggedSetRow = {
 export async function getLoggedSets(db: DB, assignmentId: string): Promise<LoggedSetRow[]> {
   const { data } = await db
     .from('logged_sets')
-    .select('id, exercise_id, client_set_id, set_number, reps, weight_kg, completed, performed_at')
+    .select('id, exercise_id, client_set_id, set_number, reps, weight_kg, rpe, set_type, completed, performed_at')
     .eq('assignment_id', assignmentId)
     .order('set_number')
 
@@ -138,6 +140,8 @@ export async function getLoggedSets(db: DB, assignmentId: string): Promise<Logge
     // numeric comes back as a string from PostgREST; Number() here keeps the UI from
     // doing arithmetic on "62.50".
     weightKg: s.weight_kg === null ? null : Number(s.weight_kg),
+    rpe: s.rpe === null ? null : Number(s.rpe),
+    setType: (s.set_type ?? 'working') as LoggedSetRow['setType'],
     completed: !!s.completed,
     performedAt: s.performed_at as string,
   }))

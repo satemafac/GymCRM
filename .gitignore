@@ -383,3 +383,6 @@ dev-debug.log
 
 # Installed agent skills (reinstall via `npx skills install`; recorded in skills-lock.json)
 .agents/
+
+# Office lock/temp files (created when a doc is open)
+~$*

@@ -197,6 +197,10 @@ export async function getExerciseSessions(
     .eq('exercise_id', opts.exerciseId)
     .eq('workout_assignments.client_id', opts.clientId)
     .eq('completed', true)
+    // Working sets only. A warm-up is real training history but it is not what progress is
+    // measured on — counting a 45lb ramp-up set would drag session volume and total reps
+    // around for reasons that have nothing to do with getting stronger.
+    .eq('set_type', 'working')
     .order('performed_at', { ascending: true })
     .limit(opts.limit ?? 2000)
 

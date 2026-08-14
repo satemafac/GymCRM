@@ -56,8 +56,8 @@ export function MuscleBalance({
       </ul>
 
       <p className="mt-3 text-[11px] leading-relaxed text-subtle">
-        A set counts once for each muscle the exercise mainly trains and a half for each one
-        it assists. Every logged set counts, warm-ups included.
+        Working sets only — warm-ups don&rsquo;t count. A set counts once for each muscle the
+        exercise mainly trains and a half for each one it assists.
       </p>
     </div>
   )

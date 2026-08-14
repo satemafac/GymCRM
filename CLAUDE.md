@@ -26,6 +26,8 @@ Current status: **Phases 0–2 are complete and fully live in production** (sche
 
 **Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
+**Deploys are Git-triggered as of 2026-08-11.** The Vercel project is connected to `github.com/satemafac/GymCRM` with **Root Directory = `web`** — pushing to `main` builds and promotes to production, so `git push` is the deploy. (Before this, deploys were CLI-only from inside `web/`, which is how eleven commits ended up live in production but absent from GitHub.) The root directory matters: `web/vercel.json` carries the `pdx1` region pin and both cron schedules, and a build rooted at the repo root would not find it. `cd web && vercel --prod` still works for an out-of-band deploy.
+
 ## Working in `web/`
 
 ```bash

@@ -47,7 +47,11 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
-- `qa-sandbox` tenant if `pnpm qa:seed` was ever run against prod
+- `qa-sandbox` tenant if `pnpm qa:seed` was ever run against prod — **check this now, not at
+  go-live.** Until 2026-08-14 the seeder used a password hardcoded in the repo, and it creates
+  email-confirmed accounts including a tenant **owner**. If it was ever pointed at production,
+  that literal is a working owner login to the live app today. Run `pnpm qa:teardown` against
+  prod (or confirm the tenant was never created); the password is now generated per run.
 
 ## 5. Known roadmap items not built
 

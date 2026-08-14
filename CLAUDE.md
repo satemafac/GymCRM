@@ -39,6 +39,7 @@ pnpm seed               # first tenant + dev trainer/client (trainer@untapped.de
 pnpm dev                # http://localhost:3000
 pnpm verify             # RLS multi-tenant isolation check
 pnpm verify:family      # family sub-accounts: guardian/dependent isolation + add_dependent RPC
+pnpm verify:purchase    # Stripe fulfilment: renewal credits, idempotent invoice replay
 pnpm verify:grants      # least-privilege table grants (anon/authenticated)
 pnpm verify:notifications  # in-app notification boundary
 pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
@@ -50,7 +51,8 @@ pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation,
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All eleven suites are expected green (**177 assertions**); the DB-backed ones need Docker + `pnpm db:start`.
+All twelve suites are expected green (**198 assertions**) — `pnpm verify:all` runs the lot; the
+DB-backed ones need Docker + `pnpm db:start`.
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a
 rest timer whose column and reader existed while **nothing could ever write it**. Before calling a

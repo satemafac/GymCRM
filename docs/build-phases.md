@@ -67,6 +67,8 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 
 **≈ MVP: Phases 0–2, ~8–10 weeks, landing September–early October 2026** — inside the 2–3-month expectation, launched in slow season.
 
+**Retention gap closed (2026-08-14) — the renewal radar.** A Phase 1 roadmap item (§4.8, §8.2) that had never been built: "clients at ≤2 credits or packages expiring in 7/14 days → one-tap renewal nudge". Until now churn-prevention was back to being the trainer's memory, which is the thing the roadmap says the product should take off him. Shipped on the Today screen beneath Requests, from data the credit engine already keeps — no new tables. Ranks a failed payment above a low balance (the balance is about to stop refilling anyway) and de-prioritises anyone whose active subscription tops itself up. Remind sends in-app + email + push through `notifyTarget`, so a dependent's reminder reaches the guardian who can actually buy; the `credits_low` notification doubles as the record, read back as "reminded Xd ago" to stop double-chasing. **Deliberately not automated** — a nudge is only welcome when a human decided it was warranted. Migration `20260814000002` adds the enum value; without it the write is rejected and the helpers' swallow-on-error would have made Remind look like it worked while writing nothing. Verified by `pnpm verify:renewal` (8).
+
 ## Phase 3 — Growth features (~2–3 weeks)
 
 - Client tags/groups + mass email composer over SendGrid (template manager UI already exists — wire it up)

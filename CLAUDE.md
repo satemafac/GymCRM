@@ -53,12 +53,13 @@ pnpm verify:workouts    # workout templates/assignments + offline-log idempotenc
 pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
 pnpm verify:profile     # avatars + business bio boundary
 pnpm verify:onboarding  # client intake gating
+pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
 pnpm verify:push        # web-push subscription boundary
 pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
 ```
 
-All twelve suites are expected green (**214 assertions**) — `pnpm verify:all` runs the lot; the
+All thirteen suites are expected green (**222 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Four shipped bugs were found only by driving the deployed app — most starkly a

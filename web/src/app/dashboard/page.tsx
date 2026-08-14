@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { getSessionContext } from '@/lib/auth-context'
+import { getRenewalRadar } from '@/lib/renewal-data'
+import { RenewalRadar } from '@/components/booking/renewal-radar'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { createClient } from '@/lib/supabase/server'
 import { formatDateTime } from '@/lib/utils'
@@ -328,9 +330,10 @@ async function TrainerView({
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
 }) {
-  const [pending, confirmed] = await Promise.all([
+  const [pending, confirmed, radar] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
+    getRenewalRadar(supabase, tenantId),
   ])
 
   return (
@@ -363,6 +366,10 @@ async function TrainerView({
           </ul>
         )}
       </section>
+
+      {/* Churn risk sits under the request queue: requests have a client waiting on an
+          answer, this is important but not time-critical in the same way. */}
+      <RenewalRadar rows={radar} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming sessions</h2>

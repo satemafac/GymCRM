@@ -3,6 +3,7 @@ import {
   sendBookingRequestEmail,
   sendBookingDecisionEmail,
   sendCheckInReminderEmail,
+  sendLowCreditsEmail,
   sendPurchaseEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
@@ -405,5 +406,68 @@ export async function notifySubscriptionPaymentFailed(params: {
     ])
   } catch {
     // ignore
+  }
+}
+
+// The trainer tapped Remind on the renewal radar. In-app bell + email + push, routed through
+// notifyTarget so a dependent's reminder reaches the guardian who can actually buy sessions.
+//
+// The `credits_low` row is also the record of the nudge: the radar reads it back to show
+// "Reminded 2d ago" and to stop the same client being chased twice in a week.
+export async function notifyLowCredits(params: {
+  tenantId: string
+  clientId: string
+  balance: number
+}): Promise<{ error?: string }> {
+  try {
+    const admin = createAdminClient()
+    const [{ data: tenant }, { data: client }, target] = await Promise.all([
+      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
+      notifyTarget(admin, params.clientId),
+    ])
+
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'credits_low',
+        title: params.balance === 0 ? 'You are out of sessions' : 'Your sessions are running low',
+        body:
+          params.balance === 0
+            ? 'Top up whenever you are ready to book again.'
+            : `${params.balance} session${params.balance === 1 ? '' : 's'} left.`,
+      },
+    ])
+
+    // A dependent has no inbox of their own — fall back to the guardian, addressed on their
+    // behalf so the email is not confusing.
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'Your family member'
+    }
+    if (to) {
+      await sendLowCreditsEmail({
+        to,
+        tenantName: tenant?.name ?? 'your trainer',
+        balance: params.balance,
+        forName,
+      })
+    }
+    return {}
+  } catch {
+    // Best-effort like every other notification: the trainer's tap must not throw.
+    return {}
   }
 }

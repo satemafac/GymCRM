@@ -149,3 +149,35 @@ export async function sendCheckInReminderEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// The trainer noticed a client running low and tapped Remind. Deliberately not automated:
+// a nudge is only welcome when a human decided it was warranted, and an auto-mailer that
+// fires the moment a balance hits two would read as dunning.
+export async function sendLowCreditsEmail(opts: {
+  to: string
+  tenantName: string
+  balance: number
+  /** Set when the credits belong to a family member — the guardian gets the email. */
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const whose = opts.forName ? `${opts.forName}'s` : 'Your'
+  const count =
+    opts.balance === 0
+      ? `${whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`} used all of the sessions`
+      : `${whose} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: opts.balance === 0 ? 'Out of sessions' : `${whose} sessions are running low`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">Time to top up</h2>
+       <p>${count} with ${opts.tenantName}.</p>
+       <p>Grab another package whenever you're ready — your schedule and history stay exactly as they are.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'View packages')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

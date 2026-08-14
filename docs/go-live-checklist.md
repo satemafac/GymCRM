@@ -55,7 +55,7 @@ Not defects — scoped out or superseded. Listed so they are decisions, not surp
 
 | Item | Roadmap ref | Status / recommendation |
 |---|---|---|
-| **"Running low" renewal radar** — clients at ≤2 credits or packages expiring in 7/14 days, with a one-tap nudge | §4.8, §8.2 (P0→P1) | **Not built.** The roadmap frames retention as "the product's job, not the trainer's", and this is the main mechanism. Cheap — `credit_balances` and `subscriptions` already hold everything needed. **Recommend building before or with Phase 3.** |
+| **"Running low" renewal radar** | §4.8, §8.2 (P0→P1) | ✅ **Built 2026-08-14.** On the trainer's Today screen, under Requests: clients out of or low on sessions, failed/cancelled subscriptions, and credits expiring — worst first, with one-tap Remind (in-app + email + push) and "reminded Xd ago" so nobody gets chased twice. |
 | Per-exercise **metric templates** (cardio = time/incline/speed, isometric = work-time) | §4.4 | Not built. `reps`/`weight` are free text, so "30s", "AMRAP", "6.0 mph" all work today. Low value unless he asks. |
 | **Superset navigation** in the player (bracketed A1/A2 stepping) | §4.4 | Labels render (`A1`), stepping does not. Cosmetic. |
 | Inline video **inside** the player | §4.4 | Video lives on the exercise detail page, one tap away. |

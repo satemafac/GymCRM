@@ -10,10 +10,8 @@ export type IosInstall =
   | { show: false }
   | {
       show: true
-      /** They are in Chrome/Firefox/Edge on iOS; send them to Safari first. */
-      needsSafari: boolean
-      /** Where the Share button actually is on this device. */
-      sharePosition: string
+      /** Where to look for the Share button on this device and browser. */
+      shareHint: string
     }
 
 export type BrowserEnv = {
@@ -38,18 +36,26 @@ export function resolveIosInstall(env: BrowserEnv): IosInstall {
   // Already installed — never nag someone who has done the thing.
   if (env.standalone || env.displayModeStandalone) return { show: false }
 
-  // Every iOS browser is WebKit underneath, but Add to Home Screen is only dependable in
-  // Safari's Share sheet — and push notifications are the whole reason we are here, so send
-  // them somewhere that definitely works rather than a path that half does.
-  const needsSafari = /CriOS|FxiOS|EdgiOS|OPiOS|Mercury/.test(env.userAgent)
+  // Chrome, Edge and friends are NOT sent to Safari. Since iOS 16.4 third-party browsers can
+  // add to the Home Screen themselves, and web push works from apps added that way — the flow
+  // is the same Share -> Add to Home Screen. An earlier version told them to switch browser
+  // first, which was simply wrong and added a step to the one thing we want people to finish.
+  // (Narrow exception, deliberately not in the copy: in the EU, iOS 17.4+ browsers running a
+  // non-WebKit engine may not offer it. This studio's clients are in Maryland and Virginia.)
+  const isSafari = !/CriOS|FxiOS|EdgiOS|OPiOS|Mercury/.test(env.userAgent)
 
-  return {
-    show: true,
-    needsSafari,
-    // iPhone tested FIRST: it is the definitive signal, isIPad is partly inference, and a
-    // device matching both should be believed about the explicit half.
-    sharePosition: isIPhone ? 'at the bottom of the screen' : 'at the top of the screen',
-  }
+  // Only Safari's Share button has a position worth naming. In other browsers it moves around
+  // between versions, so point at the menu instead of asserting a spot that may be wrong —
+  // the glyph shown beside the step is the reliable cue.
+  const shareHint = !isSafari
+    ? 'in the toolbar, or under the ⋯ menu'
+    : // iPhone tested FIRST: it is the definitive signal, isIPad is partly inference, and a
+      // device matching both should be believed about the explicit half.
+      isIPhone
+      ? 'at the bottom of the screen'
+      : 'at the top of the screen'
+
+  return { show: true, shareHint }
 }
 
 /** Read the live browser. Split from the rule above so the rule stays testable. */

@@ -57,66 +57,38 @@ export function IosInstallGuide() {
 
   if (!platform.show) return null
 
-  const steps = platform.needsSafari
-    ? [
-        {
-          icon: null,
-          body: (
-            <>
-              Open this page in <strong className="font-medium text-fg">Safari</strong>. Only
-              Safari can add it to your Home Screen.
-            </>
-          ),
-        },
-        {
-          icon: <ShareIcon className="h-5 w-5 text-brand" />,
-          body: (
-            <>
-              Tap the <strong className="font-medium text-fg">Share</strong> button — the square
-              with an arrow, {platform.sharePosition}.
-            </>
-          ),
-        },
-        {
-          icon: <AddToHomeIcon className="h-5 w-5 text-brand" />,
-          body: (
-            <>
-              Scroll down and tap{' '}
-              <strong className="font-medium text-fg">Add to Home Screen</strong>, then{' '}
-              <strong className="font-medium text-fg">Add</strong>.
-            </>
-          ),
-        },
-      ]
-    : [
-        {
-          icon: <ShareIcon className="h-5 w-5 text-brand" />,
-          body: (
-            <>
-              Tap the <strong className="font-medium text-fg">Share</strong> button — the square
-              with an arrow, {platform.sharePosition}.
-            </>
-          ),
-        },
-        {
-          icon: <AddToHomeIcon className="h-5 w-5 text-brand" />,
-          body: (
-            <>
-              Scroll down and tap{' '}
-              <strong className="font-medium text-fg">Add to Home Screen</strong>.
-            </>
-          ),
-        },
-        {
-          icon: null,
-          body: (
-            <>
-              Tap <strong className="font-medium text-fg">Add</strong>, then open{' '}
-              <strong className="font-medium text-fg">Untapped</strong> from your Home Screen.
-            </>
-          ),
-        },
-      ]
+  // One set of steps for every iOS browser. Safari, Chrome and Edge all reach Add to Home
+  // Screen through the same system Share sheet, and push works from any of them — only the
+  // location of the Share button differs, which is what shareHint carries.
+  const steps = [
+    {
+      icon: <ShareIcon className="h-5 w-5 text-brand" />,
+      body: (
+        <>
+          Tap the <strong className="font-medium text-fg">Share</strong> button — the square
+          with an arrow, {platform.shareHint}.
+        </>
+      ),
+    },
+    {
+      icon: <AddToHomeIcon className="h-5 w-5 text-brand" />,
+      body: (
+        <>
+          Scroll down and tap{' '}
+          <strong className="font-medium text-fg">Add to Home Screen</strong>.
+        </>
+      ),
+    },
+    {
+      icon: null,
+      body: (
+        <>
+          Tap <strong className="font-medium text-fg">Add</strong>, then open{' '}
+          <strong className="font-medium text-fg">Untapped</strong> from your Home Screen.
+        </>
+      ),
+    },
+  ]
 
   return (
     <section className="rounded-xl border border-brand/30 bg-card p-4">

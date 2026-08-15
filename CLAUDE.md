@@ -61,7 +61,7 @@ pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) 
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 ```
 
-All fifteen suites are expected green (**262 assertions**) — `pnpm verify:all` runs the lot; the
+All fifteen suites are expected green (**263 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is

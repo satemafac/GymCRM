@@ -66,8 +66,8 @@ ok(
 // --- what it says -------------------------------------------------------------------------
 const iphone = resolveIosInstall(env({}))
 ok(
-  "iPhone is told the Share button is at the BOTTOM",
-  iphone.show && iphone.sharePosition.includes('bottom'),
+  'iPhone Safari is told the Share button is at the BOTTOM',
+  iphone.show && iphone.shareHint.includes('bottom'),
 )
 
 // The regression: iPadOS-style platform values alongside an explicit iPhone UA. Before the
@@ -77,17 +77,26 @@ const spoofed = resolveIosInstall(
 )
 ok(
   'an explicit iPhone UA beats the iPad heuristic when both match',
-  spoofed.show && spoofed.sharePosition.includes('bottom'),
+  spoofed.show && spoofed.shareHint.includes('bottom'),
 )
 
 const ipad = resolveIosInstall(
   env({ userAgent: UA.ipadOS13, platform: 'MacIntel', maxTouchPoints: 5 }),
 )
-ok('iPad is told the Share button is at the TOP', ipad.show && ipad.sharePosition.includes('top'))
+ok('iPad Safari is told the Share button is at the TOP', ipad.show && ipad.shareHint.includes('top'))
 
-ok('Safari on iPhone is NOT told to switch browser', iphone.show && !iphone.needsSafari)
+// Chrome/Edge on iOS have been able to add to the Home Screen since iOS 16.4, and push works
+// from apps added there — so they get the SAME steps, never "go and open Safari".
 const chrome = resolveIosInstall(env({ userAgent: UA.iphoneChrome }))
-ok('Chrome on iOS IS told to open Safari first', chrome.show && chrome.needsSafari)
+ok('Chrome on iOS still sees the guide', chrome.show)
+ok(
+  'Chrome on iOS is NOT told to switch to Safari',
+  chrome.show && !/safari/i.test(chrome.shareHint),
+)
+ok(
+  "Chrome on iOS is pointed at its menu, not Safari's toolbar position",
+  chrome.show && chrome.shareHint.includes('menu'),
+)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

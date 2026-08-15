@@ -52,15 +52,21 @@ Deliberately left as a live demo — **remove before real clients onboard**:
   email-confirmed accounts including a tenant **owner**. If it was ever pointed at production,
   that literal is a working owner login to the live app today.
 
-  Answer it in one read-only command, pointed at prod:
+  Answer it in one read-only command, from `web/`. It targets the linked hosted project and
+  prompts for the service_role key (Supabase dashboard → Project Settings → API Keys) — no
+  env file, nothing written to disk, nothing in shell history:
 
   ```bash
-  node --env-file=.env.production scripts/qa-seed.mjs --status
+  node scripts/qa-seed.mjs --status --linked
   ```
 
   "Clean" closes the item. If it reports the sandbox exists, run the same command with
-  `--teardown`. The password is now random per run, and seeding a remote database requires an
-  explicit `--production` flag.
+  `--teardown` instead of `--status`. The password is now random per run, and seeding a remote
+  database additionally requires an explicit `--production` flag.
+
+  Do **not** try to build a `.env.production` for this: every production variable in Vercel is
+  stored as sensitive, so `vercel env pull` writes `[SENSITIVE]` placeholders rather than the
+  real values.
 
 ## 5. Known roadmap items not built
 

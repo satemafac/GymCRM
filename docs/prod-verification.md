@@ -23,13 +23,21 @@ pnpm qa:teardown        # remove everything
 
 Every run prints the project it is targeting on the first line. Against a **remote** database the
 seeder refuses unless you pass `--production`, because the same command otherwise seeds your
-laptop or the live app depending only on which env file was loaded:
+laptop or the live app depending only on which env file was loaded.
+
+For the hosted project, add `--linked`. It targets whatever `pnpm db:link` linked and prompts for
+the service_role key (Supabase dashboard → Project Settings → API Keys), hidden — so there is no
+env file to create, forget about, or commit, and the key never reaches disk or shell history:
 
 ```bash
-node --env-file=.env.production scripts/qa-seed.mjs --status       # check (read-only)
-node --env-file=.env.production scripts/qa-seed.mjs --production   # stand up, deliberately
-node --env-file=.env.production scripts/qa-seed.mjs --teardown     # remove everything
+node scripts/qa-seed.mjs --status --linked                  # check (read-only)
+node scripts/qa-seed.mjs --production --linked              # stand up, deliberately
+node scripts/qa-seed.mjs --teardown --linked                # remove everything
 ```
+
+> There is deliberately no `.env.production`. Every production variable in Vercel is stored as
+> **sensitive**, so `vercel env pull` returns `[SENSITIVE]` placeholders rather than values —
+> it cannot supply these credentials at all. `--linked` exists because of that.
 
 Re-running the seed is safe — it resets to a known state (one workout, one check-in, 5 credits)
 and re-stamps the "due today" dates, so you can start a fresh run any day.

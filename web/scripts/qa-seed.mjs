@@ -6,8 +6,13 @@
 //
 //   Local:  node --env-file=.env.local scripts/qa-seed.mjs
 //           node --env-file=.env.local scripts/qa-seed.mjs --teardown
-//   Prod:   point SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY at the hosted project, then run
-//           the same commands (e.g. with an .env.production the CLI loads).
+//   Hosted: add --linked. It targets the Supabase project this repo is linked to and PROMPTS
+//           for the service_role key, hidden. Do not build an .env.production for this: every
+//           prod var in Vercel is stored sensitive, so `vercel env pull` returns [SENSITIVE]
+//           placeholders and cannot supply them anyway.
+//
+//             node scripts/qa-seed.mjs --status --linked      # read-only: is it there?
+//             node scripts/qa-seed.mjs --teardown --linked    # remove it
 //
 // Requires SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY (or
 // SUPABASE_SECRET_KEY). Uses the service role, which bypasses RLS — this is a fixture tool.
@@ -17,12 +22,79 @@
 // are real, email-confirmed accounts, one of them a tenant owner.
 
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { createInterface } from 'node:readline'
 import { createClient } from '@supabase/supabase-js'
 
-const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
-if (!url || !serviceKey) {
-  throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY)')
+// Ask for a secret without echoing it, and without it landing in shell history or on disk.
+// readline's own writer is replaced so the typed characters are never rendered.
+function promptHidden(question) {
+  return new Promise((resolve, reject) => {
+    if (!process.stdin.isTTY) {
+      reject(new Error('Need a terminal to prompt for the key. Run this interactively.'))
+      return
+    }
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
+    rl._writeToOutput = (chunk) => {
+      // Render the prompt itself; swallow every keystroke echoed after it.
+      if (chunk.includes(question)) process.stdout.write(question)
+    }
+    rl.question(question, (answer) => {
+      rl.close()
+      process.stdout.write('\n')
+      resolve(answer.trim())
+    })
+  })
+}
+
+// --linked targets the hosted Supabase project this repo is linked to, and always prompts for
+// the key rather than reading one from the environment.
+//
+// It has to ignore the environment entirely: the everyday invocation is
+// `--env-file=.env.local`, which supplies the LOCAL url and key, and silently seeding
+// production because a stale env var won is exactly the failure this flag exists to avoid.
+// Deriving the target from supabase/.temp/project-ref means the hosted path needs no secrets
+// file at all — nothing to create, forget about, or commit.
+const linked = process.argv.includes('--linked')
+
+let url, serviceKey
+if (linked) {
+  let ref
+  try {
+    ref = readFileSync('supabase/.temp/project-ref', 'utf8').trim()
+  } catch {
+    throw new Error('No linked Supabase project. Run `pnpm db:link` first, or set SUPABASE_URL.')
+  }
+  url = `https://${ref}.supabase.co`
+  console.log(`Linked project: ${ref}`)
+  console.log('The service_role key is in the Supabase dashboard → Project Settings → API Keys.')
+  try {
+    serviceKey = await promptHidden('service_role key (hidden): ')
+  } catch (e) {
+    // Expected when piped or run from CI — a bare message beats a stack trace.
+    console.error(e.message)
+    process.exit(2)
+  }
+  if (!serviceKey) {
+    console.error('No key given.')
+    process.exit(2)
+  }
+} else {
+  url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
+  serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
+  if (!url || !serviceKey) {
+    throw new Error(
+      'Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) — or pass --linked\n' +
+        'to target the linked hosted project and be prompted for the key.',
+    )
+  }
+  if (/\[SENSITIVE\]|<.*>/.test(url)) {
+    throw new Error(
+      'SUPABASE_URL looks like a placeholder, not a URL. Vercel stores these variables as\n' +
+        'sensitive, so `vercel env pull` writes [SENSITIVE] instead of the real value. Use\n' +
+        '--linked instead: it needs no env file.',
+    )
+  }
 }
 
 const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } })

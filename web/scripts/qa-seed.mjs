@@ -36,6 +36,36 @@ const PASSWORD =
 const TRAINER_EMAIL = 'qa-trainer@untapped.dev'
 const CLIENT_EMAIL = 'qa-client@untapped.dev'
 const teardown = process.argv.includes('--teardown')
+const statusOnly = process.argv.includes('--status')
+
+// Which project are we actually pointed at? The same command seeds localhost or production
+// depending on one env var, and nothing used to say which — so the only thing standing between
+// "seed my laptop" and "create a tenant owner on the live app" was remembering what was in the
+// shell. Print it, every run, before anything happens.
+const host = (() => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+})()
+const isLocal = /^(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(host)
+console.log(`Target: ${host}${isLocal ? '  (local)' : '  ** REMOTE **'}\n`)
+
+// Seeding a remote project has to be a deliberate act, not a consequence of which env file was
+// loaded. Teardown and status are always allowed — you must be able to clean up and to check.
+if (!isLocal && !teardown && !statusOnly && !process.argv.includes('--production')) {
+  console.error(
+    `Refusing to seed ${host}: this is not a local database.\n\n` +
+      'This fixture creates real, email-confirmed logins — including an OWNER of the\n' +
+      'qa-sandbox tenant, which on production is a working login to the live app. If that\n' +
+      'is genuinely what you want, pass --production, and run --teardown the moment you are\n' +
+      'finished.\n\n' +
+      `  node --env-file=<file> scripts/qa-seed.mjs --production\n` +
+      `  node --env-file=<file> scripts/qa-seed.mjs --teardown\n`,
+  )
+  process.exit(2)
+}
 
 const iso = (d) => d.toISOString()
 const today = () => {
@@ -290,7 +320,42 @@ async function doSeed() {
   console.log('  Follow docs/prod-verification.md, then run with --teardown to remove it all.')
 }
 
-;(teardown ? doTeardown() : doSeed())
+// Read-only: is the sandbox present on the project we are pointed at?
+//
+// This exists because "was qa:seed ever run against production?" was, for a while, a question
+// nobody could answer — and the honest answer mattered, because until 2026-08-14 the seeder
+// used a password committed to the repo. Checking should not require hand-writing a query.
+async function doStatus() {
+  const { data: tenant } = await admin
+    .from('tenants')
+    .select('id, created_at')
+    .eq('slug', SLUG)
+    .maybeSingle()
+
+  const users = []
+  for (const email of [TRAINER_EMAIL, CLIENT_EMAIL]) {
+    if (await findUserId(email)) users.push(email)
+  }
+
+  if (!tenant && users.length === 0) {
+    console.log(`✓ Clean — no ${SLUG} tenant and no qa-* logins on ${host}.`)
+    return
+  }
+
+  console.log(`⚠ The QA sandbox EXISTS on ${host}:`)
+  if (tenant) console.log(`  tenant ${SLUG} (${tenant.id}), created ${tenant.created_at}`)
+  for (const email of users) console.log(`  login  ${email}`)
+  if (!isLocal) {
+    console.log(
+      '\n  These are real logins to this project, and qa-trainer OWNS that tenant.\n' +
+        '  If it was seeded before 2026-08-14 the password is the one that used to be in the\n' +
+        '  repo — treat it as compromised. Remove it:\n\n' +
+        '    node --env-file=<file> scripts/qa-seed.mjs --teardown\n',
+    )
+  }
+}
+
+;(statusOnly ? doStatus() : teardown ? doTeardown() : doSeed())
   .then(() => process.exit(0))
   .catch((err) => {
     console.error(err)

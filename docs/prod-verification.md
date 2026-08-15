@@ -16,9 +16,19 @@ workout due today, and a check-in due today.
 
 ```bash
 cd web
-# Point at production (hosted Supabase), then:
-node --env-file=.env.production scripts/qa-seed.mjs      # stand up  (or: pnpm qa:seed for local)
-node --env-file=.env.production scripts/qa-seed.mjs --teardown   # remove everything
+pnpm qa:status          # is the sandbox on the project I'm pointed at? (read-only, always safe)
+pnpm qa:seed            # stand up locally
+pnpm qa:teardown        # remove everything
+```
+
+Every run prints the project it is targeting on the first line. Against a **remote** database the
+seeder refuses unless you pass `--production`, because the same command otherwise seeds your
+laptop or the live app depending only on which env file was loaded:
+
+```bash
+node --env-file=.env.production scripts/qa-seed.mjs --status       # check (read-only)
+node --env-file=.env.production scripts/qa-seed.mjs --production   # stand up, deliberately
+node --env-file=.env.production scripts/qa-seed.mjs --teardown     # remove everything
 ```
 
 Re-running the seed is safe — it resets to a known state (one workout, one check-in, 5 credits)

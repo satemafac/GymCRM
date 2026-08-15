@@ -58,9 +58,10 @@ pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
 pnpm verify:push        # web-push subscription boundary + endpoint-ownership unit tests
 pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
+pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 ```
 
-All fourteen suites are expected green (**251 assertions**) — `pnpm verify:all` runs the lot; the
+All fifteen suites are expected green (**262 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is

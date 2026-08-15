@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
 import { NotificationList } from '@/components/notifications/notification-list'
 import { PushToggle } from '@/components/notifications/push-toggle'
+import { IosInstallGuide } from '@/components/notifications/ios-install-guide'
 
 export default async function AlertsPage() {
   const ctx = await getSessionContext()
@@ -18,9 +19,13 @@ export default async function AlertsPage() {
     <>
       <h1 className="text-2xl font-medium text-fg">Activity</h1>
 
-      {/* Renders nothing where push isn't supported, so it never leaves an empty shell. */}
+      {/* Exactly one of these ever renders. PushToggle shows where push can work and is
+          silent otherwise; the iOS guide fills the gap that silence used to leave, since on
+          an iPhone push is unavailable until the app is on the Home Screen — which Apple
+          gives us no way to prompt for. */}
       <div className="mt-4">
         <PushToggle />
+        <IosInstallGuide />
       </div>
 
       <section className="mt-4 rounded-2xl border border-border bg-card p-4 sm:p-6">

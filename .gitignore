@@ -95,7 +95,11 @@ dist
 
 # Gatsby files
 .cache/
-public
+# Anchored to the repo root ON PURPOSE. Unanchored, `public` matches a directory of that name
+# at ANY depth — so this line silently swallowed all of `web/public/`, and the app's logo and
+# every PWA icon 404'd on production while existing perfectly well on disk. There is no Gatsby
+# here; this block came from a generic Node template.
+/public
 
 # Storybook build outputs
 .out

@@ -47,22 +47,23 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
-- `qa-sandbox` tenant if `pnpm qa:seed` was ever run against prod — **check this now, not at
-  go-live.** Until 2026-08-14 the seeder used a password hardcoded in the repo, and it creates
-  email-confirmed accounts including a tenant **owner**. If it was ever pointed at production,
-  that literal is a working owner login to the live app today.
+- ~~`qa-sandbox` tenant on production~~ — **✅ verified clean 2026-08-14** against
+  `tgpubwahclxstfrivnux`: no `qa-sandbox` tenant, no `qa-*@untapped.dev` logins. The seeder was
+  never pointed at production, so the password that used to be hardcoded in the repo
+  (`qa-sandbox-2026`, removed 2026-08-14) was never a working login to the live app. Nothing to
+  tear down; no key rotation needed.
 
-  Answer it in one read-only command, from `web/`. It targets the linked hosted project and
-  prompts for the service_role key (Supabase dashboard → Project Settings → API Keys) — no
-  env file, nothing written to disk, nothing in shell history:
+  Re-check any time the sandbox is used against prod — read-only, run from `web/`. It targets
+  the linked project and prompts for the service_role key (Supabase dashboard → Project
+  Settings → API Keys); no env file, nothing on disk, nothing in shell history:
 
   ```bash
   node scripts/qa-seed.mjs --status --linked
   ```
 
-  "Clean" closes the item. If it reports the sandbox exists, run the same command with
-  `--teardown` instead of `--status`. The password is now random per run, and seeding a remote
-  database additionally requires an explicit `--production` flag.
+  If it ever reports the sandbox exists, re-run with `--teardown` instead of `--status`. The
+  password is random per run now, and seeding a remote database additionally requires an
+  explicit `--production` flag.
 
   Do **not** try to build a `.env.production` for this: every production variable in Vercel is
   stored as sensitive, so `vercel env pull` writes `[SENSITIVE]` placeholders rather than the

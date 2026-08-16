@@ -777,3 +777,47 @@ export const clientTags = pgTable(
 
 export type Tag = typeof tags.$inferSelect
 export type ClientTag = typeof clientTags.$inferSelect
+
+// --- Phase 3: mass email ----------------------------------------------------------------
+// One row per (tenant, person) carrying the unsubscribe token that makes a no-login opt-out
+// possible, plus the record of what was actually sent. Both are written with the service role
+// only — see 20260816000001_mass_email.sql for why an opt-out must be un-undoable.
+
+export const emailRecipients = pgTable(
+  'email_recipients',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    profileId: uuid('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.profileId] })],
+)
+
+export const emailCampaigns = pgTable(
+  'email_campaigns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id').references(() => tags.id, { onDelete: 'set null' }),
+    segmentName: text('segment_name').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    sentCount: integer('sent_count').notNull().default(0),
+    failedCount: integer('failed_count').notNull().default(0),
+    skippedCount: integer('skipped_count').notNull().default(0),
+    sentBy: uuid('sent_by').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('email_campaigns_tenant_idx').on(t.tenantId, t.createdAt)],
+)
+
+export type EmailRecipient = typeof emailRecipients.$inferSelect
+export type EmailCampaign = typeof emailCampaigns.$inferSelect

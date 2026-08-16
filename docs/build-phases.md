@@ -71,10 +71,15 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 
 ## Phase 3 — Growth features (~2–3 weeks)
 
-- Client tags/groups + mass email composer over SendGrid (template manager UI already exists — wire it up)
+- Client tags/groups + mass email composer over **Resend**
+  - *Corrected 2026-08-15:* this line used to say "over SendGrid (template manager UI already
+    exists — wire it up)". Neither was true. There is no SendGrid in this codebase — email has
+    been Resend since Phase 0 — and the only template manager is the **workout** template
+    builder. The email composer is build-from-scratch, not a wiring job. Tags do not exist in
+    any migration either, so this whole track is greenfield.
 - One-off program sales: public product page → Stripe Checkout → auto-provisioned account + program
 - Transactional notification polish (reminders for tomorrow's sessions, check-in nudges)
-- Basic revenue/session reporting (replaces Reports "Coming Soon")
+- Basic revenue/session reporting (there is no Reports placeholder to replace — the only "coming soon" in the app is Stripe in `buy-packages`)
 
 ## Phase 4 — Later / post-launch
 

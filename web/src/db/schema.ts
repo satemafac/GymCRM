@@ -17,6 +17,7 @@ import {
   timestamp,
   jsonb,
   uniqueIndex,
+  primaryKey,
   index,
 } from 'drizzle-orm/pg-core'
 
@@ -734,3 +735,45 @@ export type CheckInSchedule = typeof checkInSchedules.$inferSelect
 export type CheckIn = typeof checkIns.$inferSelect
 export type CheckInAnswer = typeof checkInAnswers.$inferSelect
 export type CheckInMessage = typeof checkInMessages.$inferSelect
+
+// --- Phase 3: segmentation -------------------------------------------------------------
+// Staff-only labels used to address a mass email ("all Frederick clients"). Deliberately not
+// readable by clients — see 20260815000001_client_tags.sql for why.
+
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  // Case-insensitive in SQL (lower(name)); Drizzle records the column pair, and the migration
+  // is authoritative for the expression.
+  (t) => [uniqueIndex('tags_tenant_name_idx').on(t.tenantId, t.name)],
+)
+
+export const clientTags = pgTable(
+  'client_tags',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.clientId, t.tagId] }),
+    index('client_tags_tag_idx').on(t.tenantId, t.tagId),
+  ],
+)
+
+export type Tag = typeof tags.$inferSelect
+export type ClientTag = typeof clientTags.$inferSelect

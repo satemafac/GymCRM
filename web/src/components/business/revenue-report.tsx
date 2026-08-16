@@ -23,8 +23,8 @@ export function RevenueReport({ report }: { report: ReportSummary }) {
             whitespace at a line break next to an expression, which silently shipped
             "The last 6months." — invisible in review, obvious to a reader. */}
         <p className="mt-1 text-sm text-muted">
-          The last {report.monthCount} months. Paid orders only — abandoned checkouts
-          don&rsquo;t count.
+          The last {report.monthCount}{' '}
+          months. Paid orders only — abandoned checkouts don&rsquo;t count.
         </p>
       </header>
 

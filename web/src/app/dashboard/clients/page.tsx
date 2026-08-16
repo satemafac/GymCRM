@@ -17,6 +17,7 @@ import { AddDependentForm } from '@/components/family/add-dependent-form'
 import { getTags, getClientTagMap, type TagRow } from '@/lib/tag-data'
 import { TagManager } from '@/components/clients/tag-manager'
 import { ClientTags } from '@/components/clients/client-tags'
+import { EmailComposer } from '@/components/clients/email-composer'
 
 // Roster shape: guardians at the top level with their dependents nested underneath.
 // A dependent whose guardian isn't on this roster stands on its own.
@@ -144,6 +145,8 @@ export default async function ClientsPage() {
       <h1 className="text-2xl font-medium text-fg">Clients</h1>
 
       <TagManager tags={tags} />
+
+      <EmailComposer tags={tags} totalClients={clients.length} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">

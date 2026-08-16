@@ -4,6 +4,7 @@
 // and above all not the trainer. An opt-out a trainer can undo is not an opt-out. It is
 // enforced by the absence of any write policy rather than by application code remembering,
 // so this suite asserts the absence directly, as the real roles.
+import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 
 const URL = 'http://127.0.0.1:54321'
@@ -34,6 +35,14 @@ async function run() {
 
   await admin.from('email_campaigns').delete().eq('tenant_id', tenantId)
   await admin.from('email_recipients').delete().eq('tenant_id', tenantId)
+
+  // --- the unsubscribe link must reach an unauthenticated visitor -------------------------
+  // A static check, because the route guard runs in middleware and no DB suite can reach it.
+  // Without this entry every recipient clicking Unsubscribe is bounced to /login and the
+  // opt-out is theoretical — which is what the guard did until /unsubscribe was allowlisted.
+  const guard = readFileSync('src/lib/supabase/middleware.ts', 'utf8')
+  const prefixes = guard.match(/const PUBLIC_PREFIXES = \[(.*?)\]/s)?.[1] ?? ''
+  ok("/unsubscribe bypasses the login guard", prefixes.includes("'/unsubscribe'"))
 
   // --- the token ------------------------------------------------------------------------
   const { data: rec, error: recErr } = await admin

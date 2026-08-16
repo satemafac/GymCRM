@@ -269,3 +269,13 @@ export const tagNameSchema = z
   .trim()
   .min(1, 'Enter a tag name')
   .max(40, 'Keep tag names under 40 characters')
+
+// A mass email. The tag is optional — no tag means the whole roster. Length caps are generous
+// (this is a coaching note, not a newsletter) but bounded, so a runaway paste can't become a
+// megabyte in every client's inbox.
+export const campaignSchema = z.object({
+  tagId: z.string().uuid().optional(),
+  subject: z.string().trim().min(2, 'Give the email a subject').max(150),
+  body: z.string().trim().min(2, 'Write a message').max(5000, 'Keep it under 5000 characters'),
+})
+export type CampaignInput = z.infer<typeof campaignSchema>

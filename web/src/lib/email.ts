@@ -181,3 +181,86 @@ export async function sendLowCreditsEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// --- mass email ---------------------------------------------------------------------------
+
+export type BulkMessage = { to: string; subject: string; html: string }
+
+/**
+ * Send a batch of individually-addressed emails.
+ *
+ * One message per recipient, never a shared To/BCC: a coaching list is people who know each
+ * other locally, and leaking the roster to itself would be a real breach of their privacy.
+ *
+ * Uses Resend's batch endpoint (100 per call) rather than a loop of single sends, because the
+ * built-in mailer rate-limits at a couple of requests a second — a 60-client list sent one at
+ * a time is a minute of sequential calls and the first timeout loses the rest. Returns per-
+ * message outcomes so the caller can record what actually happened rather than what it hoped.
+ */
+export async function sendBulkEmail(
+  messages: BulkMessage[],
+): Promise<{ sent: number; failed: number; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: 0, failed: messages.length, reason: 'RESEND_API_KEY not configured' }
+  if (messages.length === 0) return { sent: 0, failed: 0 }
+
+  let sent = 0
+  let failed = 0
+  let reason: string | undefined
+
+  const BATCH = 100
+  for (let i = 0; i < messages.length; i += BATCH) {
+    const slice = messages.slice(i, i + BATCH)
+    try {
+      const { error } = await resend.batch.send(
+        slice.map((m) => ({ from, to: m.to, subject: m.subject, html: m.html })),
+      )
+      if (error) {
+        failed += slice.length
+        reason ??= error.message
+      } else {
+        sent += slice.length
+      }
+    } catch (e) {
+      // A thrown batch is the whole slice lost, not the whole send — keep going so one bad
+      // chunk doesn't silently drop everyone after it.
+      failed += slice.length
+      reason ??= e instanceof Error ? e.message : 'Send failed'
+    }
+  }
+
+  return { sent, failed, reason }
+}
+
+/**
+ * The trainer's own words, wrapped in the studio's shell, with the unsubscribe link that makes
+ * this lawful to send.
+ *
+ * The body is plain text typed into a textarea and is ESCAPED before it reaches the HTML — a
+ * trainer pasting "<3" or an ampersand must not produce broken markup in their clients'
+ * inboxes, and nothing a composer types should become live markup in someone else's mail.
+ */
+export function massEmailHtml(opts: {
+  body: string
+  tenantName: string
+  unsubscribeUrl: string
+}): string {
+  const escaped = opts.body
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br />')
+
+  return wrap(`
+    <p style="white-space:pre-wrap">${escaped}</p>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0" />
+    <p style="color:#6b7280;font-size:12px">
+      You're receiving this because you train with ${opts.tenantName}.
+      <a href="${opts.unsubscribeUrl}" style="color:#6b7280">Unsubscribe</a>
+    </p>
+  `)
+}
+
+export function unsubscribeUrl(token: string): string {
+  return `${appUrl}/unsubscribe/${token}`
+}

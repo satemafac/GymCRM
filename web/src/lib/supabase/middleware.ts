@@ -6,7 +6,12 @@ import { supabaseUrl, supabasePublicKey } from './config'
 // Public routes: /, /login, /signup, /forgot-password, /invite/*, /auth/*, and static assets.
 // /api/ical is token-authed (signed feed URL), so it must bypass the session guard —
 // calendar apps subscribe without cookies.
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/api/webhooks', '/api/cron', '/api/ical']
+//
+// /unsubscribe is the same shape and must stay here: the 64-char token in the link IS the
+// credential, and the whole point is that someone can opt out from their inbox without
+// remembering a password. Bounce it to /login and the opt-out becomes theoretical — which is
+// exactly what this guard did to it until it was added.
+const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/unsubscribe', '/api/webhooks', '/api/cron', '/api/ical']
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })

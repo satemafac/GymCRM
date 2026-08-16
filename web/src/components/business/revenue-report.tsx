@@ -19,9 +19,12 @@ export function RevenueReport({ report }: { report: ReportSummary }) {
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
       <header className="mb-4">
         <h2 className="text-lg font-medium text-fg">Revenue &amp; sessions</h2>
+        {/* Spacing around interpolations is explicit ({' '}) on purpose: JSX strips the
+            whitespace at a line break next to an expression, which silently shipped
+            "The last 6months." — invisible in review, obvious to a reader. */}
         <p className="mt-1 text-sm text-muted">
-          The last {report.monthCount} months. Paid orders only — abandoned checkouts don&rsquo;t
-          count.
+          The last {report.monthCount} months. Paid orders only — abandoned checkouts
+          don&rsquo;t count.
         </p>
       </header>
 
@@ -92,10 +95,11 @@ export function RevenueReport({ report }: { report: ReportSummary }) {
 
       {unmarkedTotal > 0 && (
         <p className="mt-3 text-xs text-warning">
-          {unmarkedTotal} past session{unmarkedTotal === 1 ? '' : 's'} still marked
-          &ldquo;confirmed&rdquo; rather than completed, so {unmarkedTotal === 1 ? 'it is' : 'they are'}{' '}
-          not counted as delivered. Mark {unmarkedTotal === 1 ? 'it' : 'them'} off on the
-          schedule to include {unmarkedTotal === 1 ? 'it' : 'them'}.
+          {unmarkedTotal} past session{unmarkedTotal === 1 ? '' : 's'}{' '}
+          still marked &ldquo;confirmed&rdquo; rather than completed, so{' '}
+          {unmarkedTotal === 1 ? 'it is' : 'they are'} not counted as delivered. Mark{' '}
+          {unmarkedTotal === 1 ? 'it' : 'them'} off on the schedule to include{' '}
+          {unmarkedTotal === 1 ? 'it' : 'them'}.
         </p>
       )}
     </section>

@@ -47,6 +47,8 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
+- A `credits_low` reminder sent to **Karl** on 2026-08-14 while verifying the renewal radar —
+  harmless, and it ages out of the 7-day quiet window on its own
 - ~~`qa-sandbox` tenant on production~~ — **✅ verified clean 2026-08-14** against
   `tgpubwahclxstfrivnux`: no `qa-sandbox` tenant, no `qa-*@untapped.dev` logins. The seeder was
   never pointed at production, so the password that used to be hardcoded in the repo
@@ -75,7 +77,7 @@ Not defects — scoped out or superseded. Listed so they are decisions, not surp
 
 | Item | Roadmap ref | Status / recommendation |
 |---|---|---|
-| **"Running low" renewal radar** | §4.8, §8.2 (P0→P1) | ✅ **Built 2026-08-14.** On the trainer's Today screen, under Requests: clients out of or low on sessions, failed/cancelled subscriptions, and credits expiring — worst first, with one-tap Remind (in-app + email + push) and "reminded Xd ago" so nobody gets chased twice. |
+| **"Running low" renewal radar** | §4.8, §8.2 (P0→P1) | ✅ **Built + verified on production 2026-08-14.** On the trainer's Today screen, under Requests: clients out of or low on sessions, failed/cancelled subscriptions, and credits expiring — worst first, with one-tap Remind (in-app + email + push) and "reminded Xd ago" so nobody gets chased twice. |
 | Per-exercise **metric templates** (cardio = time/incline/speed, isometric = work-time) | §4.4 | Not built. `reps`/`weight` are free text, so "30s", "AMRAP", "6.0 mph" all work today. Low value unless he asks. |
 | **Superset navigation** in the player (bracketed A1/A2 stepping) | §4.4 | Labels render (`A1`), stepping does not. Cosmetic. |
 | Inline video **inside** the player | §4.4 | Video lives on the exercise detail page, one tap away. |

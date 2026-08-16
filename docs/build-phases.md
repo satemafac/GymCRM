@@ -71,7 +71,11 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 
 ## Phase 3 — Growth features (~2–3 weeks)
 
-- Client tags/groups + mass email composer over **Resend**
+- ✅ **Client tags/groups — shipped and verified on production 2026-08-15.** Staff-only `tags`
+  + `client_tags` (15 RLS assertions), a Tags panel showing each segment's size, and per-client
+  chips on the roster. Verified live: create, tag, persist across reload, and a case-insensitive
+  duplicate refused with a readable message.
+- Mass email composer over **Resend** — next
   - *Corrected 2026-08-15:* this line used to say "over SendGrid (template manager UI already
     exists — wire it up)". Neither was true. There is no SendGrid in this codebase — email has
     been Resend since Phase 0 — and the only template manager is the **workout** template

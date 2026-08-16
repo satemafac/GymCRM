@@ -23,7 +23,7 @@ The app is a **multi-tenant hybrid personal-trainer platform**, delivered as an 
 - **Supabase** — Postgres + Auth + Storage + Row-Level Security + Realtime. Supabase owns migrations (`web/supabase/migrations/`); **RLS is the security boundary** (the analog of the old Firestore rules).
 - **Drizzle** (`web/src/db/`) — typed query layer that mirrors the SQL schema. **Stripe** — payments. **Serwist** — PWA/service worker. **Resend** — transactional email.
 
-Current status: **Phases 0–2 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 22 migrations, none pending. Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth: tags/groups, mass email, program sales) is next; Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
+Current status: **Phases 0–2 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 22 migrations, none pending. Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth) is **in progress** — client tags/groups shipped 2026-08-15 (23 migrations); mass email, program sales and revenue reporting remain; Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
 
 **Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
@@ -58,10 +58,11 @@ pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
 pnpm verify:push        # web-push subscription boundary + endpoint-ownership unit tests
 pnpm verify:exercises   # exercise anatomy: muscle vocabulary, tenant isolation, staff-only seeding
 pnpm verify:stats       # per-exercise metric math (1RM, volumes, PR detection) — pure unit tests
+pnpm verify:tags        # client tags: staff-only segmentation, tenant isolation
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 ```
 
-All fifteen suites are expected green (**263 assertions**) — `pnpm verify:all` runs the lot; the
+All sixteen suites are expected green (**279 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is

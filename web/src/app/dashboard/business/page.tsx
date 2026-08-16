@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { BusinessForm } from '@/components/business/business-form'
+import { getReport } from '@/lib/report-data'
+import { RevenueReport } from '@/components/business/revenue-report'
 
 // Where a trainer edits the business identity their clients see. The mirror of the client's
 // profile page, on the trainer's side.
@@ -11,11 +13,13 @@ export default async function BusinessPage() {
   if (!ctx.isCoach) redirect('/dashboard')
 
   const supabase = await createClient()
-  const { data: tenant } = await supabase
-    .from('tenants')
-    .select('name, bio')
-    .eq('id', ctx.active.tenant_id)
-    .maybeSingle()
+  // One clock reading, taken here, so "is this booking in the past" and the month buckets are
+  // judged against the same instant rather than drifting mid-render.
+  const nowIso = new Date().toISOString()
+  const [{ data: tenant }, report] = await Promise.all([
+    supabase.from('tenants').select('name, bio').eq('id', ctx.active.tenant_id).maybeSingle(),
+    getReport(supabase, ctx.active.tenant_id, nowIso),
+  ])
 
   return (
     <>
@@ -24,6 +28,10 @@ export default async function BusinessPage() {
 
       <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-6">
         <BusinessForm name={tenant?.name ?? ''} bio={(tenant?.bio as string | null) ?? null} />
+      </div>
+
+      <div className="mt-6">
+        <RevenueReport report={report} />
       </div>
     </>
   )

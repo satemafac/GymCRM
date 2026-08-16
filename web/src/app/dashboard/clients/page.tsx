@@ -14,6 +14,9 @@ import { InviteClientForm } from '@/components/invite-client-form'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { AddDependentForm } from '@/components/family/add-dependent-form'
+import { getTags, getClientTagMap, type TagRow } from '@/lib/tag-data'
+import { TagManager } from '@/components/clients/tag-manager'
+import { ClientTags } from '@/components/clients/client-tags'
 
 // Roster shape: guardians at the top level with their dependents nested underneath.
 // A dependent whose guardian isn't on this roster stands on its own.
@@ -36,11 +39,15 @@ function ClientCard({
   locations,
   subscription,
   isDependent = false,
+  allTags,
+  attachedTags,
 }: {
   client: ClientRow
   locations: Awaited<ReturnType<typeof getLocations>>
   subscription?: SubscriptionRow
   isDependent?: boolean
+  allTags: TagRow[]
+  attachedTags: string[]
 }) {
   // items-start, not items-center: the controls column is taller than the name block, and
   // centring floated the credit/location controls above the client's name.
@@ -64,6 +71,14 @@ function ClientCard({
           {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
           {c.locationName ? ` · ${c.locationName}` : ''}
         </span>
+        {/* Tag chips sit with the identity, not the controls: they describe who this client
+            is, and tapping one is a labelling action rather than an account change. */}
+        <ClientTags
+          clientId={c.client_id}
+          clientName={c.name ?? c.email ?? 'this client'}
+          allTags={allTags}
+          attached={attachedTags}
+        />
         {subscription && (
           <span
             className={`mt-1 w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -115,16 +130,20 @@ export default async function ClientsPage() {
 
   const supabase = await createClient()
   const tenantId = ctx.active.tenant_id
-  const [clients, locations, subscriptions] = await Promise.all([
+  const [clients, locations, subscriptions, tags, tagMap] = await Promise.all([
     getClients(supabase, tenantId),
     getLocations(supabase, tenantId),
     getSubscriptions(supabase, tenantId),
+    getTags(supabase, tenantId),
+    getClientTagMap(supabase, tenantId),
   ])
   const subByClient = new Map(subscriptions.map((s) => [s.clientId, s]))
 
   return (
     <>
       <h1 className="text-2xl font-medium text-fg">Clients</h1>
+
+      <TagManager tags={tags} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">
@@ -145,6 +164,8 @@ export default async function ClientsPage() {
                   client={client}
                   locations={locations}
                   subscription={subByClient.get(client.client_id)}
+                  allTags={tags}
+                  attachedTags={tagMap[client.client_id] ?? []}
                 />
                 {dependents.length > 0 && (
                   <ul className="ml-4 space-y-2 border-l border-border pl-4">
@@ -155,6 +176,8 @@ export default async function ClientsPage() {
                           locations={locations}
                           subscription={subByClient.get(d.client_id)}
                           isDependent
+                          allTags={tags}
+                          attachedTags={tagMap[d.client_id] ?? []}
                         />
                       </li>
                     ))}

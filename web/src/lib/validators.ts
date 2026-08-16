@@ -260,3 +260,12 @@ export const businessSchema = z.object({
   bio: z.string().trim().max(2000).optional(),
 })
 export type BusinessInput = z.infer<typeof businessSchema>
+
+// A client tag — the label a mass email is addressed to ("Frederick", "12-week program").
+// Capped at 40 to match the column constraint, and trimmed so " VIP " and "VIP" are the same
+// segment rather than two that quietly split a mailing list.
+export const tagNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Enter a tag name')
+  .max(40, 'Keep tag names under 40 characters')

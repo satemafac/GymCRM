@@ -14,9 +14,18 @@
 create table public.email_recipients (
   tenant_id    uuid not null references public.tenants (id) on delete cascade,
   profile_id   uuid not null references public.profiles (id) on delete cascade,
-  -- 32 random bytes as hex: URL-safe without encoding, and far past guessing. Unsubscribing
-  -- someone else would be a real harm, so this is the only credential the route accepts.
-  token        text not null unique default encode(gen_random_bytes(32), 'hex'),
+  -- 64 hex chars of randomness: URL-safe without encoding, and far past guessing.
+  -- Unsubscribing someone else would be a real harm, so this is the only credential the
+  -- public route accepts.
+  --
+  -- Built from two gen_random_uuid() calls rather than the more obvious
+  -- `encode(gen_random_bytes(32), 'hex')`. gen_random_bytes comes from pgcrypto, which is NOT
+  -- on the hosted project's search path — that version applied cleanly on local Postgres and
+  -- died on production with "function gen_random_bytes(integer) does not exist". gen_random_uuid
+  -- is core since PG13 and is already the default for every id in this schema, so it works in
+  -- both places without an extension. Two v4 UUIDs is 244 bits of entropy.
+  token        text not null unique
+                 default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
   -- Null = still subscribed. A timestamp rather than a boolean so we can answer "when did
   -- they leave", which matters if anyone ever disputes having been emailed.
   opted_out_at timestamptz,

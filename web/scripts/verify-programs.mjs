@@ -82,6 +82,26 @@ async function run() {
     .insert({ tenant_id: tenantId, slug: 'freebie', title: 'Free', price_cents: 0 })
   ok('a zero-price program is rejected (a giveaway is not a sale)', !!freeErr)
 
+  // --- the storefront RPC: the read the public page actually makes ------------------------
+  // Direct table reads are not enough. The page also resolves the tenant slug, and `tenants`
+  // is not readable by anon — which 404'd every storefront until this function existed.
+  const { data: rpcLive } = await anon.rpc('public_program', {
+    _tenant_slug: 'untapped-potential', _program_slug: '12-week-shred',
+  })
+  ok('anon RPC returns a published program', (rpcLive ?? []).length === 1)
+  ok('...including the studio name, which anon CANNOT read from tenants',
+     rpcLive?.[0]?.tenant_name === 'Untapped Potential Performance')
+
+  const { data: tenantsDirect } = await anon.from('tenants').select('id')
+  ok('anon still CANNOT read the tenants table directly', (tenantsDirect ?? []).length === 0)
+
+  await trainer.from('programs').update({ is_published: false }).eq('id', draft.id)
+  const { data: rpcDraft } = await anon.rpc('public_program', {
+    _tenant_slug: 'untapped-potential', _program_slug: '12-week-shred',
+  })
+  ok('the RPC hides an UNPUBLISHED program (is_published is the gate)', (rpcDraft ?? []).length === 0)
+  await trainer.from('programs').update({ is_published: true }).eq('id', draft.id)
+
   // --- purchases ------------------------------------------------------------------------------
   const { error: buyErr } = await admin.from('program_purchases').insert({
     tenant_id: tenantId, program_id: draft.id, buyer_email: 'stranger@example.com',

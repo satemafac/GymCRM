@@ -75,30 +75,25 @@ export async function getPublicProgram(
   tenantSlug: string,
   programSlug: string,
 ): Promise<PublicProgram | null> {
-  const { data: tenant } = await db
-    .from('tenants')
-    .select('id, name')
-    .eq('slug', tenantSlug)
-    .maybeSingle()
-  if (!tenant) return null
+  // Via RPC, not a table read. `tenants` is not readable by anon (its row carries branding and
+  // policies), so resolving the tenant slug in the client would 404 every storefront. The
+  // function returns only the fields this page renders — see 20260816000003.
+  const { data } = await db.rpc('public_program', {
+    _tenant_slug: tenantSlug,
+    _program_slug: programSlug,
+  })
 
-  const { data } = await db
-    .from('programs')
-    .select('id, title, summary, description, price_cents, currency')
-    .eq('tenant_id', tenant.id)
-    .eq('slug', programSlug)
-    .eq('is_published', true)
-    .maybeSingle()
-  if (!data) return null
+  const row = Array.isArray(data) ? data[0] : null
+  if (!row) return null
 
   return {
-    id: data.id as string,
-    title: data.title as string,
-    summary: (data.summary as string | null) ?? null,
-    description: (data.description as string | null) ?? null,
-    priceCents: Number(data.price_cents ?? 0),
-    currency: (data.currency as string) ?? 'usd',
-    tenantId: tenant.id as string,
-    tenantName: tenant.name as string,
+    id: row.id as string,
+    title: row.title as string,
+    summary: (row.summary as string | null) ?? null,
+    description: (row.description as string | null) ?? null,
+    priceCents: Number(row.price_cents ?? 0),
+    currency: (row.currency as string) ?? 'usd',
+    tenantId: row.tenant_id as string,
+    tenantName: row.tenant_name as string,
   }
 }

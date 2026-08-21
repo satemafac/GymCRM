@@ -47,6 +47,24 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
+- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`) and its one test-mode sale to
+  `john@mail.com` — created 2026-08-16 to verify program sales end to end with a real Stripe
+  payment. Already **unpublished**, so it is a 404 to the public and cannot be bought; the
+  buyer's account was revoked and removed from the roster.
+
+  It cannot be deleted through the app, by design: `program_purchases.program_id` is
+  `on delete restrict`, so a sold program outlives the trainer's ability to remove it — a
+  receipt should not be able to point at nothing. Deleting it needs the sale row to go first,
+  which is a database action rather than a feature, because a "delete a sale" button would hand
+  every trainer a way to erase financial records:
+
+  ```sql
+  delete from program_purchases where buyer_email = 'john@mail.com';
+  delete from programs where slug = '12-week-shred';
+  ```
+
+  Worth keeping until launch anyway — it is the only proof the purchase → provision → sign-in
+  chain has run against a real payment.
 - A `credits_low` reminder sent to **Karl** on 2026-08-14 while verifying the renewal radar —
   harmless, and it ages out of the 7-day quiet window on its own
 - ~~`qa-sandbox` tenant on production~~ — **✅ verified clean 2026-08-14** against

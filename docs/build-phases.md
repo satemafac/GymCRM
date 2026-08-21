@@ -85,9 +85,12 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
   `/p/<tenant>/<program>` (the app's first anon-readable surface), Stripe Checkout with no
   login required, and webhook auto-provisioning that creates the account and emails a sign-in
   link. Idempotent on `stripe_session_id` so a Stripe retry cannot provision twice.
-  **Not yet exercised with a real card** — needs live/test Stripe keys and one end-to-end
-  purchase before it can be called done.
-- Transactional notification polish (reminders for tomorrow's sessions, check-in nudges)
+  **Proven end to end on production 2026-08-16** with a real Stripe payment and a real inbox:
+  storefront → Checkout → webhook → auto-created account → welcome email → sign-in link →
+  programme visible → workouts playable. A programme carries workout templates that become
+  ordinary `workout_assignments`, so the entire Phase 2 player works on a purchase for free.
+- Transactional notification polish (reminders for tomorrow's sessions, check-in nudges) —
+  **not built; carried to Phase 4.** The only Phase 3 line item not delivered.
 - ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
   the Business profile screen: collected, sessions delivered, credits owed, by month.
 

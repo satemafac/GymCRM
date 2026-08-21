@@ -1,6 +1,6 @@
 # Data Model — Postgres (Supabase)
 
-**v2.3 — 2026-08-11.** Rewritten for the Vercel/Supabase/Next.js re-platform (Phase 0), extended through Phase 2 (coaching core) and the post-demo additions of 2026-08-10/11 (exercise anatomy). This supersedes the previous Firestore schema. Authoritative DDL lives in [web/supabase/migrations/](../web/supabase/migrations/); the typed query mirror is [web/src/db/schema.ts](../web/src/db/schema.ts). See [roadmap.md](roadmap.md) and [build-phases.md](build-phases.md) for phase scope.
+**v2.4 — 2026-08-16.** Rewritten for the Vercel/Supabase/Next.js re-platform (Phase 0), extended through Phase 2 (coaching core), the post-demo additions of 2026-08-10/11 (exercise anatomy), and Phase 3 (growth) on 2026-08-15/16. This supersedes the previous Firestore schema. Authoritative DDL lives in [web/supabase/migrations/](../web/supabase/migrations/); the typed query mirror is [web/src/db/schema.ts](../web/src/db/schema.ts). See [roadmap.md](roadmap.md) and [build-phases.md](build-phases.md) for phase scope.
 
 ## Principles
 
@@ -101,6 +101,43 @@ Migrations `20260719000001` (notifications), `…000004` (exercise library + wor
 | `push_subscriptions` | web-push devices (one row per browser) | `20260720000008`. **User-owned**, unlike `notifications`: the client creates/deletes its own row (RLS `profile_id = current_profile_id()`), and every in-app notification fans out to the recipient's devices from the same chokepoint. Sends run server-side with the service role and self-prune on a 404/410. Needs a VAPID keypair (`NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`); absent keys = no push, no error |
 
 **Check-in RPCs (SECURITY DEFINER):** `materialize_check_ins` (staff-only, cadence → due rows), `claim_due_check_in_reminders` (single `UPDATE … RETURNING` so a re-fired cron can't double-send), plus the notification helpers above.
+
+## Phase 3 tables (growth) — **added 2026-08-15/16**
+
+Segmentation, bulk email, and selling a programme to a stranger.
+
+| Table | Purpose | Notes |
+|---|---|---|
+| `tags` | Free-form client labels ("Frederick", "lapsed") | Unique per tenant **case-insensitively** (`lower(name)`) — two casings would silently split a mailing list in half |
+| `client_tags` | Which clients carry which tag | **Staff-only, with no client-facing policy at all.** Tags are internal CRM notes; "price-sensitive" is exactly what a trainer records and a client must never read |
+| `email_recipients` | One row per (tenant, person), carrying the unsubscribe token | **No write policy for anyone.** An opt-out a trainer can undo is not an opt-out |
+| `email_campaigns` | What was sent, to which segment, and what actually happened | Sent/failed/skipped counts written *after* the send; keeps `segment_name` so history survives the tag being deleted |
+| `programs` | A sellable one-off programme | **The only anon-readable table in the schema**, and only where `is_published`. Draft by default |
+| `program_purchases` | A sale, and who it provisioned | `stripe_session_id` is unique — the idempotency key that stops a Stripe retry creating a second account |
+| `program_templates` | Which workouts a programme hands over | Staff-and-server only; clients read the assignments it produces, not this |
+
+Plus one column: **`workout_assignments.program_id`** (nullable, `on delete set null`) records that an assignment came from a purchase, so a buyer's programme card can show its own workouts. Retiring a programme forgets the link rather than deleting workouts people paid for.
+
+### The public surface, and how it is kept narrow
+
+`/p/<tenant>/<program>` must work for someone with no session, which made `programs` the first
+table `anon` can read. Two things keep that honest:
+
+- **`programs_public_select` is gated on `is_published`**, so a draft is invisible — and an
+  unpublished programme, a wrong slug and an unknown tenant all render the same 404, so the URL
+  space cannot be probed for drafts.
+- **`public_program(_tenant_slug, _program_slug)`** is a SECURITY DEFINER function returning
+  exactly the eight fields the storefront renders. It exists because the page must also resolve
+  the tenant slug, and `tenants_select` is `to authenticated` — widening *that* would have
+  exposed `branding` and `policies` to the world, since RLS is row-level, not column-level.
+  Being SECURITY DEFINER, the `is_published` clause inside it is the entire gate.
+
+### Buying is a permanent claim on reading
+
+`programs_purchased_select` deliberately is **not** gated on `is_published`. Without it, the day
+a trainer retires a product, everyone who paid for it loses access to the thing they bought.
+`program_purchases_own_select` is the matching policy for the receipt, extended to a guardian
+via `manages_client` like every other client-facing rule here.
 
 ## Later phases (not yet modeled)
 

@@ -26,7 +26,7 @@ Status of the build itself: **Phases 0–2 complete and live** at untapped-poten
 |---|---|---|
 | 2.1 | **Fix the demo locations** | Prod has *Frederick + Rockville*; his real locations are **Frederick + Vienna, VA**. Rockville is demo data. |
 | 2.2 | **Custom domain** | Currently `untapped-potential-rho.vercel.app` |
-| 2.3 | **Resend custom sending domain** | The built-in mailer rate-limits hard (a few/hour) — will not survive mass-inviting real clients |
+| 2.3 | **Resend custom sending domain** | The built-in mailer rate-limits hard (a few/hour) — will not survive mass-inviting real clients, **or program sales**: the welcome email carrying a buyer's sign-in link goes out from the shared `onboarding@resend.dev` today. It arrived in testing, but a spam-foldered sign-in link means a paying customer cannot get in. |
 | 2.4 | **Stripe live keys into Vercel env** | Paired with 1.9. Claude cannot set secrets. |
 | 2.5 | **Remove demo/test data before real clients** | See §4 |
 
@@ -37,7 +37,7 @@ Everything else is covered by the automated suites; these three genuinely cannot
 | # | Item | Why it is still open |
 |---|---|---|
 | 3.1 | **PR badges rendering** | Needs two sessions of one exercise on **different days** with an improvement. Logic covered by 5 unit assertions; never seen live. |
-| 3.2 | **Web push on a real phone** | Requires the PWA installed to a home screen (iOS mandates it). `verify:push` covers the RLS boundary, not the OS notification arriving. |
+| 3.2 | **Web push on a real phone** | Requires the PWA installed to a home screen (iOS mandates it). `verify:push` covers the RLS boundary, not the OS notification arriving. The in-app iOS guide (Activity tab) now tells a client how to install; that path itself is unwalked on a real device. |
 | 3.3 | **Offline logging + rest timer together** | Needs real network throttling on a device. Offline idempotency itself is covered by `verify:workouts`. |
 
 ## 4. Demo/test data currently on production
@@ -47,10 +47,14 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
-- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`) and its one test-mode sale to
-  `john@mail.com` — created 2026-08-16 to verify program sales end to end with a real Stripe
-  payment. Already **unpublished**, so it is a 404 to the public and cannot be bought; the
-  buyer's account was revoked and removed from the roster.
+- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`), **currently PUBLISHED and
+  buyable**, with Lower body / Upper body / Core attached, plus two test-mode sales: one to
+  `john@mail.com` (revoked, account removed) and one to `anustalanic+3@gmail.com`, which is a
+  real working client account with three assigned workouts.
+
+  Created 2026-08-16 to prove the whole funnel with a real Stripe payment and a real inbox.
+  **Unpublish it before Terrence's own products go live**, or a placeholder programme is on
+  sale next to them.
 
   It cannot be deleted through the app, by design: `program_purchases.program_id` is
   `on delete restrict`, so a sold program outlives the trainer's ability to remove it — a

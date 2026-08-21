@@ -159,7 +159,23 @@ Timeline assumes the part-time build cadence (~$300/mo engagement, ~$4–5K tota
 - Also delivered, because building the above surfaced them as real gaps: fixing a sale sent to the wrong inbox, and **removing a client from the roster** — which the app previously could not do at all.
 - **Not** delivered: transactional notification polish (session reminders, check-in nudges) — carried to Phase 4.
 **Business capability unlocked:** a public acquisition funnel (program sales + booking links for his TikTok audience) and one-to-many client communication.
-**Exit criterion met:** a group email sends to a tag in one action, and a programme sold to a stranger provisioned an account without the trainer touching anything — verified with a real Stripe payment on production. One link still unproven: whether the welcome email is *delivered*, which needs a purchase to a controlled address once the Resend sending domain is set up.
+**Exit criterion met and then some.** A group email sends to a tag in one action, and a
+programme sold to a stranger provisions an account, emails a working sign-in link, and hands
+over playable workouts — all without the trainer touching anything. Verified on production with
+a real Stripe payment and a real inbox, end to end.
+
+Driving that real purchase found three faults no suite could have caught, each only reachable
+by actually buying something and opening the email:
+1. the welcome link pointed past `/auth/callback`, so a valid account reported "that email
+   doesn't have an account";
+2. `program_purchases` was staff-only in RLS, so a buyer could not see what they had bought;
+3. a programme had no contents, so £49 bought a paragraph.
+All three are fixed and re-verified. The lesson is the one this project keeps relearning: the
+suites prove boundaries, not reachability.
+
+**Still open:** the welcome email sends from the shared `onboarding@resend.dev`, which
+rate-limits and is spam-prone — go-live §2.3 (Resend custom sending domain) is what makes it
+dependable for real customers.
 
 ### Phase 4 — Scale · post-launch
 **Goal:** deepen the product and open the SaaS opportunity.

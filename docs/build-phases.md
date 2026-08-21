@@ -81,9 +81,15 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
     been Resend since Phase 0 — and the only template manager is the **workout** template
     builder. The email composer is build-from-scratch, not a wiring job. Tags do not exist in
     any migration either, so this whole track is greenfield.
-- One-off program sales: public product page → Stripe Checkout → auto-provisioned account + program
+- ✅ **One-off program sales — shipped 2026-08-16.** Public storefront at
+  `/p/<tenant>/<program>` (the app's first anon-readable surface), Stripe Checkout with no
+  login required, and webhook auto-provisioning that creates the account and emails a sign-in
+  link. Idempotent on `stripe_session_id` so a Stripe retry cannot provision twice.
+  **Not yet exercised with a real card** — needs live/test Stripe keys and one end-to-end
+  purchase before it can be called done.
 - Transactional notification polish (reminders for tomorrow's sessions, check-in nudges)
-- Basic revenue/session reporting (there is no Reports placeholder to replace — the only "coming soon" in the app is Stripe in `buy-packages`)
+- ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
+  the Business profile screen: collected, sessions delivered, credits owed, by month.
 
 ## Phase 4 — Later / post-launch
 

@@ -125,6 +125,42 @@ export async function provisionProgramPurchase(
     { onConflict: 'tenant_id,user_id', ignoreDuplicates: true },
   )
 
+  // Hand over what they actually bought: every workout attached to the programme, assigned
+  // undated so they can work through it at their own pace. Ordinary workout_assignments, so
+  // the whole Phase 2 player — prescriptions, offline logging, rest timer, PRs — just works.
+  //
+  // Safe to run unguarded: this whole function is already behind the unique stripe_session_id
+  // insert above, so a Stripe retry never reaches here twice.
+  const { data: contents } = await admin
+    .from('program_templates')
+    .select('template_id, position, workout_templates(name)')
+    .eq('program_id', opts.programId)
+    .order('position', { ascending: true })
+
+  type NewAssignment = {
+    tenant_id: string
+    client_id: string
+    template_id: string
+    title: string
+    scheduled_on: null
+  }
+  const assignments: NewAssignment[] = []
+  for (const row of contents ?? []) {
+    const name = (row as unknown as { workout_templates?: { name?: string } }).workout_templates?.name
+    if (!name) continue
+    assignments.push({
+      tenant_id: opts.tenantId,
+      client_id: profile.id as string,
+      template_id: row.template_id as string,
+      title: name,
+      scheduled_on: null,
+    })
+  }
+
+  if (assignments.length > 0) {
+    await admin.from('workout_assignments').insert(assignments)
+  }
+
   await admin
     .from('program_purchases')
     .update({

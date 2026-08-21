@@ -11,6 +11,8 @@ type DB = Awaited<ReturnType<typeof createClient>>
 
 export type ProgramRow = {
   id: string
+  /** Workout template ids this programme hands over on purchase. */
+  templateIds: string[]
   slug: string
   title: string
   summary: string | null
@@ -35,14 +37,21 @@ export type PublicProgram = {
 
 /** Every program in the tenant, newest first, with its sales count. Staff only (RLS). */
 export async function getPrograms(db: DB, tenantId: string): Promise<ProgramRow[]> {
-  const [{ data: rows }, { data: sales }] = await Promise.all([
+  const [{ data: rows }, { data: sales }, { data: contents }] = await Promise.all([
     db
       .from('programs')
       .select('id, slug, title, summary, description, price_cents, currency, is_published, created_at')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false }),
     db.from('program_purchases').select('program_id').eq('tenant_id', tenantId),
+    db.from('program_templates').select('program_id, template_id').eq('tenant_id', tenantId),
   ])
+
+  const templatesOf = new Map<string, string[]>()
+  for (const c of contents ?? []) {
+    const id = c.program_id as string
+    ;(templatesOf.get(id) ?? templatesOf.set(id, []).get(id)!).push(c.template_id as string)
+  }
 
   const counts = new Map<string, number>()
   for (const s of sales ?? []) {
@@ -60,6 +69,7 @@ export async function getPrograms(db: DB, tenantId: string): Promise<ProgramRow[
     currency: (r.currency as string) ?? 'usd',
     isPublished: r.is_published === true,
     salesCount: counts.get(r.id as string) ?? 0,
+    templateIds: templatesOf.get(r.id as string) ?? [],
   }))
 }
 

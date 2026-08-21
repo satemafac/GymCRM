@@ -1,7 +1,13 @@
 'use client'
 
 import { useActionState, useState, useTransition } from 'react'
-import { createProgram, deleteProgram, setProgramPublished, type ActionState } from '@/app/actions/programs'
+import {
+  createProgram,
+  deleteProgram,
+  setProgramPublished,
+  setProgramTemplate,
+  type ActionState,
+} from '@/app/actions/programs'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { Input, Label, MiniSubmit, SubmitButton } from '@/components/ui/form'
 import { formatMoney, cn } from '@/lib/utils'
@@ -49,6 +55,71 @@ function PublishToggle({ program }: { program: ProgramRow }) {
   )
 }
 
+// What the buyer receives. Without at least one workout attached, a purchase hands over the
+// description and nothing else — so the empty state says exactly that rather than looking like
+// a stylistic choice.
+function ProgramContents({
+  program,
+  templates,
+}: {
+  program: ProgramRow
+  templates: { id: string; name: string }[]
+}) {
+  const [, startTransition] = useTransition()
+  const [attached, setAttached] = useState<string[]>(program.templateIds)
+  const [error, setError] = useState<string | null>(null)
+
+  if (templates.length === 0) return null
+
+  return (
+    <details className="mt-2 w-full">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-xs text-muted transition-colors hover:text-fg">
+        {attached.length === 0
+          ? 'No workouts attached — buyers get the description only'
+          : `${attached.length} workout${attached.length === 1 ? '' : 's'} included`}
+      </summary>
+      <ul className="mt-2 flex flex-wrap gap-1.5">
+        {templates.map((t) => {
+          const on = attached.includes(t.id)
+          return (
+            <li key={t.id}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() =>
+                  startTransition(async () => {
+                    setError(null)
+                    const next = !on
+                    setAttached((cur) => (next ? [...cur, t.id] : cur.filter((x) => x !== t.id)))
+                    const res = await setProgramTemplate(program.id, t.id, next)
+                    if (res.error) {
+                      setAttached((cur) => (next ? cur.filter((x) => x !== t.id) : [...cur, t.id]))
+                      setError(res.error)
+                    }
+                  })
+                }
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-xs transition-colors',
+                  on
+                    ? 'border-brand bg-brand/15 text-brand'
+                    : 'border-border text-subtle hover:border-border-strong hover:text-muted',
+                )}
+              >
+                {t.name}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+      <p className="mt-2 text-xs text-subtle">
+        Assigned to the buyer the moment they pay, undated — they work through them at their own
+        pace. Changing this only affects future purchases.
+      </p>
+    </details>
+  )
+}
+
 function DeleteProgram({ program }: { program: ProgramRow }) {
   const [state, action] = useActionState<ActionState, FormData>(deleteProgram, undefined)
   useActionRefresh(state)
@@ -87,10 +158,12 @@ export function ProgramManager({
   programs,
   tenantSlug,
   origin,
+  templates,
 }: {
   programs: ProgramRow[]
   tenantSlug: string
   origin: string
+  templates: { id: string; name: string }[]
 }) {
   const [state, action] = useActionState<ActionState, FormData>(createProgram, undefined)
   useActionRefresh(state)
@@ -189,6 +262,7 @@ export function ProgramManager({
                 <PublishToggle program={p} />
                 {p.salesCount === 0 && <DeleteProgram program={p} />}
               </div>
+              <ProgramContents program={p} templates={templates} />
             </li>
           ))}
         </ul>

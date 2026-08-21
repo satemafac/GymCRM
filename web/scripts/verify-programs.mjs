@@ -139,6 +139,36 @@ async function run() {
   const { error: delErr } = await admin.from('programs').delete().eq('id', draft.id)
   ok('a purchased program CANNOT be deleted (receipt integrity)', !!delErr)
 
+  // --- what the buyer actually receives ------------------------------------------------------
+  const { data: tpl } = await admin
+    .from('workout_templates')
+    .insert({ tenant_id: tenantId, name: 'Shred Day 1' })
+    .select('id').single()
+
+  const { error: attachErr } = await trainer
+    .from('program_templates')
+    .insert({ tenant_id: tenantId, program_id: draft.id, template_id: tpl.id })
+  ok('trainer CAN attach a workout to a program', !attachErr)
+
+  const { data: clientSeesContents } = await client.from('program_templates').select('template_id')
+  ok('a client CANNOT read the programme\'s contents table (they get assignments instead)',
+     (clientSeesContents ?? []).length === 0)
+
+  const { data: anonContents } = await mk().from('program_templates').select('template_id')
+  ok('anon CANNOT read programme contents', (anonContents ?? []).length === 0)
+
+  // Cross-tenant: a foreign template must not be attachable to a local programme, or a buyer
+  // would be handed someone else's workout.
+  const { data: rival } = await admin
+    .from('tenants').insert({ name: 'Rival2', slug: `rival-tpl-${Date.now()}` }).select('id').single()
+  const { data: foreignTpl } = await admin
+    .from('workout_templates').insert({ tenant_id: rival.id, name: 'Theirs' }).select('id').single()
+  const { error: crossAttach } = await trainer
+    .from('program_templates')
+    .insert({ tenant_id: rival.id, program_id: draft.id, template_id: foreignTpl.id })
+  ok("trainer CANNOT attach a workout under another tenant's id", !!crossAttach)
+  await admin.from('tenants').delete().eq('id', rival.id)
+
   // --- the buyer must be able to OPEN what they paid for -----------------------------------
   // The original design said a receipt is proof enough and made purchases staff-only. That is
   // right for a receipt and wrong for a product the buyer opens in the app: the first real

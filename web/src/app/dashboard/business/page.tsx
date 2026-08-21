@@ -20,12 +20,17 @@ export default async function BusinessPage() {
   // One clock reading, taken here, so "is this booking in the past" and the month buckets are
   // judged against the same instant rather than drifting mid-render.
   const nowIso = new Date().toISOString()
-  const [{ data: tenant }, report, programs, origin, sales] = await Promise.all([
+  const [{ data: tenant }, report, programs, origin, sales, { data: templates }] = await Promise.all([
     supabase.from('tenants').select('name, bio, slug').eq('id', ctx.active.tenant_id).maybeSingle(),
     getReport(supabase, ctx.active.tenant_id, nowIso),
     getPrograms(supabase, ctx.active.tenant_id),
     getOrigin(),
     getRecentSales(supabase, ctx.active.tenant_id),
+    supabase
+      .from('workout_templates')
+      .select('id, name')
+      .eq('tenant_id', ctx.active.tenant_id)
+      .order('name'),
   ])
 
   return (
@@ -42,6 +47,7 @@ export default async function BusinessPage() {
           programs={programs}
           tenantSlug={(tenant?.slug as string) ?? ''}
           origin={origin}
+          templates={(templates ?? []).map((t) => ({ id: t.id as string, name: t.name as string }))}
         />
       </div>
 

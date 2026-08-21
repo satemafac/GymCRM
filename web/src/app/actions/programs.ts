@@ -111,3 +111,56 @@ export async function deleteProgram(_prev: ActionState, formData: FormData): Pro
   refresh()
   return { ok: `Deleted "${data[0].title}".` }
 }
+
+/**
+ * Attach or detach a workout template on a programme.
+ *
+ * Takes the intended next state rather than flipping what it finds, so a double-tap lands
+ * where the trainer aimed. Both ids are re-checked against this tenant: the join table's RLS
+ * gates on tenant_id, but a crafted call could otherwise point a foreign template at a local
+ * programme and hand a buyer someone else's workout.
+ */
+export async function setProgramTemplate(
+  programId: string,
+  templateId: string,
+  attached: boolean,
+): Promise<{ error?: string }> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can manage programs.' }
+  if (!programId || !templateId) return { error: 'Missing program or workout.' }
+
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+
+  const [{ data: program }, { data: template }] = await Promise.all([
+    supabase.from('programs').select('id').eq('id', programId).eq('tenant_id', tenantId).maybeSingle(),
+    supabase
+      .from('workout_templates')
+      .select('id')
+      .eq('id', templateId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle(),
+  ])
+  if (!program) return { error: 'That program no longer exists.' }
+  if (!template) return { error: 'That workout no longer exists.' }
+
+  if (attached) {
+    const { error } = await supabase
+      .from('program_templates')
+      .upsert(
+        { tenant_id: tenantId, program_id: programId, template_id: templateId },
+        { onConflict: 'program_id,template_id', ignoreDuplicates: true },
+      )
+    if (error) return { error: error.message }
+  } else {
+    const { error } = await supabase
+      .from('program_templates')
+      .delete()
+      .eq('program_id', programId)
+      .eq('template_id', templateId)
+    if (error) return { error: error.message }
+  }
+
+  refresh()
+  return {}
+}

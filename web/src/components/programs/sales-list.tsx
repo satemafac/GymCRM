@@ -18,8 +18,11 @@ function SaleActions({ sale }: { sale: SaleRow }) {
   const [email, setEmail] = useState('')
   const [confirming, setConfirming] = useState(false)
 
-  // Attached to an account we created: the only case where removing it is ours to do.
-  if (sale.provisioned && sale.createdAccount) {
+  // An account is attached, so removal is the relevant repair. Whether it is actually ours to
+  // delete is decided by the ACTION, not here — it checks the sale's origin and, for older
+  // sales that predate that flag, whether the account has ever been signed into. Hiding the
+  // button on the flag alone made exactly the sales this feature exists to rescue unfixable.
+  if (sale.provisioned) {
     return (
       <div className="flex flex-col items-end gap-1">
         {confirming ? (

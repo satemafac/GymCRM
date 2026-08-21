@@ -53,12 +53,6 @@ export async function revokeProgramAccess(purchaseId: string): Promise<{ error?:
   if ('error' in loaded) return { error: loaded.error }
   const { admin, purchase } = loaded
 
-  if (!purchase.created_account) {
-    return {
-      error:
-        'That buyer already had an account before this sale, so it is not ours to remove. Contact them instead.',
-    }
-  }
   if (!purchase.client_id) return { error: 'That sale has no account attached.' }
 
   const { data: profile } = await admin
@@ -68,6 +62,40 @@ export async function revokeProgramAccess(purchaseId: string): Promise<{ error?:
     .maybeSingle()
 
   const authUserId = (profile?.auth_user_id as string | null) ?? null
+
+  // `created_account` is the clean signal, but it only exists for sales recorded after
+  // 20260816000004 — every earlier row defaults false, which would make the very sales this
+  // feature exists to rescue permanently unfixable.
+  //
+  // So fall back to evidence: an account that has NEVER been signed into, has no bookings and
+  // no other purchases here has no life of its own and cannot be someone's real login. That is
+  // a stricter test than the flag, not a looser one — it is only used to ALLOW, never to
+  // override a refusal the flag would not have made.
+  let removable = purchase.created_account === true
+  if (!removable && authUserId) {
+    const [{ data: user }, { count: bookings }, { count: otherSales }] = await Promise.all([
+      admin.auth.admin.getUserById(authUserId),
+      admin
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', purchase.tenant_id)
+        .eq('client_id', purchase.client_id),
+      admin
+        .from('program_purchases')
+        .select('id', { count: 'exact', head: true })
+        .eq('client_id', purchase.client_id)
+        .neq('id', purchase.id),
+    ])
+    const neverSignedIn = !user?.user?.last_sign_in_at
+    removable = neverSignedIn && (bookings ?? 0) === 0 && (otherSales ?? 0) === 0
+  }
+
+  if (!removable) {
+    return {
+      error:
+        'That account has been signed into or has history here, so it is not ours to delete. Contact them instead.',
+    }
+  }
   if (authUserId) {
     const { error } = await admin.auth.admin.deleteUser(authUserId)
     if (error) return { error: error.message }

@@ -101,6 +101,29 @@ export async function revokeProgramAccess(purchaseId: string): Promise<{ error?:
     if (error) return { error: error.message }
   }
 
+  // Deleting the auth user is NOT enough on its own. `profiles.auth_user_id` is
+  // `on delete set null` (family accounts made profiles standalone so a dependent can exist
+  // without a login), so the profile and its roster membership survive and the buyer stays on
+  // the client list with their login silently removed — worse than either outcome on purpose.
+  //
+  // So take the membership too, and then the profile itself. Both are safe here: `removable`
+  // above already established this account has never been signed into and has no bookings or
+  // other purchases in this tenant.
+  await admin
+    .from('tenant_members')
+    .delete()
+    .eq('tenant_id', purchase.tenant_id)
+    .eq('user_id', purchase.client_id)
+
+  // Only if nothing else anywhere still points at this person.
+  const { count: remainingMemberships } = await admin
+    .from('tenant_members')
+    .select('tenant_id', { count: 'exact', head: true })
+    .eq('user_id', purchase.client_id)
+  if ((remainingMemberships ?? 0) === 0) {
+    await admin.from('profiles').delete().eq('id', purchase.client_id)
+  }
+
   // Detach before reporting success, so the sale can be reissued cleanly afterwards.
   await admin
     .from('program_purchases')

@@ -97,3 +97,44 @@ export async function getPublicProgram(
     tenantName: row.tenant_name as string,
   }
 }
+
+export type SaleRow = {
+  id: string
+  programTitle: string
+  buyerEmail: string
+  amountCents: number
+  currency: string
+  createdAt: string
+  /** True once an account is attached and the welcome mail has gone out. */
+  provisioned: boolean
+  /** Only sales whose account this system created may be revoked. */
+  createdAccount: boolean
+}
+
+/**
+ * Recent program sales, newest first. Staff only (RLS).
+ *
+ * Exists so a mistyped checkout email is FIXABLE. Without a list of who was sold what and
+ * where it was sent, a typo is invisible: the real buyer just never appears and nobody knows
+ * why.
+ */
+export async function getRecentSales(db: DB, tenantId: string, limit = 10): Promise<SaleRow[]> {
+  const { data } = await db
+    .from('program_purchases')
+    .select('id, buyer_email, amount_cents, currency, created_at, provisioned_at, created_account, programs(title)')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false })
+    .limit(limit)
+
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    programTitle:
+      (r as unknown as { programs?: { title?: string } }).programs?.title ?? 'Program',
+    buyerEmail: r.buyer_email as string,
+    amountCents: Number(r.amount_cents ?? 0),
+    currency: (r.currency as string) ?? 'usd',
+    createdAt: r.created_at as string,
+    provisioned: r.provisioned_at !== null,
+    createdAccount: r.created_account === true,
+  }))
+}

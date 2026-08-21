@@ -135,6 +135,25 @@ async function run() {
   const { error: delErr } = await admin.from('programs').delete().eq('id', draft.id)
   ok('a purchased program CANNOT be deleted (receipt integrity)', !!delErr)
 
+  // --- revoke safety: only accounts THIS system created ------------------------------------
+  // The guard that stops a typo in one purchase deleting a real client's login. An existing
+  // client who buys a programme is linked, not created, and must never be revocable.
+  const { data: sale } = await admin
+    .from('program_purchases').select('created_account').eq('stripe_session_id','cs_test_replay_1').single()
+  ok('a recorded sale defaults to created_account = false (conservative)', sale.created_account === false)
+
+  await admin.from('program_purchases').update({ created_account: true }).eq('stripe_session_id','cs_test_replay_1')
+  const { data: nowOurs } = await admin
+    .from('program_purchases').select('created_account').eq('stripe_session_id','cs_test_replay_1').single()
+  ok('provisioning can mark a sale as one whose account we created', nowOurs.created_account === true)
+
+  const { data: staffSees } = await trainer
+    .from('program_purchases').select('created_account, buyer_email').eq('tenant_id', tenantId)
+  ok('trainer CAN see which sales are revocable', staffSees?.[0]?.created_account === true)
+
+  const { data: clientSees } = await client.from('program_purchases').select('created_account')
+  ok('client still CANNOT see the sales list', (clientSees ?? []).length === 0)
+
   // --- cross-tenant ------------------------------------------------------------------------------
   const { data: other } = await admin
     .from('tenants').insert({ name: 'Rival', slug: `rival-prog-${Date.now()}` }).select('id').single()

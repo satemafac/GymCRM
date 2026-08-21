@@ -77,6 +77,7 @@ export async function provisionProgramPurchase(
 
   // Existing login? Reuse it. Creating a second user for an address that already has one would
   // orphan whichever the person doesn't sign into.
+  let createdAccount = false
   let userId: string | null = null
   for (let page = 1; page <= 5 && !userId; page++) {
     const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 })
@@ -101,6 +102,7 @@ export async function provisionProgramPurchase(
       return { provisioned: false, reason: createErr?.message ?? 'could not create the account' }
     }
     userId = created.user.id
+    createdAccount = true
   }
 
   // A profiles row is created by a DB trigger on signup; read it back rather than assuming.
@@ -125,7 +127,13 @@ export async function provisionProgramPurchase(
 
   await admin
     .from('program_purchases')
-    .update({ client_id: profile.id, provisioned_at: new Date().toISOString() })
+    .update({
+      client_id: profile.id,
+      provisioned_at: new Date().toISOString(),
+      // Records whether this sale is what brought the account into existence — the only case
+      // in which revoking it is safe. See 20260816000004.
+      created_account: createdAccount,
+    })
     .eq('id', purchase.id)
 
   // The sign-in link. Generated server-side and sent to the address — never returned to the

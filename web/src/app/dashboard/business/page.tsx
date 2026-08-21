@@ -4,8 +4,9 @@ import { createClient } from '@/lib/supabase/server'
 import { BusinessForm } from '@/components/business/business-form'
 import { getReport } from '@/lib/report-data'
 import { RevenueReport } from '@/components/business/revenue-report'
-import { getPrograms } from '@/lib/program-data'
+import { getPrograms, getRecentSales } from '@/lib/program-data'
 import { ProgramManager } from '@/components/programs/program-manager'
+import { SalesList } from '@/components/programs/sales-list'
 import { getOrigin } from '@/lib/origin'
 
 // Where a trainer edits the business identity their clients see. The mirror of the client's
@@ -19,11 +20,12 @@ export default async function BusinessPage() {
   // One clock reading, taken here, so "is this booking in the past" and the month buckets are
   // judged against the same instant rather than drifting mid-render.
   const nowIso = new Date().toISOString()
-  const [{ data: tenant }, report, programs, origin] = await Promise.all([
+  const [{ data: tenant }, report, programs, origin, sales] = await Promise.all([
     supabase.from('tenants').select('name, bio, slug').eq('id', ctx.active.tenant_id).maybeSingle(),
     getReport(supabase, ctx.active.tenant_id, nowIso),
     getPrograms(supabase, ctx.active.tenant_id),
     getOrigin(),
+    getRecentSales(supabase, ctx.active.tenant_id),
   ])
 
   return (
@@ -41,6 +43,10 @@ export default async function BusinessPage() {
           tenantSlug={(tenant?.slug as string) ?? ''}
           origin={origin}
         />
+      </div>
+
+      <div className="mt-6">
+        <SalesList sales={sales} />
       </div>
 
       <div className="mt-6">

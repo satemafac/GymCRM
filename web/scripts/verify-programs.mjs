@@ -1,0 +1,137 @@
+// Program sales: the storefront boundary.
+//
+// This is the app's first table anyone on the internet can read, so the assertions that matter
+// most are the negative ones — an UNPUBLISHED program is a draft, and a draft reachable by
+// guessing its URL would leak pricing and copy the trainer hasn't decided on yet.
+//
+// Also asserts the webhook idempotency key. Stripe retries deliveries; a replay that created a
+// second account or a second grant would be the worst bug this feature could have.
+import { createClient } from '@supabase/supabase-js'
+
+const URL = 'http://127.0.0.1:54321'
+const ANON =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0'
+const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+const mk = () => createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } })
+
+let pass = 0, fail = 0
+const ok = (l, c) => { if (c) pass++; else fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${l}`) }
+
+async function run() {
+  const trainer = mk(), client = mk(), anon = mk()
+  await trainer.auth.signInWithPassword({ email: 'trainer@untapped.dev', password: 'devpassword123' })
+  await client.auth.signInWithPassword({ email: 'client@untapped.dev', password: 'devpassword123' })
+
+  const { data: t } = await admin.from('tenants').select('id').eq('slug', 'untapped-potential').single()
+  const tenantId = t.id
+  await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
+  await admin.from('programs').delete().eq('tenant_id', tenantId)
+
+  // --- staff author a product -------------------------------------------------------------
+  const { data: draft, error: draftErr } = await trainer
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: '12-week-shred', title: '12 Week Shred', price_cents: 4900 })
+    .select('id, is_published')
+    .single()
+  ok('trainer CAN create a program', !draftErr && !!draft)
+  ok('a new program is UNPUBLISHED by default', draft.is_published === false)
+
+  // --- the storefront boundary --------------------------------------------------------------
+  const { data: anonDraft } = await anon.from('programs').select('id').eq('id', draft.id)
+  ok('anon CANNOT read an unpublished program', (anonDraft ?? []).length === 0)
+
+  const { data: clientDraft } = await client.from('programs').select('id').eq('id', draft.id)
+  ok('a signed-in non-member CANNOT read an unpublished program', (clientDraft ?? []).length === 0)
+
+  await trainer.from('programs').update({ is_published: true }).eq('id', draft.id)
+
+  const { data: anonLive } = await anon.from('programs').select('id, title, price_cents').eq('id', draft.id)
+  ok('anon CAN read a PUBLISHED program (this is the storefront)', (anonLive ?? []).length === 1)
+  ok('...and gets the price, which is the point of a shop window', anonLive[0].price_cents === 4900)
+
+  const { error: anonWrite } = await anon
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: 'free-stuff', title: 'Free', price_cents: 1 })
+  ok('anon CANNOT create a program', !!anonWrite)
+
+  const { data: anonEdit } = await anon
+    .from('programs').update({ price_cents: 1 }).eq('id', draft.id).select('id')
+  ok('anon CANNOT change the price', (anonEdit ?? []).length === 0)
+
+  // --- constraints that keep a storefront honest ---------------------------------------------
+  const { error: dupeErr } = await trainer
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: '12-WEEK-SHRED', title: 'Dupe', price_cents: 100 })
+  ok('a case-variant slug is rejected (same public URL)', !!dupeErr)
+
+  const { error: slugErr } = await trainer
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: 'Not A Slug!', title: 'Bad', price_cents: 100 })
+  ok('a slug with spaces/caps is rejected', !!slugErr)
+
+  const { error: freeErr } = await trainer
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: 'freebie', title: 'Free', price_cents: 0 })
+  ok('a zero-price program is rejected (a giveaway is not a sale)', !!freeErr)
+
+  // --- purchases ------------------------------------------------------------------------------
+  const { error: buyErr } = await admin.from('program_purchases').insert({
+    tenant_id: tenantId, program_id: draft.id, buyer_email: 'stranger@example.com',
+    amount_cents: 4900, stripe_session_id: 'cs_test_replay_1',
+  })
+  ok('the server can record a purchase', !buyErr)
+
+  // The one that protects against double-provisioning on a Stripe retry.
+  const { error: replayErr } = await admin.from('program_purchases').insert({
+    tenant_id: tenantId, program_id: draft.id, buyer_email: 'stranger@example.com',
+    amount_cents: 4900, stripe_session_id: 'cs_test_replay_1',
+  })
+  ok('a replayed Stripe session is rejected (idempotency key)', !!replayErr)
+
+  const { data: anonBuys } = await anon.from('program_purchases').select('buyer_email')
+  ok('anon CANNOT read purchases', (anonBuys ?? []).length === 0)
+
+  const { data: clientBuys } = await client.from('program_purchases').select('buyer_email')
+  ok('client CANNOT read purchases (buyer emails are not public)', (clientBuys ?? []).length === 0)
+
+  const { data: staffBuys } = await trainer.from('program_purchases').select('buyer_email')
+  ok('trainer CAN read their own sales', (staffBuys ?? []).length === 1)
+
+  const { error: forgeBuy } = await trainer.from('program_purchases').insert({
+    tenant_id: tenantId, program_id: draft.id, buyer_email: 'forged@example.com',
+    amount_cents: 1, stripe_session_id: 'cs_forged',
+  })
+  ok('trainer CANNOT fabricate a purchase (server-authored only)', !!forgeBuy)
+
+  // A sold program must not vanish out from under its receipt.
+  const { error: delErr } = await admin.from('programs').delete().eq('id', draft.id)
+  ok('a purchased program CANNOT be deleted (receipt integrity)', !!delErr)
+
+  // --- cross-tenant ------------------------------------------------------------------------------
+  const { data: other } = await admin
+    .from('tenants').insert({ name: 'Rival', slug: `rival-prog-${Date.now()}` }).select('id').single()
+  const { data: foreign } = await admin
+    .from('programs')
+    .insert({ tenant_id: other.id, slug: 'their-plan', title: 'Theirs', price_cents: 9900, is_published: true })
+    .select('id').single()
+
+  const { data: crossEdit } = await trainer
+    .from('programs').update({ price_cents: 1 }).eq('id', foreign.id).select('id')
+  ok("trainer CANNOT edit another tenant's program", (crossEdit ?? []).length === 0)
+
+  const { error: crossCreate } = await trainer
+    .from('programs').insert({ tenant_id: other.id, slug: 'injected', title: 'X', price_cents: 100 })
+  ok("trainer CANNOT create a program in another tenant", !!crossCreate)
+
+  // Published is published — the storefront is global by design, not a leak.
+  const { data: anonForeign } = await anon.from('programs').select('id').eq('id', foreign.id)
+  ok("anon CAN read another tenant's PUBLISHED program (every storefront is public)", (anonForeign ?? []).length === 1)
+
+  await admin.from('tenants').delete().eq('id', other.id)
+  await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
+  await admin.from('programs').delete().eq('tenant_id', tenantId)
+
+  console.log(`\n${pass} passed, ${fail} failed`)
+  process.exit(fail ? 1 : 0)
+}
+run().catch((e) => { console.error('FATAL', e); process.exit(2) })

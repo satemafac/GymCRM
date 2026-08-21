@@ -821,3 +821,50 @@ export const emailCampaigns = pgTable(
 
 export type EmailRecipient = typeof emailRecipients.$inferSelect
 export type EmailCampaign = typeof emailCampaigns.$inferSelect
+
+// --- Phase 3: program sales -------------------------------------------------------------
+// The public storefront. `programs` is the only table `anon` can read, and only where
+// is_published — see 20260816000002_program_sales.sql.
+
+export const programs = pgTable(
+  'programs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    description: text('description'),
+    priceCents: integer('price_cents').notNull(),
+    currency: text('currency').notNull().default('usd'),
+    isPublished: boolean('is_published').notNull().default(false),
+    stripePriceId: text('stripe_price_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('programs_tenant_slug_idx').on(t.tenantId, t.slug)],
+)
+
+export const programPurchases = pgTable(
+  'program_purchases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    programId: uuid('program_id').notNull().references(() => programs.id, { onDelete: 'restrict' }),
+    clientId: uuid('client_id').references(() => profiles.id, { onDelete: 'set null' }),
+    buyerEmail: text('buyer_email').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull().default('usd'),
+    // Stripe retries webhooks; this unique key is what stops a replay provisioning twice.
+    stripeSessionId: text('stripe_session_id').notNull(),
+    provisionedAt: timestamp('provisioned_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('program_purchases_session_idx').on(t.stripeSessionId),
+    index('program_purchases_tenant_idx').on(t.tenantId, t.createdAt),
+  ],
+)
+
+export type Program = typeof programs.$inferSelect
+export type ProgramPurchase = typeof programPurchases.$inferSelect

@@ -17,6 +17,7 @@ import { AddDependentForm } from '@/components/family/add-dependent-form'
 import { getTags, getClientTagMap, type TagRow } from '@/lib/tag-data'
 import { TagManager } from '@/components/clients/tag-manager'
 import { ClientTags } from '@/components/clients/client-tags'
+import { RemoveClient } from '@/components/clients/remove-client'
 import { EmailComposer } from '@/components/clients/email-composer'
 
 // Roster shape: guardians at the top level with their dependents nested underneath.
@@ -74,6 +75,9 @@ function ClientCard({
         </span>
         {/* Tag chips sit with the identity, not the controls: they describe who this client
             is, and tapping one is a labelling action rather than an account change. */}
+        <div className="mt-1">
+          <RemoveClient clientId={c.client_id} name={c.name ?? c.email ?? 'this client'} />
+        </div>
         <ClientTags
           clientId={c.client_id}
           clientName={c.name ?? c.email ?? 'this client'}

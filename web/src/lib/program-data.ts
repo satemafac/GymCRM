@@ -149,12 +149,21 @@ export async function getRecentSales(db: DB, tenantId: string, limit = 10): Prom
   }))
 }
 
+export type ProgramWorkout = {
+  id: string
+  title: string
+  status: string
+}
+
 export type PurchasedProgram = {
   purchaseId: string
+  programId: string | null
   title: string
   summary: string | null
   description: string | null
   purchasedAt: string
+  /** The workouts this purchase handed over, in the order they were assigned. */
+  workouts: ProgramWorkout[]
 }
 
 /**
@@ -166,11 +175,29 @@ export type PurchasedProgram = {
  * from the people who paid.
  */
 export async function getPurchasedPrograms(db: DB, clientId: string): Promise<PurchasedProgram[]> {
-  const { data } = await db
-    .from('program_purchases')
-    .select('id, created_at, programs(title, summary, description)')
-    .eq('client_id', clientId)
-    .order('created_at', { ascending: false })
+  const [{ data }, { data: assignments }] = await Promise.all([
+    db
+      .from('program_purchases')
+      .select('id, program_id, created_at, programs(title, summary, description)')
+      .eq('client_id', clientId)
+      .order('created_at', { ascending: false }),
+    // The workouts those purchases produced. Scoped to this client by the same RLS that
+    // guards every other assignment read.
+    db
+      .from('workout_assignments')
+      .select('id, title, status, program_id, created_at')
+      .eq('client_id', clientId)
+      .not('program_id', 'is', null)
+      .order('created_at', { ascending: true }),
+  ])
+
+  const workoutsOf = new Map<string, ProgramWorkout[]>()
+  for (const a of assignments ?? []) {
+    const pid = a.program_id as string
+    const list = workoutsOf.get(pid) ?? []
+    list.push({ id: a.id as string, title: a.title as string, status: a.status as string })
+    workoutsOf.set(pid, list)
+  }
 
   return (data ?? [])
     .map((r) => {
@@ -178,12 +205,15 @@ export async function getPurchasedPrograms(db: DB, clientId: string): Promise<Pu
         programs?: { title?: string; summary?: string | null; description?: string | null }
       }).programs
       if (!p?.title) return null
+      const programId = (r.program_id as string | null) ?? null
       return {
         purchaseId: r.id as string,
+        programId,
         title: p.title,
         summary: p.summary ?? null,
         description: p.description ?? null,
         purchasedAt: r.created_at as string,
+        workouts: programId ? (workoutsOf.get(programId) ?? []) : [],
       }
     })
     .filter((p): p is PurchasedProgram => p !== null)

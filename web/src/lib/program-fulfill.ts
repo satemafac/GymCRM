@@ -143,6 +143,7 @@ export async function provisionProgramPurchase(
     template_id: string
     title: string
     scheduled_on: null
+    program_id: string
   }
   const assignments: NewAssignment[] = []
   for (const row of contents ?? []) {
@@ -154,6 +155,9 @@ export async function provisionProgramPurchase(
       template_id: row.template_id as string,
       title: name,
       scheduled_on: null,
+      // Provenance, so the buyer's programme card can show its own workouts rather than
+      // pointing at an undifferentiated list.
+      program_id: opts.programId,
     })
   }
 

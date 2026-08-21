@@ -192,6 +192,44 @@ async function run() {
   ok('...while an anonymous visitor still cannot', (strangerSees ?? []).length === 0)
   await trainer.from('programs').update({ is_published: true }).eq('id', draft.id)
 
+  // --- the buyer's workouts are traceable to the programme ---------------------------------
+  // Without provenance the card can only say "look in the Workouts tab"; the buyer cannot tell
+  // which workouts they paid for.
+  const { data: asg } = await admin
+    .from('workout_assignments')
+    .insert({
+      tenant_id: tenantId, client_id: cp.id, template_id: tpl.id,
+      title: 'Shred Day 1', program_id: draft.id,
+    })
+    .select('id, program_id').single()
+  ok('an assignment can record the programme it came from', asg.program_id === draft.id)
+
+  const { data: mineWorkouts } = await client
+    .from('workout_assignments').select('id, program_id').eq('program_id', draft.id)
+  ok('the buyer CAN read their programme workouts', (mineWorkouts ?? []).length === 1)
+
+  // Retiring a programme must not delete the workouts people bought — only forget the link.
+  await admin.from('program_templates').delete().eq('program_id', draft.id)
+  await admin.from('program_purchases').delete().eq('program_id', draft.id)
+  await admin.from('programs').delete().eq('id', draft.id)
+  const { data: survived } = await admin
+    .from('workout_assignments').select('id, program_id').eq('id', asg.id)
+  ok('deleting a programme KEEPS the bought workout (program_id set null)',
+     (survived ?? []).length === 1 && survived[0].program_id === null)
+
+  // Re-create for the remaining cross-tenant assertions below.
+  const { data: draft2 } = await trainer
+    .from('programs')
+    .insert({ tenant_id: tenantId, slug: '12-week-shred', title: '12 Week Shred', price_cents: 4900, is_published: true })
+    .select('id').single()
+  draft.id = draft2.id
+  // ...and the sale the revoke assertions below operate on.
+  await admin.from('program_purchases').insert({
+    tenant_id: tenantId, program_id: draft.id, client_id: cp.id,
+    buyer_email: 'stranger@example.com', amount_cents: 4900,
+    stripe_session_id: 'cs_test_replay_1',
+  })
+
   // --- revoke safety: only accounts THIS system created ------------------------------------
   // The guard that stops a typo in one purchase deleting a real client's login. An existing
   // client who buys a programme is linked, not created, and must never be revocable.

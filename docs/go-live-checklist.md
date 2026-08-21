@@ -2,7 +2,7 @@
 
 **Opened 2026-08-14.** Everything deferred during the build, parked here deliberately rather than done early — most of it is content, credentials or physical-device checks that can only be settled close to launch. Tick items off as they land; nothing here is blocked on engineering unless it says so.
 
-Status of the build itself: **Phases 0–2 complete and live** at untapped-potential-rho.vercel.app. This list is what stands between "live" and "real clients using it".
+Status of the build itself: **Phases 0–3 complete and live** at untapped-potential-rho.vercel.app. This list is what stands between "live" and "real clients using it".
 
 ---
 
@@ -63,12 +63,15 @@ Deliberately left as a live demo — **remove before real clients onboard**:
   every trainer a way to erase financial records:
 
   ```sql
-  delete from program_purchases where buyer_email = 'john@mail.com';
+  -- Both test sales, then the programme. The workouts assigned to the test buyer go too,
+  -- via the client removal in the app (Clients → Remove).
+  delete from program_purchases where program_id = (select id from programs where slug = '12-week-shred');
+  delete from program_templates  where program_id = (select id from programs where slug = '12-week-shred');
   delete from programs where slug = '12-week-shred';
   ```
 
-  Worth keeping until launch anyway — it is the only proof the purchase → provision → sign-in
-  chain has run against a real payment.
+  Unpublishing is enough to make it invisible and unbuyable; the delete is only for a clean
+  database at launch.
 - A `credits_low` reminder sent to **Karl** on 2026-08-14 while verifying the renewal radar —
   harmless, and it ages out of the 7-day quiet window on its own
 - ~~`qa-sandbox` tenant on production~~ — **✅ verified clean 2026-08-14** against

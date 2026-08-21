@@ -98,18 +98,24 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - **Training load** (added 2026-08-11): a **training-balance** view of sets per muscle group over 30 days, and a **12-week consistency heatmap** with streaks, on both the trainer's client page and the client's own Workouts tab; plus session duration. Computed from logged sets crossed with each exercise's muscles — no extra input from anyone.
 - **Edge:** beats Trainerize's 10-question/no-photo cap; surfaces the accountability triage My PT Hub buried. The muscle-balance view is the sharpest of these — it turns "42 sets of quads, 6 of hamstrings" into a programming decision, and **no competitor in the sub-$100 tier surfaces it to the coach at all**.
 
-### 4.6 Communication (P1)
-- **Mass email** to tag/group-segmented lists ("all Maryland clients") over SendGrid — a genuine differentiator in the sub-$100 tier. Template manager already built.
+### 4.6 Communication (P1) — ✅ **shipped 2026-08-15/16**
+- **Mass email** to tag/group-segmented lists ("all Maryland clients") over **Resend** — a genuine differentiator in the sub-$100 tier.
+  - *Corrected 2026-08-16:* this said "over SendGrid. Template manager already built." Neither was true — email has been Resend since Phase 0, and the only template manager is the **workout** builder. The composer was built from scratch.
+  - Shipped: staff-only `tags` + per-client chips; a composer that states the audience in numbers above an irreversible send; one message per recipient (never a shared To/BCC — a coaching list is people who know each other); batched through Resend's batch endpoint to survive the rate limit; opt-outs and inbox-less dependents skipped and reported separately.
+  - **Unsubscribe works without a login**, which is what makes bulk email lawful to send: a 64-char per-tenant token in the link is the only credential. No trainer can undo an opt-out — the tables have no write policy for anyone.
 - Transactional SMS (Twilio) for booking approvals/reminders; in-app + push notifications for requests, approvals, check-in nudges.
 - **Edge:** real segmented email where competitors only do in-app broadcast.
 
-### 4.7 Program & content sales (P1)
-- One-off "cookie-cutter" programs at $10–50 behind a Stripe paywall: public product page → Checkout → auto-provisioned account + program. Draft/publish with preview.
+### 4.7 Program & content sales (P1) — ✅ **shipped 2026-08-16, proven with a real payment**
+- One-off "cookie-cutter" programs behind a Stripe paywall: public product page → Checkout → auto-provisioned account + program. Draft by default; publishing is its own deliberate act.
+  - `/p/<tenant>/<program>` is the app's **first anon-readable surface**. Drafts, wrong slugs and unknown tenants all 404 identically, so the URL space can't be probed.
+  - The buyer's email comes from Stripe, which collects but does not verify it — so possession is never assumed. The sign-in link goes to that inbox and is never returned to the payer's screen. Provisioning is idempotent on the Stripe session id, so a retry cannot create a second account.
+  - **Repairs for a mistyped checkout email** (built after the first real purchase went to the wrong address): remove access — which deletes the login, killing any link already sent, plus the membership and empty profile — and re-send to a corrected address.
 - **Edge:** self-serve public checkout for digital products, feeding the same payment history — a gap in TrueCoach and PT Distinction.
 
 ### 4.8 Trainer dashboard & business ops (P0→P1)
 - Today's schedule, booking-request inbox, check-in compliance, and a **"running low" radar** (clients at ≤2 credits or packages expiring in 7/14 days → one-tap renewal nudge).
-- Basic revenue/session reporting (P1).
+- Basic revenue/session reporting (P1) — ✅ **shipped 2026-08-15.** Collected, sessions delivered and credits owed by month, on the Business screen. Paid orders only, and sessions count *completed* bookings only — anything confirmed-but-past-and-unmarked is surfaced separately rather than inflating delivered work.
 - **Edge:** the renewal radar turns retention from memory into a worklist.
 
 ### 4.9 Nutrition (P2)
@@ -147,10 +153,13 @@ Timeline assumes the part-time build cadence (~$300/mo engagement, ~$4–5K tota
 
 **MVP = Phases 0–2, ~8–10 weeks, landing September–early October 2026** — inside the 2–3-month expectation, launched in slow season.
 
-### Phase 3 — Growth features · ~2–3 weeks
+### Phase 3 — Growth features · ~2–3 weeks — ✅ **shipped 2026-08-15/16**
 **Goal:** acquisition and communication leverage.
-- Client tags/groups + mass email composer; one-off program sales (public page → Checkout → auto-provision); notification polish; basic revenue/session reporting.
+- Client tags/groups + mass email composer; one-off program sales (public page → Checkout → auto-provision); basic revenue/session reporting. **Delivered in two days rather than 2–3 weeks**, on top of the Phase 0–2 foundation.
+- Also delivered, because building the above surfaced them as real gaps: fixing a sale sent to the wrong inbox, and **removing a client from the roster** — which the app previously could not do at all.
+- **Not** delivered: transactional notification polish (session reminders, check-in nudges) — carried to Phase 4.
 **Business capability unlocked:** a public acquisition funnel (program sales + booking links for his TikTok audience) and one-to-many client communication.
+**Exit criterion met:** a group email sends to a tag in one action, and a programme sold to a stranger provisioned an account without the trainer touching anything — verified with a real Stripe payment on production. One link still unproven: whether the welcome email is *delivered*, which needs a purchase to a controlled address once the Resend sending domain is set up.
 
 ### Phase 4 — Scale · post-launch
 **Goal:** deepen the product and open the SaaS opportunity.

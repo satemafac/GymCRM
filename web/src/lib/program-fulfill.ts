@@ -138,17 +138,24 @@ export async function provisionProgramPurchase(
 
   // The sign-in link. Generated server-side and sent to the address — never returned to the
   // caller, so it cannot leak onto the success page of whoever did the paying.
-  const { data: link } = await admin.auth.admin.generateLink({
-    type: 'magiclink',
-    email,
-    options: { redirectTo: `${opts.siteUrl}/dashboard` },
-  })
+  //
+  // Built by hand around `hashed_token` rather than using generateLink's own action_link.
+  // Pointing Supabase's verify endpoint straight at /dashboard (what this did first) skips the
+  // app's /auth/callback entirely, so the token is never exchanged for a session: the buyer
+  // lands logged-out, middleware bounces them to /login, and a perfectly good account reads as
+  // "that email doesn't have an account". The callback already handles token_hash + type via
+  // verifyOtp — which is also the flow that survives an email click, since PKCE needs a
+  // code_verifier cookie the mail app doesn't have.
+  const { data: link } = await admin.auth.admin.generateLink({ type: 'magiclink', email })
+  const hashedToken = link?.properties?.hashed_token
 
   await sendProgramWelcomeEmail({
     to: email,
     tenantName,
     programTitle,
-    signInUrl: link?.properties?.action_link ?? `${opts.siteUrl}/login`,
+    signInUrl: hashedToken
+      ? `${opts.siteUrl}/auth/callback?token_hash=${encodeURIComponent(hashedToken)}&type=magiclink&next=%2Fdashboard`
+      : `${opts.siteUrl}/login`,
   })
 
   return { provisioned: true, buyerEmail: email, programTitle }

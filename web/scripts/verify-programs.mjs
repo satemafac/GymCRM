@@ -6,6 +6,7 @@
 //
 // Also asserts the webhook idempotency key. Stripe retries deliveries; a replay that created a
 // second account or a second grant would be the worst bug this feature could have.
+import { readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 
 const URL = 'http://127.0.0.1:54321'
@@ -26,6 +27,13 @@ async function run() {
   const tenantId = t.id
   await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
   await admin.from('programs').delete().eq('tenant_id', tenantId)
+
+  // --- the storefront must reach a visitor with no session -------------------------------
+  // Static, because the route guard runs in middleware and no DB suite can reach it. Without
+  // this entry every buyer is bounced to /login and a public shop front is not public.
+  const guard = readFileSync('src/lib/supabase/middleware.ts', 'utf8')
+  const prefixes = guard.match(/const PUBLIC_PREFIXES = \[(.*?)\]/s)?.[1] ?? ''
+  ok('/p bypasses the login guard (the storefront is public)', prefixes.includes("'/p'"))
 
   // --- staff author a product -------------------------------------------------------------
   const { data: draft, error: draftErr } = await trainer

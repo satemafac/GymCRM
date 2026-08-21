@@ -1,0 +1,139 @@
+import 'server-only'
+import type { createAdminClient } from '@/lib/supabase/admin'
+import { sendProgramWelcomeEmail } from '@/lib/email'
+
+type Admin = ReturnType<typeof createAdminClient>
+
+// Turning a payment from a stranger into an account, without the trainer touching anything.
+//
+// SECURITY SHAPE, because this is the only place in the app where an auth user is created by
+// something other than a person signing up:
+//
+//   * The buyer's email comes from Stripe and is NOT proof of ownership — Stripe collects it,
+//     it does not verify it. So possession is never assumed: we email a sign-in link to that
+//     address and the success page promises nothing more. Someone who pays using another
+//     person's address buys that person a programme; they do not get into the account, because
+//     the only way in arrives in the victim's inbox, not on the buyer's screen.
+//   * An email that already has an account is LINKED, never recreated, so a purchase can't be
+//     used to overwrite or duplicate an existing login.
+//   * Every step is idempotent. Stripe retries deliveries, and the whole function is guarded by
+//     the unique stripe_session_id insert below: a replay loses the race, returns early, and
+//     cannot mail a second link or add a second membership.
+
+export type ProvisionResult = {
+  provisioned: boolean
+  reason?: string
+  buyerEmail?: string
+  programTitle?: string
+}
+
+export async function provisionProgramPurchase(
+  admin: Admin,
+  opts: {
+    tenantId: string
+    programId: string
+    stripeSessionId: string
+    buyerEmail: string
+    amountCents: number
+    currency: string
+    siteUrl: string
+  },
+): Promise<ProvisionResult> {
+  const email = opts.buyerEmail.trim().toLowerCase()
+  if (!email) return { provisioned: false, reason: 'no buyer email on the session' }
+
+  // THE idempotency gate. The unique index on stripe_session_id means a retried delivery
+  // fails here and we stop — before creating a user, a membership, or an email.
+  const { data: purchase, error: insertErr } = await admin
+    .from('program_purchases')
+    .insert({
+      tenant_id: opts.tenantId,
+      program_id: opts.programId,
+      buyer_email: email,
+      amount_cents: opts.amountCents,
+      currency: opts.currency,
+      stripe_session_id: opts.stripeSessionId,
+    })
+    .select('id')
+    .single()
+  if (insertErr || !purchase) {
+    return { provisioned: false, reason: 'already handled (or could not record the sale)' }
+  }
+
+  const { data: program } = await admin
+    .from('programs')
+    .select('title')
+    .eq('id', opts.programId)
+    .maybeSingle()
+  const { data: tenant } = await admin
+    .from('tenants')
+    .select('name')
+    .eq('id', opts.tenantId)
+    .maybeSingle()
+  const programTitle = (program?.title as string) ?? 'your programme'
+  const tenantName = (tenant?.name as string) ?? 'your trainer'
+
+  // Existing login? Reuse it. Creating a second user for an address that already has one would
+  // orphan whichever the person doesn't sign into.
+  let userId: string | null = null
+  for (let page = 1; page <= 5 && !userId; page++) {
+    const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 })
+    userId = data?.users.find((u) => u.email?.toLowerCase() === email)?.id ?? null
+    if ((data?.users.length ?? 0) < 200) break
+  }
+
+  if (!userId) {
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      // Confirmed because the sign-in link we send IS the confirmation: it only works from
+      // their inbox. Leaving it unconfirmed would send a second, redundant email.
+      email_confirm: true,
+    })
+    if (createErr || !created?.user) {
+      return { provisioned: false, reason: createErr?.message ?? 'could not create the account' }
+    }
+    userId = created.user.id
+  }
+
+  // A profiles row is created by a DB trigger on signup; read it back rather than assuming.
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('auth_user_id', userId)
+    .maybeSingle()
+  if (!profile) return { provisioned: false, reason: 'profile not found for the new user' }
+
+  // Put them on the roster. Ignoring conflicts means an existing client who buys a programme
+  // keeps their current membership and role rather than being demoted to 'client'.
+  await admin.from('tenant_members').upsert(
+    {
+      tenant_id: opts.tenantId,
+      user_id: profile.id,
+      role: 'client',
+      status: 'active',
+    },
+    { onConflict: 'tenant_id,user_id', ignoreDuplicates: true },
+  )
+
+  await admin
+    .from('program_purchases')
+    .update({ client_id: profile.id, provisioned_at: new Date().toISOString() })
+    .eq('id', purchase.id)
+
+  // The sign-in link. Generated server-side and sent to the address — never returned to the
+  // caller, so it cannot leak onto the success page of whoever did the paying.
+  const { data: link } = await admin.auth.admin.generateLink({
+    type: 'magiclink',
+    email,
+    options: { redirectTo: `${opts.siteUrl}/dashboard` },
+  })
+
+  await sendProgramWelcomeEmail({
+    to: email,
+    tenantName,
+    programTitle,
+    signInUrl: link?.properties?.action_link ?? `${opts.siteUrl}/login`,
+  })
+
+  return { provisioned: true, buyerEmail: email, programTitle }
+}

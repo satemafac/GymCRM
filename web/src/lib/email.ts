@@ -264,3 +264,30 @@ export function massEmailHtml(opts: {
 export function unsubscribeUrl(token: string): string {
   return `${appUrl}/unsubscribe/${token}`
 }
+
+/** Welcome after buying a program: what they bought, and the way in. */
+export async function sendProgramWelcomeEmail(opts: {
+  to: string
+  tenantName: string
+  programTitle: string
+  signInUrl: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
+
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `Your ${opts.programTitle} is ready`,
+    html: wrap(`
+      <h2>Welcome to ${opts.tenantName}</h2>
+      <p>Thanks for buying <strong>${opts.programTitle}</strong>. Your account is set up — this
+         link signs you in, no password needed.</p>
+      <p>${button(opts.signInUrl, 'Open my programme')}</p>
+      <p style="color:#6b7280;font-size:13px">The link is single-use and expires. If it runs
+         out, use "Forgot password" on the sign-in page to set one.</p>
+    `),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

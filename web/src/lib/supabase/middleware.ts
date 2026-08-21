@@ -11,7 +11,7 @@ import { supabaseUrl, supabasePublicKey } from './config'
 // credential, and the whole point is that someone can opt out from their inbox without
 // remembering a password. Bounce it to /login and the opt-out becomes theoretical — which is
 // exactly what this guard did to it until it was added.
-const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/unsubscribe', '/api/webhooks', '/api/cron', '/api/ical']
+const PUBLIC_PREFIXES = ['/login', '/signup', '/forgot-password', '/check-email', '/invite', '/auth', '/unsubscribe', '/p', '/api/webhooks', '/api/cron', '/api/ical']
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })

@@ -279,3 +279,19 @@ export const campaignSchema = z.object({
   body: z.string().trim().min(2, 'Write a message').max(5000, 'Keep it under 5000 characters'),
 })
 export type CampaignInput = z.infer<typeof campaignSchema>
+
+// A sellable program. The slug becomes a public URL, so it is shape-checked here as well as in
+// the database — the constraint is the guarantee, this is the readable error.
+export const programSchema = z.object({
+  title: z.string().trim().min(2, 'Give the program a title').max(120),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9][a-z0-9-]{1,60}$/, 'Use lowercase letters, numbers and hyphens'),
+  summary: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(5000).optional(),
+  // Priced in whole dollars in the form; a free program is a giveaway, not a sale.
+  priceDollars: z.coerce.number().positive('Set a price above zero').max(10000),
+})
+export type ProgramInput = z.infer<typeof programSchema>

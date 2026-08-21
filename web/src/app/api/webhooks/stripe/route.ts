@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type Stripe from 'stripe'
 import { getStripe } from '@/lib/stripe'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { provisionProgramPurchase } from '@/lib/program-fulfill'
 import {
   fulfillOrder,
   fulfillSubscriptionCycle,
@@ -45,6 +46,24 @@ export async function POST(request: NextRequest) {
     case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session
       const meta = session.metadata ?? {}
+
+      // A program sale: bought by a stranger, so there is no order and no client yet. The
+      // whole account gets created here. Guarded by a unique stripe_session_id insert, so a
+      // Stripe retry cannot mail a second sign-in link or add a second membership.
+      if (meta.program_id && meta.tenant_id) {
+        const buyerEmail =
+          session.customer_details?.email ?? session.customer_email ?? ''
+        await provisionProgramPurchase(admin, {
+          tenantId: meta.tenant_id,
+          programId: meta.program_id,
+          stripeSessionId: session.id,
+          buyerEmail,
+          amountCents: session.amount_total ?? 0,
+          currency: session.currency ?? 'usd',
+          siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://untapped-potential-rho.vercel.app',
+        })
+      }
+
       if (meta.order_id) {
         const result = await fulfillOrder(admin, meta.order_id) // grants the credits once
         // Only on the delivery that actually granted — Stripe retries, and the trainer

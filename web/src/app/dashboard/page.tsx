@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { getSessionContext } from '@/lib/auth-context'
 import { getRenewalRadar } from '@/lib/renewal-data'
 import { RenewalRadar } from '@/components/booking/renewal-radar'
+import { getPurchasedPrograms } from '@/lib/program-data'
+import { MyPrograms } from '@/components/programs/my-programs'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { createClient } from '@/lib/supabase/server'
 import { formatDateTime } from '@/lib/utils'
@@ -143,6 +145,9 @@ async function ClientView({
     requestedClientId && managed.some((m) => m.id === requestedClientId) ? requestedClientId : userId
   const isSelf = activeId === userId
   const activeName = managed.find((m) => m.id === activeId)?.name ?? 'Me'
+  // Programmes bought outright. Scoped to whoever is being viewed, so a guardian sees the
+  // dependent's library rather than their own when switched.
+  const purchased = await getPurchasedPrograms(supabase, activeId)
 
   const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
   const [balance, { upcoming, past }, { slots, configured }, allPackages, subscriptions] =
@@ -170,6 +175,10 @@ async function ClientView({
           Checkout cancelled — no charge was made.
         </p>
       )}
+
+      {/* Above the scheduling furniture: someone who just paid for a programme should see it
+          first, not hunt for it under family switching and credit balances. */}
+      <MyPrograms programs={purchased} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

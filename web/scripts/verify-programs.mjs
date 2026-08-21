@@ -25,6 +25,8 @@ async function run() {
 
   const { data: t } = await admin.from('tenants').select('id').eq('slug', 'untapped-potential').single()
   const tenantId = t.id
+  const { data: cp } = await admin
+    .from('profiles').select('id').eq('email', 'client@untapped.dev').single()
   await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
   await admin.from('programs').delete().eq('tenant_id', tenantId)
 
@@ -120,7 +122,9 @@ async function run() {
   ok('anon CANNOT read purchases', (anonBuys ?? []).length === 0)
 
   const { data: clientBuys } = await client.from('program_purchases').select('buyer_email')
-  ok('client CANNOT read purchases (buyer emails are not public)', (clientBuys ?? []).length === 0)
+  // At this point the sale belongs to nobody, so a client sees nothing. Their access to their
+  // OWN purchase is asserted further down, once one is attached to them.
+  ok("client CANNOT read a purchase that isn't theirs", (clientBuys ?? []).length === 0)
 
   const { data: staffBuys } = await trainer.from('program_purchases').select('buyer_email')
   ok('trainer CAN read their own sales', (staffBuys ?? []).length === 1)
@@ -134,6 +138,29 @@ async function run() {
   // A sold program must not vanish out from under its receipt.
   const { error: delErr } = await admin.from('programs').delete().eq('id', draft.id)
   ok('a purchased program CANNOT be deleted (receipt integrity)', !!delErr)
+
+  // --- the buyer must be able to OPEN what they paid for -----------------------------------
+  // The original design said a receipt is proof enough and made purchases staff-only. That is
+  // right for a receipt and wrong for a product the buyer opens in the app: the first real
+  // customer paid, got an account, and found nothing in it.
+  await admin.from('program_purchases').update({ client_id: cp.id }).eq('stripe_session_id','cs_test_replay_1')
+
+  const { data: mine } = await client.from('program_purchases').select('id').eq('client_id', cp.id)
+  ok('a buyer CAN see their own purchase', (mine ?? []).length === 1)
+
+  const { data: theirs } = await client
+    .from('program_purchases').select('id').neq('client_id', cp.id)
+  ok("a buyer CANNOT see anyone else's purchases", (theirs ?? []).length === 0)
+
+  // Retiring a product must not repossess it. programs_public_select is gated on is_published;
+  // programs_purchased_select deliberately is not.
+  await trainer.from('programs').update({ is_published: false }).eq('id', draft.id)
+  const { data: stillReadable } = await client.from('programs').select('title').eq('id', draft.id)
+  ok('a buyer can still read a programme after it is UNPUBLISHED', (stillReadable ?? []).length === 1)
+
+  const { data: strangerSees } = await mk().from('programs').select('id').eq('id', draft.id)
+  ok('...while an anonymous visitor still cannot', (strangerSees ?? []).length === 0)
+  await trainer.from('programs').update({ is_published: true }).eq('id', draft.id)
 
   // --- revoke safety: only accounts THIS system created ------------------------------------
   // The guard that stops a typo in one purchase deleting a real client's login. An existing
@@ -151,8 +178,13 @@ async function run() {
     .from('program_purchases').select('created_account, buyer_email').eq('tenant_id', tenantId)
   ok('trainer CAN see which sales are revocable', staffSees?.[0]?.created_account === true)
 
-  const { data: clientSees } = await client.from('program_purchases').select('created_account')
-  ok('client still CANNOT see the sales list', (clientSees ?? []).length === 0)
+  // The client can see their OWN sale (asserted above) — what they must never get is the
+  // trainer's book: other buyers, their emails, and what they paid.
+  const { data: clientSees } = await client.from('program_purchases').select('client_id')
+  ok(
+    "client sees ONLY their own sale, never the trainer's whole book",
+    (clientSees ?? []).length === 1 && clientSees[0].client_id === cp.id,
+  )
 
   // --- cross-tenant ------------------------------------------------------------------------------
   const { data: other } = await admin

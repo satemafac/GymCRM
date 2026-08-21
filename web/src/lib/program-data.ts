@@ -138,3 +138,43 @@ export async function getRecentSales(db: DB, tenantId: string, limit = 10): Prom
     createdAccount: r.created_account === true,
   }))
 }
+
+export type PurchasedProgram = {
+  purchaseId: string
+  title: string
+  summary: string | null
+  description: string | null
+  purchasedAt: string
+}
+
+/**
+ * Programmes this client has bought — their library.
+ *
+ * Reads as the CLIENT, through `program_purchases_own_select` and `programs_purchased_select`
+ * (20260816000005). The second policy is deliberately not gated on `is_published`: buying a
+ * programme is a permanent claim on reading it, and retiring a product must not take it away
+ * from the people who paid.
+ */
+export async function getPurchasedPrograms(db: DB, clientId: string): Promise<PurchasedProgram[]> {
+  const { data } = await db
+    .from('program_purchases')
+    .select('id, created_at, programs(title, summary, description)')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: false })
+
+  return (data ?? [])
+    .map((r) => {
+      const p = (r as unknown as {
+        programs?: { title?: string; summary?: string | null; description?: string | null }
+      }).programs
+      if (!p?.title) return null
+      return {
+        purchaseId: r.id as string,
+        title: p.title,
+        summary: p.summary ?? null,
+        description: p.description ?? null,
+        purchasedAt: r.created_at as string,
+      }
+    })
+    .filter((p): p is PurchasedProgram => p !== null)
+}

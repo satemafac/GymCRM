@@ -58,6 +58,7 @@ export async function POST(request: NextRequest) {
           programId: meta.program_id,
           stripeSessionId: session.id,
           buyerEmail,
+          buyerName: session.customer_details?.name ?? null,
           amountCents: session.amount_total ?? 0,
           currency: session.currency ?? 'usd',
           siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://untapped-potential-rho.vercel.app',

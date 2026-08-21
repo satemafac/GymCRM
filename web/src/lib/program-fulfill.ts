@@ -34,6 +34,8 @@ export async function provisionProgramPurchase(
     programId: string
     stripeSessionId: string
     buyerEmail: string
+    /** Billing name from Stripe, if the payment method supplied one. */
+    buyerName?: string | null
     amountCents: number
     currency: string
     siteUrl: string
@@ -83,8 +85,14 @@ export async function provisionProgramPurchase(
   }
 
   if (!userId) {
+    const name = opts.buyerName?.trim()
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
       email,
+      // The signup trigger reads full_name out of user metadata, so passing Stripe's billing
+      // name here is what stops a new buyer showing up on the roster as a raw email address.
+      // Only ever set on CREATE — an existing client's name is theirs, not the billing name on
+      // whatever card happened to pay.
+      ...(name ? { user_metadata: { full_name: name } } : {}),
       // Confirmed because the sign-in link we send IS the confirmation: it only works from
       // their inbox. Leaving it unconfirmed would send a second, redundant email.
       email_confirm: true,

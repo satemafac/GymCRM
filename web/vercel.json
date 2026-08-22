@@ -1,7 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "next build --webpack",
-  "regions": ["pdx1"],
+  "regions": [
+    "pdx1"
+  ],
   "crons": [
     {
       "path": "/api/cron/expire-invitations",
@@ -10,6 +12,10 @@
     {
       "path": "/api/cron/check-ins",
       "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/expire-credits",
+      "schedule": "0 3 * * *"
     }
   ]
 }

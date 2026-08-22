@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
-import { businessSchema } from '@/lib/validators'
+import { businessSchema, policiesSchema } from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 const schema = z.object({ businessName: z.string().min(2, 'Enter your business name') })
@@ -22,13 +22,21 @@ export async function updateBusiness(_prev: ActionState, formData: FormData): Pr
   const parsed = businessSchema.safeParse({
     name: formData.get('name'),
     bio: formData.get('bio') || undefined,
+    waiverText: formData.get('waiverText') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 
   const supabase = await createClient()
+  // waiver_version is deliberately absent: a DB trigger derives it from whether the text
+  // changed, and the column-scoped grant doesn't include it. Editing the waiver therefore
+  // always re-prompts every client, and cannot be made not to.
   const { data, error } = await supabase
     .from('tenants')
-    .update({ name: parsed.data.name, bio: parsed.data.bio ?? null })
+    .update({
+      name: parsed.data.name,
+      bio: parsed.data.bio ?? null,
+      waiver_text: parsed.data.waiverText ?? null,
+    })
     .eq('id', ctx.active.tenant_id)
     .select('id')
   if (error) return { error: error.message }
@@ -36,6 +44,33 @@ export async function updateBusiness(_prev: ActionState, formData: FormData): Pr
 
   revalidatePath('/dashboard/business')
   revalidatePath('/dashboard')
+  return { ok: 'Saved.' }
+}
+
+// The two policy numbers that drive money: how late a client can cancel without losing the
+// credit, and how long credits live once they aren't on a subscription. Both go through an
+// RPC rather than a column grant — `policies` is a jsonb blob, and granting UPDATE on it
+// would let a crafted request rewrite any policy in it, not just these two.
+export async function updatePolicies(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return { error: 'Only trainers can edit policies.' }
+
+  const parsed = policiesSchema.safeParse({
+    cancellationWindowHours: formData.get('cancellationWindowHours'),
+    creditValidityDays: formData.get('creditValidityDays'),
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('set_tenant_policies', {
+    _tenant: ctx.active.tenant_id,
+    _cancellation_window_hours: parsed.data.cancellationWindowHours,
+    _credit_validity_days: parsed.data.creditValidityDays,
+  })
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/business')
+  revalidatePath('/dashboard/scheduling')
   return { ok: 'Saved.' }
 }
 

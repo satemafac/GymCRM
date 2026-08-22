@@ -273,6 +273,7 @@ export async function createPackage(_prev: ActionState, formData: FormData): Pro
     currency: formData.get('currency') || undefined,
     interval: formData.get('interval') || undefined,
     creditValidityDays: formData.get('creditValidityDays') || undefined,
+    grantsProgramming: formData.get('grantsProgramming') ? true : undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   if (parsed.data.kind === 'subscription' && !parsed.data.interval)
@@ -289,6 +290,7 @@ export async function createPackage(_prev: ActionState, formData: FormData): Pro
     currency: parsed.data.currency,
     interval: parsed.data.interval ?? null,
     credit_validity_days: parsed.data.creditValidityDays ?? null,
+    grants_programming: parsed.data.grantsProgramming ?? false,
   })
   if (error) return { error: error.message }
 

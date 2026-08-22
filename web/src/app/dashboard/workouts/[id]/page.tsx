@@ -12,6 +12,8 @@ import {
 import { getSessionMinutes } from '@/lib/training-load'
 import { WorkoutLogger } from '@/components/workouts/workout-logger'
 import { FinishWorkout } from '@/components/workouts/finish-workout'
+import { getFormVideosForAssignment } from '@/lib/form-video-data'
+import { FormVideoOwn, FormVideoReview } from '@/components/workouts/form-video-review'
 
 export default async function AssignmentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -48,6 +50,10 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
   // the set numbers alone reveal.
   const minutes = await getSessionMinutes(supabase, id)
 
+  // Form checks hanging off this workout. RLS scopes them: the client sees their own, staff
+  // see their tenant's. Pending (unconfirmed) uploads are filtered out by the loader.
+  const videos = await getFormVideosForAssignment(supabase, id)
+
   return (
     <>
       <Link
@@ -78,6 +84,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           logged={logged}
           lastSessions={lastSessions}
           readOnly={!canLog || done}
+          canSendFormVideo={canLog}
           clientId={assignment.clientId}
         />
       </div>
@@ -86,6 +93,26 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
         <div className="mt-6">
           <FinishWorkout assignmentId={assignment.id} />
         </div>
+      )}
+
+      {/* Form checks sit BELOW the sheet rather than inline with each exercise: watching and
+          replying is a separate pass from reading the prescription, and threading a video
+          player into the middle of a set list makes the sheet unusable on a phone. */}
+      {videos.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-muted">
+            Form checks
+          </h2>
+          <div className="space-y-3">
+            {videos.map((v) =>
+              ctx.isCoach ? (
+                <FormVideoReview key={v.id} video={v} canReview />
+              ) : (
+                <FormVideoOwn key={v.id} video={v} />
+              ),
+            )}
+          </div>
+        </section>
       )}
 
       {done && assignment.clientNote && (

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
-import { formatDateTime } from '@/lib/utils'
+import { formatDateTime, formatDay } from '@/lib/utils'
 import {
   getClients,
   getLocations,
@@ -12,6 +12,9 @@ import {
 } from '@/lib/scheduling-data'
 import { InviteClientForm } from '@/components/invite-client-form'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
+import { CreditExpiryForm } from '@/components/booking/credit-expiry-form'
+import { ClientTypeForm } from '@/components/clients/client-type-form'
+import { hasProgrammingAccess } from '@/lib/client-type'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { AddDependentForm } from '@/components/family/add-dependent-form'
 import { getTags, getClientTagMap, type TagRow } from '@/lib/tag-data'
@@ -70,9 +73,17 @@ function ClientCard({
           )}
         </Link>
         <span className="text-xs tabular-nums text-muted">
-          {c.balance} credit(s) · joined {formatDateTime(c.joinedAt)}
+          {c.balance} credit(s)
+          {/* Only when there's something to lose — a deadline against a zero balance is noise. */}
+          {c.balance > 0 && c.expiresAt ? ` · expires ${formatDay(c.expiresAt)}` : ''} · joined{' '}
+          {formatDateTime(c.joinedAt)}
           {c.locationName ? ` · ${c.locationName}` : ''}
         </span>
+        {!hasProgrammingAccess(c.clientType) && (
+          <span className="mt-1 w-fit rounded-full bg-card px-2 py-0.5 text-xs text-muted">
+            No programming — in person only
+          </span>
+        )}
         {/* Tag chips sit with the identity, not the controls: they describe who this client
             is, and tapping one is a labelling action rather than an account change. */}
         <div className="mt-1">
@@ -104,7 +115,9 @@ function ClientCard({
         )}
       </div>
       <div className="flex flex-col items-end gap-2">
+        <ClientTypeForm clientId={c.client_id} clientType={c.clientType} />
         <AdjustCreditsForm clientId={c.client_id} />
+        <CreditExpiryForm clientId={c.client_id} expiresAt={c.expiresAt} />
         <AssignLocationForm
           key={c.locationId ?? 'none'}
           clientId={c.client_id}

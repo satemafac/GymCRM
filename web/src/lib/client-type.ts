@@ -1,0 +1,27 @@
+export type ClientTypeValue = 'in_person' | 'virtual' | 'hybrid'
+
+// The enum says 'virtual'; the trainer says "online". Label with his word and leave the
+// column alone — renaming a Postgres enum value to win a vocabulary argument is not worth it.
+export const CLIENT_TYPE_LABELS: Record<ClientTypeValue, string> = {
+  in_person: 'In person',
+  virtual: 'Online',
+  hybrid: 'Hybrid',
+}
+
+export const CLIENT_TYPE_OPTIONS: { value: ClientTypeValue; label: string }[] = [
+  { value: 'in_person', label: CLIENT_TYPE_LABELS.in_person },
+  { value: 'virtual', label: CLIENT_TYPE_LABELS.virtual },
+  { value: 'hybrid', label: CLIENT_TYPE_LABELS.hybrid },
+]
+
+/**
+ * Whether this client sees workouts and programming.
+ *
+ * Everyone does unless they are EXPLICITLY in-person. Null means access on purpose: every
+ * client predating this change has a null type, and storefront buyers are provisioned with
+ * none at all, so failing closed would strip access from people who already had it. Mirrors
+ * `public.has_programming_access` — the database is the real gate; this is what the UI reads.
+ */
+export function hasProgrammingAccess(clientType: ClientTypeValue | null | undefined): boolean {
+  return clientType !== 'in_person'
+}

@@ -56,7 +56,7 @@ export async function getRenewalRadar(
       .eq('tenant_id', tenantId)
       .eq('role', 'client')
       .eq('status', 'active'),
-    db.from('credit_balances').select('client_id, balance').eq('tenant_id', tenantId),
+    db.from('credit_balances').select('client_id, balance, expires_at').eq('tenant_id', tenantId),
     db.from('subscriptions').select('client_id, status').eq('tenant_id', tenantId),
   ])
 
@@ -82,26 +82,18 @@ export async function getRenewalRadar(
     subsOf.set(s.client_id as string, list)
   }
 
-  // Credits with an expiry inside the window that the client hasn't used yet. `grant_credits`
-  // accepts an expiry but nothing sets one today, so this is usually empty — it exists so the
-  // radar is already right the day someone starts issuing expiring packages.
-  const { data: expiring } = await db
-    .from('credit_ledger')
-    .select('client_id, amount, expires_at')
-    .eq('tenant_id', tenantId)
-    .gt('amount', 0)
-    .not('expires_at', 'is', null)
-    .gte('expires_at', nowIso)
-    .lte('expires_at', horizon.toISOString())
+  // Balances whose deadline lands inside the window. This used to read credit_ledger and
+  // was always empty, because nothing ever set a grant-level expiry; the deadline now lives
+  // on credit_balances (one per client, cleared while a subscription is active), which is
+  // also the row the sweep acts on — so the radar and the thing it warns about read the
+  // same field rather than two that could drift.
   const expiringOf = new Map<string, { amount: number; on: string }>()
-  for (const row of expiring ?? []) {
-    const id = row.client_id as string
-    const prev = expiringOf.get(id)
-    const amount = (prev?.amount ?? 0) + Number(row.amount ?? 0)
-    // Report the soonest expiry, with the total at stake.
-    const on =
-      prev && prev.on < (row.expires_at as string) ? prev.on : (row.expires_at as string)
-    expiringOf.set(id, { amount, on })
+  for (const b of balances ?? []) {
+    const on = b.expires_at as string | null
+    const amount = Number(b.balance ?? 0)
+    if (!on || amount <= 0) continue
+    if (on < nowIso || on > horizon.toISOString()) continue
+    expiringOf.set(b.client_id as string, { amount, on })
   }
 
   // A dependent has no inbox of their own, so their nudge lands on the guardian — the same

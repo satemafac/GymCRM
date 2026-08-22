@@ -12,13 +12,19 @@ Status of the build itself: **Phases 0–3 complete and live** at untapped-poten
 |---|---|---|---|
 | 1.1 | **Exercise muscle mappings** — 7 names we guessed, 7 judgement calls, 1 wording question | The muscle diagram is the feature he asked for; wrong mappings mislead clients | [exercise-muscle-review.xlsx](exercise-muscle-review.xlsx) (fillable) · [notes](exercise-muscle-review.md) |
 | 1.2 | **Package prices** — confirm $1,500/10, $1,800/12, $600/4 or correct them | Clients buy at whatever is configured | `/dashboard/scheduling` |
-| 1.3 | **Cancellation window** — currently 24h | Drives whether a late cancel forfeits a credit | `tenants.policies` |
+| 1.3 | **Cancellation window** — currently 24h | Drives whether a late cancel forfeits a credit | Business profile → Policies |
+| 1.3b | **Waiver text** — his actual wording, reviewed by someone qualified | Every client must agree before using the app; the app ships a *draft*, not legal advice | Business profile → Client waiver |
+| 1.3c | **Credit validity** — confirm 90 days, and per-package overrides if any | Decides when unused sessions are forfeited | Business profile → Policies |
 | 1.4 | **Real availability** per location | Clients can only book into windows that exist | `/dashboard/scheduling` |
 | 1.5 | **His check-in questions** — the actual weekly set | Check-ins are his #1 feature; the demo set is placeholder | `/dashboard/check-ins` |
 | 1.6 | **Exercise library review** — names, categories, which need demo links | 127 seeded from his sheet; some shorthand may be wrong | `/dashboard/library` |
+| 1.7b | **Classify the roster** — who is in-person, online or hybrid | In-person clients lose the Workouts tab and cannot read any programming; everyone is unclassified (= full access) until he says otherwise | `/dashboard/clients` |
 | 1.7 | **Branding** — final app name, logo, colours; his bio + profile photo | Working title is "Untapped Potential" | `/dashboard/business` |
 | 1.8 | **Legacy Acuity credit balances** per client | Existing clients must not lose paid-for sessions | credit adjust on each client |
+| 1.8b | **Expiry for imported balances** | An import grants with no deadline, so legacy credits never expire until someone sets one — deliberate (don't silently expire what another system sold), but it is a decision he should make per client | roster → Change expiry |
 | 1.9 | **Stripe activation** — his own account, live keys | Test keys today; no real money can move | Vercel env |
+| 1.10 | **Video retention** — how long form-check clips are kept | Nothing auto-deletes them today, deliberately: silently removing a client's coaching history is his call, not a default. Clients can withdraw their own; trainers cannot delete either the row or the object. The same job should sweep **orphaned objects** — deleting an assignment or a client cascades the `form_videos` row away but leaves the file in the bucket, unreachable and still billed | decision, then one purge job covering both |
+| 1.11 | **Voice-note feedback** — does he actually want it in-app? | He said "send voice messages back"; v1 is text only, on purpose (see build-phases). A voice note over text may be enough — worth asking before building a recorder | decision |
 
 ## 2. Needs Stalanic (config / infra)
 
@@ -30,6 +36,18 @@ Status of the build itself: **Phases 0–3 complete and live** at untapped-poten
 | 2.4 | **Stripe live keys into Vercel env** | Paired with 1.9. Claude cannot set secrets. |
 | 2.5 | **Remove demo/test data before real clients** | See §4 |
 
+## 2b. Shipped 2026-08-22 — verified locally, needs a prod pass
+
+From the 2026-08-21 voice memo. All four are pre-launch, and the first two are live in code:
+
+| # | Item | State |
+|---|---|---|
+| 2b.1 | Waiver gate | Built + `verify:waiver` (18). Walked locally on both roles at 375px: trainer writes it, client is gated, acceptance recorded, edit re-prompts. **Needs the same walk on prod once he supplies real text.** |
+| 2b.2 | 90-day credit expiry | Built + `verify:expiry` (27 + 18). Sweep exercised through the real cron route locally. **On prod: confirm the Vercel cron appears after deploy, and that `CRON_SECRET` is set — the route fails closed without it, so a missing secret means credits silently never expire.** |
+| 2b.3 | Client type + programming gate | Built + `verify:gating` (21). Walked locally: trainer sets it, tab disappears, direct URL 404s, purchased program still opens. **Needs Terrence to actually classify the roster** — everyone is `null` (= full access) until he does, deliberately. |
+| 2b.4 | Sellable programming upgrade | `packages.grants_programming` checkbox on a package. **Needs a price and a name from him** if he wants the self-serve route; otherwise he just flips the type by hand. |
+| 2b.5 | Form-check videos | Built + `verify:form-videos` (23), walked end to end locally including a real upload and playback. **Two open decisions below (1.10, 1.11), and one device check (3.4).** |
+
 ## 3. Verification that needs a device or elapsed time
 
 Everything else is covered by the automated suites; these three genuinely cannot be:
@@ -39,6 +57,7 @@ Everything else is covered by the automated suites; these three genuinely cannot
 | 3.1 | **PR badges rendering** | Needs two sessions of one exercise on **different days** with an improvement. Logic covered by 5 unit assertions; never seen live. |
 | 3.2 | **Web push on a real phone** | Requires the PWA installed to a home screen (iOS mandates it). `verify:push` covers the RLS boundary, not the OS notification arriving. The in-app iOS guide (Activity tab) now tells a client how to install; that path itself is unwalked on a real device. |
 | 3.3 | **Offline logging + rest timer together** | Needs real network throttling on a device. Offline idempotency itself is covered by `verify:workouts`. |
+| 3.4 | **A real phone video over cellular** | Locally the upload path is proven with a synthetic file on localhost. What that cannot prove is a 60-second iPhone clip (quicktime, tens of MB) over a gym's 4G — the exact case the category's worst reviews are about. Film one set on his phone before real clients do. |
 
 ## 4. Demo/test data currently on production
 

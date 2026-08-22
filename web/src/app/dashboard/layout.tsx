@@ -8,6 +8,7 @@ import {
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
+import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
 import { signOut } from '@/app/actions/auth'
 import { InstallPrompt } from '@/components/install-prompt'
 import { PullToRefresh } from '@/components/pull-to-refresh'
@@ -36,10 +37,19 @@ function trainerTabs(unread: number): Tab[] {
   ]
 }
 
-function clientTabs(unread: number): Tab[] {
+// An in-person client loses Workouts entirely — they book sessions and check in, and the
+// programming is sold separately. Check-ins stay: they are the trainer's #1 feature and have
+// nothing to do with whether someone trains online.
+//
+// Hiding the tab is the cosmetic half. The real gate is RLS (20260822000003), which returns
+// zero template rows to the same client — a tab you can reach by typing the URL is not
+// something you can charge for.
+function clientTabs(unread: number, hasProgramming: boolean): Tab[] {
   return [
     { key: 'today', href: '/dashboard', label: 'Sessions', exact: true },
-    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' },
+    ...(hasProgramming
+      ? [{ key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' } as Tab]
+      : []),
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
   ]
@@ -60,8 +70,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!ctx.isCoach && !ctx.onboardedAt) redirect('/onboarding')
 
   const supabase = await createClient()
+
+  // The waiver gate. Only fires once the trainer has actually written one, and compares
+  // VERSIONS rather than checking for any acceptance at all — editing the text bumps the
+  // version, which is what makes amended terms re-prompt instead of silently applying to
+  // people who agreed to something else. /waiver lives outside this layout, so no loop.
+  if (!ctx.isCoach && waiverIsConfigured(ctx.active)) {
+    const version = ctx.active.tenants!.waiver_version
+    if (!(await hasAcceptedWaiver(supabase, ctx.active.tenant_id, ctx.profileId, version))) {
+      redirect('/waiver')
+    }
+  }
+
   const { unread } = await getNotifications(supabase, ctx.active.tenant_id, 1)
-  const tabs = ctx.isCoach ? trainerTabs(unread) : clientTabs(unread)
+  const tabs = ctx.isCoach ? trainerTabs(unread) : clientTabs(unread, ctx.hasProgramming)
 
   return (
     <>

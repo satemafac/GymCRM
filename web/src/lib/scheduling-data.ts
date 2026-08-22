@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { generateSlots, type Slot } from '@/lib/slots'
+import type { ClientTypeValue } from '@/lib/client-type'
 
 type DB = Awaited<ReturnType<typeof createClient>>
 
@@ -167,14 +168,27 @@ export async function getBookableSlots(
   return { slots, configured: true }
 }
 
-export async function getClientBalance(db: DB, tenantId: string, userId: string): Promise<number> {
+export type ClientBalance = {
+  balance: number
+  /** When the whole balance expires; null while they're on an active subscription. */
+  expiresAt: string | null
+}
+
+export async function getClientBalance(
+  db: DB,
+  tenantId: string,
+  userId: string,
+): Promise<ClientBalance> {
   const { data } = await db
     .from('credit_balances')
-    .select('balance')
+    .select('balance, expires_at')
     .eq('tenant_id', tenantId)
     .eq('client_id', userId)
     .maybeSingle()
-  return data?.balance ?? 0
+  return {
+    balance: data?.balance ?? 0,
+    expiresAt: (data?.expires_at as string | null) ?? null,
+  }
 }
 
 // A client's own bookings, split into upcoming (active + future) and history.
@@ -232,6 +246,10 @@ export type ClientRow = {
   name: string | null
   email: string | null
   balance: number
+  /** When this client's balance expires; null while they're on an active subscription. */
+  expiresAt: string | null
+  /** Trainer-owned. Null = undecided, which reads as full programming access. */
+  clientType: ClientTypeValue | null
   joinedAt: string
   locationId: string | null
   locationName: string | null
@@ -290,8 +308,12 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
   const locIds = [...new Set(rows.map((m) => m.location_id).filter(Boolean))] as string[]
 
   const [profilesRes, balancesRes, locsRes] = await Promise.all([
-    db.from('profiles').select('id, full_name, email, managed_by').in('id', ids),
-    db.from('credit_balances').select('client_id, balance').eq('tenant_id', tenantId).in('client_id', ids),
+    db.from('profiles').select('id, full_name, email, managed_by, client_type').in('id', ids),
+    db
+      .from('credit_balances')
+      .select('client_id, balance, expires_at')
+      .eq('tenant_id', tenantId)
+      .in('client_id', ids),
     locIds.length
       ? db.from('locations').select('id, name').in('id', locIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
@@ -304,11 +326,18 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
         full_name: string | null
         email: string | null
         managed_by: string | null
+        client_type: ClientTypeValue | null
       }[]
     ).map((p) => [p.id, p]),
   )
   const balanceByClientId = new Map(
-    ((balancesRes.data ?? []) as { client_id: string; balance: number }[]).map((b) => [b.client_id, b.balance]),
+    (
+      (balancesRes.data ?? []) as {
+        client_id: string
+        balance: number
+        expires_at: string | null
+      }[]
+    ).map((b) => [b.client_id, b]),
   )
   const locById = new Map(((locsRes.data ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]))
 
@@ -319,7 +348,9 @@ export async function getClients(db: DB, tenantId: string): Promise<ClientRow[]>
         client_id: m.user_id,
         name: p?.full_name ?? null,
         email: p?.email ?? null,
-        balance: balanceByClientId.get(m.user_id) ?? 0,
+        balance: balanceByClientId.get(m.user_id)?.balance ?? 0,
+        expiresAt: balanceByClientId.get(m.user_id)?.expires_at ?? null,
+        clientType: p?.client_type ?? null,
         joinedAt: m.created_at,
         locationId: m.location_id ?? null,
         locationName: m.location_id ? locById.get(m.location_id) ?? null : null,

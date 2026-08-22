@@ -8,6 +8,10 @@ import { getPrograms, getRecentSales } from '@/lib/program-data'
 import { ProgramManager } from '@/components/programs/program-manager'
 import { SalesList } from '@/components/programs/sales-list'
 import { getOrigin } from '@/lib/origin'
+import { PoliciesForm } from '@/components/business/policies-form'
+import { getActiveClientCount, getWaiverAcceptanceCount } from '@/lib/waiver-data'
+import { waiverDraft } from '@/lib/waiver-template'
+import { readPolicies } from '@/lib/policies'
 
 // Where a trainer edits the business identity their clients see. The mirror of the client's
 // profile page, on the trainer's side.
@@ -21,7 +25,11 @@ export default async function BusinessPage() {
   // judged against the same instant rather than drifting mid-render.
   const nowIso = new Date().toISOString()
   const [{ data: tenant }, report, programs, origin, sales, { data: templates }] = await Promise.all([
-    supabase.from('tenants').select('name, bio, slug').eq('id', ctx.active.tenant_id).maybeSingle(),
+    supabase
+      .from('tenants')
+      .select('name, bio, slug, waiver_text, waiver_version, policies')
+      .eq('id', ctx.active.tenant_id)
+      .maybeSingle(),
     getReport(supabase, ctx.active.tenant_id, nowIso),
     getPrograms(supabase, ctx.active.tenant_id),
     getOrigin(),
@@ -33,13 +41,37 @@ export default async function BusinessPage() {
       .order('name'),
   ])
 
+  const waiverVersion = (tenant?.waiver_version as number | null) ?? 0
+  const policies = readPolicies(tenant?.policies)
+  // Sequential and deliberately after the parallel block: both counts are only meaningful
+  // once we know which waiver version is in force.
+  const [acceptedCount, clientCount] = await Promise.all([
+    getWaiverAcceptanceCount(supabase, ctx.active.tenant_id, waiverVersion),
+    getActiveClientCount(supabase, ctx.active.tenant_id),
+  ])
+
   return (
     <>
       <h1 className="text-2xl font-medium text-fg">Business profile</h1>
       <p className="mt-1 text-sm text-muted">Your name and bio, the way clients see them.</p>
 
       <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <BusinessForm name={tenant?.name ?? ''} bio={(tenant?.bio as string | null) ?? null} />
+        <BusinessForm
+          name={tenant?.name ?? ''}
+          bio={(tenant?.bio as string | null) ?? null}
+          waiverText={(tenant?.waiver_text as string | null) ?? null}
+          waiverDraft={waiverDraft((tenant?.name as string) ?? '')}
+          waiverVersion={waiverVersion}
+          acceptedCount={acceptedCount}
+          clientCount={clientCount}
+        />
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <PoliciesForm
+          cancellationWindowHours={policies.cancellationWindowHours}
+          creditValidityDays={policies.creditValidityDays}
+        />
       </div>
 
       <div className="mt-6">

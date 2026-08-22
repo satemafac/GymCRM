@@ -110,6 +110,8 @@ export const packageSchema = z.object({
   currency: z.string().default('usd'),
   interval: z.enum(['week', 'month']).optional(),
   creditValidityDays: z.coerce.number().int().positive().optional(),
+  // Checkbox: absent when unticked, so coerce presence rather than parsing a boolean.
+  grantsProgramming: z.coerce.boolean().optional(),
 })
 
 export const bookingRequestSchema = z.object({
@@ -248,18 +250,72 @@ export const onboardingSchema = z.object({
   goals: z.string().trim().max(2000).optional(),
   limitations: z.string().trim().max(2000).optional(),
   trainingFrequency: z.string().trim().max(60).optional(),
-  clientType: z.enum(['in_person', 'virtual', 'hybrid']).optional(),
 })
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>
+
+// How a client trains. Off the intake form and onto the trainer's client page, because it
+// decides whether someone sees programming that is sold separately. Enum values are the DB's
+// ('virtual'); the UI labels it "Online", which is the word the trainer uses.
+export const clientTypeSchema = z.object({
+  clientId: z.string().uuid(),
+  clientType: z.enum(['in_person', 'virtual', 'hybrid']),
+})
+export type ClientTypeInput = z.infer<typeof clientTypeSchema>
 
 // The trainer's editable business identity — the name clients see and a short "about your
 // coach" bio.
 export const businessSchema = z.object({
   name: z.string().trim().min(2, 'Enter a business name').max(120),
   bio: z.string().trim().max(2000).optional(),
+  // Generous cap: a waiver is a legal document, not a blurb, and truncating one silently
+  // would be worse than refusing it.
+  waiverText: z.string().trim().max(20000).optional(),
 })
 export type BusinessInput = z.infer<typeof businessSchema>
+
+// The two tenant policy knobs the business screen edits. Bounds mirror the CHECKs inside
+// set_tenant_policies, so a bad value is refused by the form rather than by Postgres.
+export const policiesSchema = z.object({
+  cancellationWindowHours: z.coerce
+    .number()
+    .int()
+    .min(0, 'Cannot be negative')
+    .max(336, 'Keep the window under two weeks'),
+  creditValidityDays: z.coerce
+    .number()
+    .int()
+    .min(1, 'Must be at least a day')
+    .max(3650, 'Keep validity under ten years'),
+})
+export type PoliciesInput = z.infer<typeof policiesSchema>
+
+// Trainer override on a client's credit expiry. An empty date means "never expires", which
+// is why `until` is optional rather than required-with-a-sentinel.
+export const creditDeadlineSchema = z.object({
+  clientId: z.string().uuid(),
+  until: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date')
+    .optional(),
+})
+
+// Starting a form-check video upload. The path is built server-side from the session, so
+// nothing here names a storage key — only what is being filmed and how big it is.
+export const formVideoStartSchema = z.object({
+  assignmentId: z.string().uuid(),
+  templateItemId: z.string().uuid().nullish(),
+  exerciseName: z.string().trim().min(1).max(120),
+  contentType: z.string().trim().min(1).max(80),
+  sizeBytes: z.coerce.number().int().positive(),
+})
+
+// The trainer's critique. Required: an empty review would mark the video answered while
+// telling the client nothing, which is worse than leaving it in the queue.
+export const formVideoReviewSchema = z.object({
+  id: z.string().uuid(),
+  trainerNote: z.string().trim().min(1, 'Write some feedback first').max(4000),
+})
 
 // A client tag — the label a mass email is addressed to ("Frederick", "12-week program").
 // Capped at 40 to match the column constraint, and trimmed so " VIP " and "VIP" are the same

@@ -1,11 +1,6 @@
 import { ageFromBirthDate, cmToFtIn, kgToLb } from '@/lib/units'
 import { isProfileThin, type ProfileRow } from '@/lib/profile-data'
-
-const CLIENT_TYPE_LABEL: Record<string, string> = {
-  in_person: 'In person',
-  virtual: 'Virtual',
-  hybrid: 'Hybrid',
-}
+import { CLIENT_TYPE_LABELS } from '@/lib/client-type'
 
 function Field({ label, value }: { label: string; value: string | null }) {
   return (
@@ -41,9 +36,11 @@ export function IntakeCard({ profile }: { profile: ProfileRow }) {
           value={profile.weightKg != null ? `${kgToLb(profile.weightKg)} lb` : null}
         />
         <Field label="Trains" value={profile.trainingFrequency} />
+        {/* Read-only here on purpose: the editable control lives on the roster, next to the
+            other things the trainer decides about a client rather than things they told him. */}
         <Field
           label="Type"
-          value={profile.clientType ? (CLIENT_TYPE_LABEL[profile.clientType] ?? profile.clientType) : null}
+          value={profile.clientType ? CLIENT_TYPE_LABELS[profile.clientType] : null}
         />
       </dl>
 

@@ -20,6 +20,8 @@
 
 **Enums:** `app_role` (owner, trainer, client, admin), `client_type` (in_person, virtual, hybrid), `member_status` (active, invited, inactive), `invitation_status` (pending, accepted, expired, revoked).
 
+**Client type gates programming** (migration `20260822000003`). `profiles.client_type` stopped being an intake answer on 2026-08-22 and became an access control: a `profiles_guard_client_type` trigger rejects any change by a caller who isn't staff sharing a tenant with the target (a null `auth.uid()` — service role, or our own SECURITY DEFINER functions — passes, which is how the Stripe webhook promotes a buyer). `has_programming_access(_client)` is the rule, and **null means access** so existing clients and storefront buyers are not locked out. `workout_assignments_select` applies it, with `program_id is not null` as an always-allowed exception; `workout_templates_select` and `workout_template_items_select` narrowed from `is_tenant_member` — which had exposed the trainer's entire library to every client — to staff-or-assigned. `packages.grants_programming` promotes `in_person → hybrid` on payment, never demotes. The UI labels `virtual` as **"Online"**; the enum is unchanged.
+
 ## Security model (RLS)
 
 Helper functions (SECURITY DEFINER, so policies don't recurse):
@@ -56,6 +58,10 @@ Migration `20260708000001_phase1_scheduling_credits.sql`. Same `tenant_id` + RLS
 **Enums:** `booking_status`, `credit_txn_type`, `product_kind`, `subscription_status`, `payment_status`.
 
 **Credit engine RPCs (SECURITY DEFINER):** `_apply_credit` (internal, atomic lock+ledger), `grant_credits`, `adjust_credits`, `request_booking` (holds a credit), `approve_/decline_/cancel_/mark_no_show/complete_booking`. Deduct on request; restore on decline/timely-cancel/staff-cancel; forfeit on late-cancel/no-show.
+
+**Credit expiry** (migration `20260822000002`, from the 2026-08-22 voice memo). `credit_balances.expires_at` is **one deadline per client**, not per batch: the PRD originally specified expiring batches with deduct-soonest-first, but `balance` is a scalar so there was never any batch identity to sort — and one deadline is how the trainer states the rule. `_refresh_credit_deadline` (internal) applies it after every grant: an `active`/`past_due`/`paused` subscription clears it, otherwise a grant's deadline extends it and never shortens it. `set_credit_deadline` hard-sets (the Stripe webhook on cancellation → a fresh 90 days; the trainer, to extend or waive for one client). `expire_credits()` is the nightly `/api/cron/expire-credits` sweep — it forfeits through `_apply_credit` so every expiry is an audited `expire` ledger row, and it is revoked from `authenticated` entirely. Validity comes from `packages.credit_validity_days`, then `tenants.policies.credit_validity_days`, then 90; `set_tenant_policies` is the only writer of that blob.
+
+| `waiver_acceptances` | one row per client per waiver version | `20260822000001`. **Append-only and server-authored** — no insert/update/delete policies at all, and `accept_waiver(_tenant)` is the only door, taking the version from the tenant and the timestamp from the database clock. The text lives on `tenants.waiver_text`, with `waiver_version` derived by a trigger so an edit always re-prompts and cannot be made not to. Deliberately not backfilled: recording a signature nobody gave is the one thing a waiver must not do |
 
 ## Phase 2 tables (coaching core) — **added 2026-07-19**
 
@@ -98,6 +104,7 @@ Migrations `20260719000001` (notifications), `…000004` (exercise library + wor
 | Table | Purpose | Notes |
 |---|---|---|
 | `notifications` | in-app activity feed (booking requests, submitted check-ins, replies…) | `recipient_id`, `kind`, `link`, `read_at`; SELECT-only under RLS. Writes are server-authored via the `lib/notifications.ts` chokepoint; reads/dismissals via `mark_notifications_read` / `clear_notifications`, scoped so a guardian also sees a dependent's feed |
+| `form_videos` | a client's form-check clip on one exercise, and the trainer's critique | `20260822000004`. Private `form-videos` bucket (100 MB, mp4/quicktime/webm), keyed `<tenant>/<client>/<assignment>/<uuid>` with **both** leading segments checked, like check-in photos. The app's only **browser-direct** upload: server actions cap at 3 MB, so the server mints a `createSignedUploadUrl` and the browser PUTs the bytes. Rows start `pending` and are invisible until the browser confirms, so an abandoned upload is not a broken video in the queue. A `form_videos_guard_review` trigger stops a client writing `trainer_note` / `reviewed_*` — RLS can restrict rows, not columns. Deleting is the client's alone, in both the table and the storage policy |
 | `push_subscriptions` | web-push devices (one row per browser) | `20260720000008`. **User-owned**, unlike `notifications`: the client creates/deletes its own row (RLS `profile_id = current_profile_id()`), and every in-app notification fans out to the recipient's devices from the same chokepoint. Sends run server-side with the service role and self-prune on a 404/410. Needs a VAPID keypair (`NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`); absent keys = no push, no error |
 
 **Check-in RPCs (SECURITY DEFINER):** `materialize_check_ins` (staff-only, cadence → due rows), `claim_due_check_in_reminders` (single `UPDATE … RETURNING` so a re-fired cron can't double-send), plus the notification helpers above.

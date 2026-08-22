@@ -17,6 +17,8 @@ import { MuscleBalance } from '@/components/training/muscle-balance'
 import { TemplateList } from '@/components/workouts/template-list'
 import { AssignForm } from '@/components/workouts/assign-form'
 import { AssignmentList } from '@/components/workouts/assignment-list'
+import { getPendingFormVideos } from '@/lib/form-video-data'
+import { FormVideoReview } from '@/components/workouts/form-video-review'
 
 // Today's calendar date in a given zone, as YYYY-MM-DD. Computed on the server so the
 // date input's default cannot disagree between render and hydration.
@@ -47,6 +49,12 @@ export default async function WorkoutsPage() {
       }),
       getConsistency(supabase, { tenantId, clientId: ctx.profileId, today }),
     ])
+    // Gated, and with nothing bought either — send them home rather than to an empty page
+    // they have no tab for. Checked AFTER the query on purpose: an in-person client who
+    // bought a program off the storefront still has assignments (RLS lets those through on
+    // program_id), and locking them out of what they paid for would be the wrong gate.
+    if (!ctx.hasProgramming && assignments.length === 0) redirect('/dashboard')
+
     return (
       <>
         <h1 className="text-2xl font-medium text-fg">Workouts</h1>
@@ -67,12 +75,13 @@ export default async function WorkoutsPage() {
     )
   }
 
-  const [templates, exercises, clients, assignments, locations] = await Promise.all([
+  const [templates, exercises, clients, assignments, locations, formVideos] = await Promise.all([
     getTemplates(supabase, tenantId),
     getExercises(supabase, tenantId),
     getClients(supabase, tenantId),
     getAssignments(supabase, tenantId, { limit: 20 }),
     getLocations(supabase, tenantId),
+    getPendingFormVideos(supabase, tenantId),
   ])
 
   // Items for every template up front, in one query: expanding a workout is then instant
@@ -109,6 +118,24 @@ export default async function WorkoutsPage() {
         <p className="mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted">
           Your exercise library is empty — seed it first, then build workouts from it.
         </p>
+      )}
+
+      {/* Above the library, because it is the only thing on this screen with someone waiting
+          on the other end. No new nav tab: six is the hard ceiling on a 375px phone. */}
+      {formVideos.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+            Form checks waiting
+            <span className="ml-2 rounded-full bg-brand/15 px-2 py-0.5 text-xs tabular-nums text-brand">
+              {formVideos.length}
+            </span>
+          </h2>
+          <div className="space-y-3">
+            {formVideos.map((v) => (
+              <FormVideoReview key={v.id} video={v} canReview />
+            ))}
+          </div>
+        </section>
       )}
 
       <section className="mt-6">

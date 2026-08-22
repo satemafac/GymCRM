@@ -159,16 +159,10 @@ export function ProfileForm({
           ]}
         />
 
-        <Pills
-          legend="How do you train with your coach?"
-          name="clientType"
-          defaultValue={profile?.clientType}
-          options={[
-            { value: 'in_person', label: 'In person' },
-            { value: 'virtual', label: 'Virtual' },
-            { value: 'hybrid', label: 'Hybrid' },
-          ]}
-        />
+        {/* "How do you train with your coach?" used to live here. It moved to the trainer's
+            client page: it now decides whether someone sees programming they would otherwise
+            pay for, and a question the client answers about themselves is not an access
+            control. A DB trigger enforces the same rule. */}
 
         <div>
           <Label htmlFor="goals">What are you working toward?</Label>

@@ -29,7 +29,6 @@ async function writeProfile(
     goals: formData.get('goals') || undefined,
     limitations: formData.get('limitations') || undefined,
     trainingFrequency: formData.get('trainingFrequency') || undefined,
-    clientType: formData.get('clientType') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   const d = parsed.data
@@ -52,7 +51,9 @@ async function writeProfile(
       goals: d.goals ?? null,
       limitations: d.limitations ?? null,
       training_frequency: d.trainingFrequency ?? null,
-      client_type: d.clientType ?? null,
+      // client_type is absent on purpose. It is trainer-owned now, and leaving it in this
+      // update would send `null` on every profile save — which the guard trigger rejects,
+      // breaking a save that has nothing to do with client type.
     })
     .eq('id', ctx.profileId)
   if (error) return { error: error.message }

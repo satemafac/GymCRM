@@ -86,10 +86,39 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
             required
           />
         </div>
+        {/* Only meaningful for one-off packages: subscription credits don't expire while
+            the client is paying, so a validity on a subscription would never fire. The
+            column has existed since Phase 1 with no input, so every package ever created
+            was saved with a null validity and nothing could expire. */}
+        {kind === 'package' && (
+          <div>
+            <Label htmlFor="pkg-validity">Expires after (days)</Label>
+            <Input
+              id="pkg-validity"
+              name="creditValidityDays"
+              type="number"
+              min="1"
+              max="3650"
+              placeholder="Uses your policy"
+              className="tabular-nums"
+            />
+          </div>
+        )}
         <div className="sm:col-span-2">
           <Label htmlFor="pkg-desc">Description (optional)</Label>
           <Input id="pkg-desc" name="description" />
         </div>
+        <label className="flex cursor-pointer items-start gap-2 sm:col-span-2">
+          <input
+            type="checkbox"
+            name="grantsProgramming"
+            className="mt-1 h-4 w-4 cursor-pointer accent-brand"
+          />
+          <span className="text-sm text-muted">
+            <span className="text-fg">Unlocks programming</span> — buying this switches an
+            in-person client to hybrid, so they get workouts. Never removes access.
+          </span>
+        </label>
         <div className="flex items-center gap-3 sm:col-span-2">
           <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
             Create package

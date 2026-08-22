@@ -293,6 +293,63 @@ export async function notifyCheckInSubmitted(params: {
   }
 }
 
+// A client sent a form-check video. Same shape as a check-in submission: the trainer's
+// half of an async loop only works if he learns it is waiting.
+export async function notifyFormVideoSubmitted(params: {
+  tenantId: string
+  clientId: string
+  assignmentId: string
+  exerciseName: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [clientName, people] = await Promise.all([
+      clientDisplayName(admin, params.clientId),
+      staff(admin, params.tenantId),
+    ])
+    if (people.length === 0) return
+
+    await pushInApp(
+      admin,
+      people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'form_video_submitted',
+        title: `${clientName} sent a form check`,
+        body: params.exerciseName,
+        link: `/dashboard/workouts/${params.assignmentId}`,
+      })),
+    )
+  } catch {
+    // ignore
+  }
+}
+
+// The trainer critiqued it. Through notifyTarget, so a dependent's feedback reaches the
+// guardian whose phone actually has the app on it.
+export async function notifyFormVideoReviewed(params: {
+  tenantId: string
+  clientId: string
+  assignmentId: string
+  exerciseName: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: await notifyTarget(admin, params.clientId),
+        type: 'form_video_reviewed',
+        title: 'Your trainer reviewed your form',
+        body: params.exerciseName,
+        link: `/dashboard/workouts/${params.assignmentId}`,
+      },
+    ])
+  } catch {
+    // ignore
+  }
+}
+
 // The trainer replied. Routed through notifyTarget so a dependent's reply lands on their
 // guardian's bell rather than an inbox nobody can open.
 export async function notifyCheckInReply(params: {

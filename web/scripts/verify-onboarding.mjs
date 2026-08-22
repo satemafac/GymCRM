@@ -37,6 +37,11 @@ async function run() {
     .single()
 
   // --- a client writes their own intake ------------------------------------
+  // client_type was in this payload until 2026-08-22 and is deliberately gone. It is no
+  // longer part of the intake: it decides whether someone sees programming that is sold
+  // separately, so the trainer owns it and a profiles trigger refuses the column to anyone
+  // else. Leaving it here would assert the escalation path rather than the intake.
+  // verify-gating.mjs covers the refusal.
   const { data: updated, error: updErr } = await client
     .from('profiles')
     .update({
@@ -47,13 +52,35 @@ async function run() {
       goals: 'Squat 225',
       limitations: 'None',
       training_frequency: '3-4x / week',
-      client_type: 'hybrid',
       onboarded_at: new Date().toISOString(),
     })
     .eq('id', cp.id)
-    .select('goals, client_type, onboarded_at')
+    .select('goals, onboarded_at')
   ok('client updates their own intake fields', !updErr && (updated ?? [])[0]?.goals === 'Squat 225')
   ok('client stamps their own onboarded_at', !!(updated ?? [])[0]?.onboarded_at)
+
+  // The whole intake write must not be collateral damage of the client_type guard: a client
+  // saving their goals with no interest in their type still has to succeed.
+  //
+  // Pick a value that differs from whatever they currently have — the guard fires on a
+  // CHANGE, so hardcoding 'hybrid' silently passed whenever the seed had already set it.
+  const { data: current } = await admin
+    .from('profiles')
+    .select('client_type')
+    .eq('id', cp.id)
+    .single()
+  const otherType = current.client_type === 'in_person' ? 'hybrid' : 'in_person'
+  const { error: withTypeErr } = await client
+    .from('profiles')
+    .update({ goals: 'Squat 235', client_type: otherType })
+    .eq('id', cp.id)
+  ok('a client naming client_type in an intake save is refused outright', !!withTypeErr)
+  const { data: unchanged } = await admin
+    .from('profiles')
+    .select('goals')
+    .eq('id', cp.id)
+    .single()
+  ok('...and the rest of that write is rolled back with it', unchanged.goals === 'Squat 225')
 
   // --- another client is off-limits ----------------------------------------
   await admin.from('profiles').delete().eq('full_name', 'VERIFY Onboard Other')

@@ -55,7 +55,10 @@ async function main() {
           { id: 'md', name: 'Frederick, MD', slug: 'frederick', timezone: 'America/New_York' },
           { id: 'va', name: 'Vienna, VA', slug: 'vienna', timezone: 'America/New_York' },
         ],
-        policies: { cancellation_window_hours: 24 },
+        // Both knobs the business screen edits. credit_validity_days is the trainer's
+        // stated policy: a one-off package is good for 90 days. waiver_text is deliberately
+        // left unset — a brand-new business genuinely has no waiver until someone writes one.
+        policies: { cancellation_window_hours: 24, credit_validity_days: 90 },
       },
       { onConflict: 'slug' },
     )

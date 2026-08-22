@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
-import { bookingRequestSchema, adjustCreditsSchema } from '@/lib/validators'
+import { bookingRequestSchema, adjustCreditsSchema, creditDeadlineSchema } from '@/lib/validators'
+import { endOfDayIso } from '@/lib/utils'
 import { notifyBookingRequest, notifyBookingDecision } from '@/lib/notifications'
 
 export type ActionState = { error?: string; ok?: string } | undefined
@@ -249,6 +250,41 @@ export async function markNoShow(_prev: ActionState, formData: FormData): Promis
 
 export async function completeBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
   return transition('complete_booking', formData, 'Session completed.')
+}
+
+// Push a client's credit deadline out, or lift it entirely.
+//
+// This exists because the trainer already does it by hand. A client who paid in October
+// resurfaced ten months later; he honoured two sessions as a one-off and told her the policy
+// had changed. That judgement call belongs with a human — the nightly sweep enforces the
+// default, and this is the override. An empty date means the balance stops expiring.
+export async function setCreditDeadline(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return { error: 'Only trainers can change expiry.' }
+
+  const parsed = creditDeadlineSchema.safeParse({
+    clientId: formData.get('clientId'),
+    until: formData.get('until') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  // End of the chosen day in the studio zone, not midnight UTC — see endOfDayIso.
+  const deadline = parsed.data.until ? endOfDayIso(parsed.data.until) : null
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('set_credit_deadline', {
+    _tenant: ctx.active.tenant_id,
+    _client: parsed.data.clientId,
+    _deadline: deadline,
+  })
+  if (error) return { error: friendly(error.message) }
+
+  revalidatePath('/dashboard')
+  revalidatePath('/dashboard/clients')
+  return { ok: deadline ? `Expires ${parsed.data.until}.` : 'Expiry lifted.' }
 }
 
 // Trainer manual credit adjustment (+/-). Staff-only; adjust_credits() re-checks the role.

@@ -62,9 +62,13 @@ pnpm verify:tags        # client tags: staff-only segmentation, tenant isolation
 pnpm verify:mass-email  # unsubscribe tokens, opt-outs a trainer cannot undo
 pnpm verify:programs    # public storefront: published-only, replay-safe purchases
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
+pnpm verify:waiver      # waiver: versioned re-prompt, append-only server-authored acceptances
+pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units
+pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
+pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 ```
 
-All eighteen suites are expected green (**344 assertions**) — `pnpm verify:all` runs the lot; the
+All twenty-two suites are expected green (**458 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
@@ -81,6 +85,15 @@ the client degraded *politely*: a rejected action is indistinguishable from a ne
 the offline outbox swallowed every set and told the client "saved on this phone — syncing…"
 forever. Nothing looked broken. `verify:actions` now catches that specific class statically;
 everything else about an action still needs a real POST on prod.
+
+**This project revokes default privileges, so a new table OR FUNCTION is unreachable until
+granted — `service_role` included.** `20260719000003` revokes default table privileges, and
+revoking a function from `public` drops the implicit grant every role inherits. On 2026-08-22
+both new credit RPCs were revoked from `public` and granted only to `authenticated`, which
+silently left the Stripe webhook and the cron unable to call them — subscription cancellation
+would have failed to start the credit-expiry clock in production while every other path
+looked fine. Name `service_role` explicitly in every new grant; copy the pattern from
+`20260815000001_client_tags.sql` (tables) and `20260822000002_credit_expiry.sql` (functions).
 
 **A suite that swaps in the service role proves nothing about RLS.** The 2026-08-14 review found
 `verify:renewal` asserting its read-back with the `admin` client while production ran the same query

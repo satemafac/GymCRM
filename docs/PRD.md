@@ -57,7 +57,7 @@ The client's ranked wants, referenced as #1–#6 across these docs: **#1** check
 *User story: client buys "12 sessions — $1,800" via Stripe; booking a session auto-deducts a credit; cancelling 25h ahead restores it; no-showing forfeits it. The trainer never touches a spreadsheet.*
 
 - Package products: N sessions for $X, purchasable via Stripe Checkout; also **recurring subscriptions** (auto-billing on a schedule, like his current $1,800 Square subscriptions).
-- **Credit ledger** (design cribbed from Everfit's ledger + Trainerize's cancellation window): batches with optional expiry, deduct-soonest-expiring-first, every movement audited (purchase, deduct, restore, forfeit, manual adjust).
+- **Credit ledger** (design cribbed from Everfit's ledger + Trainerize's cancellation window): every movement audited (purchase, deduct, restore, forfeit, expire, manual adjust). *Revised 2026-08-22:* this line used to specify "batches with optional expiry, deduct-soonest-expiring-first". That was never built and is now deliberately not the design — `credit_balances.balance` is a scalar, so there is no batch identity to sort. Expiry is **one deadline per client** (`credit_balances.expires_at`), which is how the trainer states the rule: while you are paying monthly nothing expires; when you are not, your whole balance has 90 days.
 - State machine: `book → deduct` · `timely cancel → restore` · `late cancel/no-show → forfeit (trainer can override)` — window length configurable per tenant.
 - Balance always visible to the client (home screen) and trainer (client profile).
 - Manual adjustments allowed (comp sessions, legacy credits imported from Acuity).
@@ -133,7 +133,7 @@ New collections (details to be added to [data-model.md](data-model.md) during Ph
 *(Updated 2026-07-06 after his follow-up drop: strategy PDF + My PT Hub/Vagaro screenshots — see [competitor-ux-notes.md](competitor-ux-notes.md).)*
 
 1. Cancellation window: 24 hours? Same for both locations?
-2. Package expiry: do credits expire? After how long?
+2. ~~Package expiry: do credits expire? After how long?~~ ✅ **Answered 2026-08-22 (voice memo):** one-off packages expire **90 days** after purchase; subscription credits don't expire while the membership is active, and a cancellation starts a fresh 90 days. Built and enforced — see `docs/build-phases.md`.
 3. Exercise library ✅ received (127 exercises, seeded) — confirm whether clients should see the shorthand names as-is (SA/SB/SL/KB) or expanded
 4. Onboarding fields: meeting said height/weight; the PDF adds gender/age/injury history/client type — confirm the merged list in §3.8
 5. Screenshots: My PT Hub ✅ received (client + trainer views); still wanted — **a screen recording of the My PT Hub client workout player** (the screen he praised wasn't captured — see [competitor-ux-notes.md](competitor-ux-notes.md) §6), the other trainer's app, and Acuity packages/subscriptions screens

@@ -9,6 +9,7 @@ import {
   subscriptionIdOf,
   currentPeriodEndOf,
 } from '@/lib/stripe-fulfill'
+import { creditDeadlineFrom, readPolicies } from '@/lib/policies'
 import { notifyPurchase, notifySubscriptionPaymentFailed } from '@/lib/notifications'
 
 // Stripe webhook receiver. Verifies signatures, then fulfills paid checkouts and
@@ -173,7 +174,7 @@ export async function POST(request: NextRequest) {
             : status === 'paused'
               ? 'paused'
               : 'canceled'
-      await admin
+      const { data: row } = await admin
         .from('subscriptions')
         .update({
           status: mapped,
@@ -181,6 +182,37 @@ export async function POST(request: NextRequest) {
           stripe_customer_id: sub.customer ? String(sub.customer) : null,
         })
         .eq('stripe_subscription_id', sub.id)
+        .select('tenant_id, client_id')
+        .maybeSingle()
+
+      // The subscription ended, so the credit clock starts. A FRESH window from today rather
+      // than from whenever each credit was granted: a two-year member should not lose
+      // everything the moment they stop paying, which is what a grant-dated clock would do.
+      //
+      // set_credit_deadline hard-sets rather than extends. A status change that leaves them
+      // active needs nothing here — the next grant clears the deadline through the normal
+      // path.
+      if (row && mapped === 'canceled') {
+        // A second, still-live plan means they are still paying; leave the deadline alone.
+        const { count: stillPaying } = await admin
+          .from('subscriptions')
+          .select('id', { count: 'exact', head: true })
+          .eq('tenant_id', row.tenant_id)
+          .eq('client_id', row.client_id)
+          .in('status', ['active', 'past_due', 'paused'])
+        if (!stillPaying) {
+          const { data: tenant } = await admin
+            .from('tenants')
+            .select('policies')
+            .eq('id', row.tenant_id)
+            .maybeSingle()
+          await admin.rpc('set_credit_deadline', {
+            _tenant: row.tenant_id,
+            _client: row.client_id,
+            _deadline: creditDeadlineFrom(new Date(), null, readPolicies(tenant?.policies)),
+          })
+        }
+      }
       break
     }
 

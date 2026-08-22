@@ -1,11 +1,20 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
+import { hasProgrammingAccess, type ClientTypeValue } from '@/lib/client-type'
 
 export type Membership = {
   tenant_id: string
   role: 'owner' | 'trainer' | 'client' | 'admin'
   status: string
-  tenants: { name: string; slug: string; branding: Record<string, unknown> } | null
+  tenants: {
+    name: string
+    slug: string
+    branding: Record<string, unknown>
+    /** The client waiver, if the trainer has written one. Empty/null = no waiver gate. */
+    waiver_text: string | null
+    /** Bumped by a DB trigger whenever the text changes, so an edit re-prompts everyone. */
+    waiver_version: number
+  } | null
 }
 
 export type SessionContext = {
@@ -18,6 +27,16 @@ export type SessionContext = {
   isCoach: boolean
   /** Null until the client has been through onboarding. Used to gate the flow. */
   onboardedAt: string | null
+  /** How the trainer says this client trains. Trainer-owned; a DB trigger enforces that. */
+  clientType: ClientTypeValue | null
+  /**
+   * Whether this person sees workouts and programming. Staff always do. One derived value so
+   * the nav, the routes and every page read the same thing rather than each re-deriving it.
+   *
+   * NOT the security boundary — RLS is. A client gated here still gets zero template rows
+   * from Postgres, which is what makes the upgrade sellable rather than a hidden tab.
+   */
+  hasProgramming: boolean
 }
 
 // Current signed-in user plus their tenant memberships and active tenant.
@@ -39,15 +58,18 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, onboarded_at')
+    .select('id, onboarded_at, client_type')
     .eq('auth_user_id', user.id)
     .maybeSingle()
   const profileId = (profile?.id as string | undefined) ?? user.id
   const onboardedAt = (profile?.onboarded_at as string | null | undefined) ?? null
+  const clientType = (profile?.client_type as ClientTypeValue | null | undefined) ?? null
 
   const { data } = await supabase
     .from('tenant_members')
-    .select('tenant_id, role, status, tenants(name, slug, branding)')
+    // The waiver columns ride along on the join the layout already needs, so gating on it
+    // costs no extra round trip — this function is on the critical path of every page.
+    .select('tenant_id, role, status, tenants(name, slug, branding, waiver_text, waiver_version)')
     .eq('user_id', profileId)
     .eq('status', 'active')
 
@@ -62,5 +84,7 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
     active,
     isCoach,
     onboardedAt,
+    clientType,
+    hasProgramming: isCoach || hasProgrammingAccess(clientType),
   }
 })

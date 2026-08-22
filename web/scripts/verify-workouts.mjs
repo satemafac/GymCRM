@@ -67,11 +67,18 @@ async function run() {
     .insert({ tenant_id: tenantId, name: 'VERIFY Forged' })
   ok('client CANNOT create a template', !!clientTplErr)
 
+  // Changed 2026-08-22. This used to assert the client COULD read any template, on the
+  // reasoning that they need the prescription. They do — but only for templates actually
+  // assigned to them, and the old `is_tenant_member` policy handed every client the trainer's
+  // whole library: other clients' prescriptions, drafts, and programmes he sells. Nothing was
+  // assigned yet at this point in the script, so the assertion was pinning the leak in place.
+  // See 20260822000003 and verify-gating.mjs; the positive case is re-asserted after the
+  // assignment exists, below.
   const { data: clientReadsTpl } = await client
     .from('workout_templates')
     .select('id')
     .eq('id', tpl.id)
-  ok('client CAN read the template (needs the prescription)', (clientReadsTpl ?? []).length === 1)
+  ok('client CANNOT read a template nobody assigned them', (clientReadsTpl ?? []).length === 0)
 
   // Seed the library if this is a fresh database. The suite must not depend on someone
   // having clicked "seed" in the UI first — it's idempotent, so calling it always is safe.
@@ -110,6 +117,18 @@ async function run() {
     .select('id')
     .single()
   ok('trainer assigns the workout to a client', !asgErr && !!assignment)
+
+  // The positive half of the pair above: assignment is what unlocks the prescription.
+  const { data: tplAfterAssign } = await client
+    .from('workout_templates')
+    .select('id')
+    .eq('id', tpl.id)
+  ok('...and NOW the client can read that template', (tplAfterAssign ?? []).length === 1)
+  const { data: itemsAfterAssign } = await client
+    .from('workout_template_items')
+    .select('id')
+    .eq('template_id', tpl.id)
+  ok('...and its prescribed items', (itemsAfterAssign ?? []).length === 1)
 
   const { error: clientAsgErr } = await client.from('workout_assignments').insert({
     tenant_id: tenantId,

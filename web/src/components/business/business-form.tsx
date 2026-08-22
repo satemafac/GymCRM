@@ -1,11 +1,29 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { updateBusiness, type ActionState } from '@/app/actions/tenant'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
 
-export function BusinessForm({ name, bio }: { name: string; bio: string | null }) {
+export function BusinessForm({
+  name,
+  bio,
+  waiverText,
+  waiverDraft,
+  waiverVersion,
+  acceptedCount,
+  clientCount,
+}: {
+  name: string
+  bio: string | null
+  waiverText: string | null
+  /** Offered when no waiver exists yet, so the trainer edits a draft rather than a blank box. */
+  waiverDraft: string
+  waiverVersion: number
+  acceptedCount: number
+  clientCount: number
+}) {
   const [state, action] = useActionState<ActionState, FormData>(updateBusiness, undefined)
+  const [waiver, setWaiver] = useState(waiverText ?? '')
 
   return (
     <form action={action} className="space-y-5">
@@ -26,6 +44,45 @@ export function BusinessForm({ name, bio }: { name: string; bio: string | null }
           className="w-full rounded-lg border border-border bg-elevated px-3 py-2 text-base text-fg placeholder:text-subtle outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand"
         />
         <p className="mt-1 text-xs text-subtle">Shown to your clients. A sentence or two is plenty.</p>
+      </div>
+
+      <div className="border-t border-border pt-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <Label htmlFor="waiverText">Client waiver</Label>
+          {/* Keyed off the TEXT, not the version: the version is monotonic, so a trainer who
+              clears their waiver would otherwise still see "v3 · 0 of 1 agreed" against an
+              empty box. */}
+          {waiverText?.trim() && (
+            <span className="text-xs tabular-nums text-subtle">
+              v{waiverVersion} · {acceptedCount} of {clientCount} agreed
+            </span>
+          )}
+        </div>
+        <textarea
+          id="waiverText"
+          name="waiverText"
+          rows={12}
+          maxLength={20000}
+          value={waiver}
+          onChange={(e) => setWaiver(e.target.value)}
+          placeholder="Leave blank and clients won't be asked to agree to anything."
+          className="w-full rounded-lg border border-border bg-elevated px-3 py-2 font-mono text-sm leading-relaxed text-fg placeholder:text-subtle outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand"
+        />
+        {waiver.trim() === '' && (
+          <button
+            type="button"
+            onClick={() => setWaiver(waiverDraft)}
+            className="mt-2 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-fg"
+          >
+            Start from a draft
+          </button>
+        )}
+        <p className="mt-2 text-xs text-subtle">
+          Every client agrees to this once before they can use the app.{' '}
+          <strong className="font-medium text-muted">Editing it re-asks everyone</strong> — that
+          is deliberate, so amended terms are actually agreed to. The draft is a starting point,
+          not legal advice; have it reviewed before you rely on it.
+        </p>
       </div>
 
       <FieldError message={state?.error} />

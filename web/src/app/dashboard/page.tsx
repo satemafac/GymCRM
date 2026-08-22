@@ -7,7 +7,7 @@ import { getPurchasedPrograms } from '@/lib/program-data'
 import { MyPrograms } from '@/components/programs/my-programs'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { createClient } from '@/lib/supabase/server'
-import { formatDateTime } from '@/lib/utils'
+import { daysUntil, formatDateTime, formatDay } from '@/lib/utils'
 import {
   getClientBalance,
   getClientBookings,
@@ -150,7 +150,7 @@ async function ClientView({
   const purchased = await getPurchasedPrograms(supabase, activeId)
 
   const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
-  const [balance, { upcoming, past }, { slots, configured }, allPackages, subscriptions] =
+  const [{ balance, expiresAt }, { upcoming, past }, { slots, configured }, allPackages, subscriptions] =
     await Promise.all([
       getClientBalance(supabase, tenantId, activeId),
       getClientBookings(supabase, activeId),
@@ -162,6 +162,9 @@ async function ClientView({
   const paymentsEnabled = isStripeConfigured()
   // Credits held against not-yet-approved requests (restored if the trainer declines).
   const pendingCount = upcoming.filter((b) => b.status === 'requested').length
+  // One reading, used four times below. Zero or negative means the deadline has passed and
+  // tonight's sweep has not run yet.
+  const expiryDays = expiresAt ? daysUntil(expiresAt) : 0
 
   return (
     <>
@@ -236,6 +239,32 @@ async function ClientView({
         {balance <= 0 && pendingCount === 0 && (
           <p className="mt-2 text-sm text-muted">
             You&apos;re out of session credits. Buy a package below or ask your trainer.
+          </p>
+        )}
+        {/* Only shown when there is actually something to lose. A deadline printed against a
+            zero balance is noise, and the whole point of surfacing it is that nobody should
+            discover their sessions expired after the fact.
+
+            The past-deadline branch is not dead code: the sweep runs nightly, so there is a
+            window of up to a day where the date has passed and the credits are still there.
+            Without it this said "-1 days left". */}
+        {balance > 0 && expiresAt && (
+          <p
+            className={`mt-2 text-sm ${expiryDays <= 14 ? 'text-warning' : 'text-muted'}`}
+          >
+            {expiryDays <= 0 ? (
+              <>
+                {balance === 1 ? 'This session' : 'These sessions'} expired on{' '}
+                <span className="tabular-nums">{formatDay(expiresAt)}</span> — ask your trainer.
+              </>
+            ) : (
+              <>
+                Use {balance === 1 ? 'it' : 'them'} by{' '}
+                <span className="tabular-nums">{formatDay(expiresAt)}</span> —{' '}
+                <span className="tabular-nums">{expiryDays}</span>{' '}
+                {expiryDays === 1 ? 'day' : 'days'} left.
+              </>
+            )}
           </p>
         )}
       </section>

@@ -64,6 +64,10 @@ export const tenants = pgTable('tenants', {
   slug: text('slug').notNull().unique(),
   // Short "about your coach" blurb, editable on the business-profile screen.
   bio: text('bio'),
+  // The client waiver. waiverVersion is DERIVED by a trigger when the text changes — never
+  // written by app code, so an edited waiver always re-prompts everyone.
+  waiverText: text('waiver_text'),
+  waiverVersion: integer('waiver_version').notNull().default(0),
   branding: jsonb('branding').notNull().default({ theme: 'dark' }),
   locations: jsonb('locations').notNull().default([]),
   policies: jsonb('policies').notNull().default({}),
@@ -244,6 +248,9 @@ export const packages = pgTable(
     currency: text('currency').notNull().default('usd'),
     interval: text('interval'),
     creditValidityDays: integer('credit_validity_days'),
+    // Paying for this promotes an in_person buyer to hybrid — the self-serve half of the
+    // upgrade the trainer can also do by hand on the roster (20260822000003).
+    grantsProgramming: boolean('grants_programming').notNull().default(false),
     stripeProductId: text('stripe_product_id'),
     stripePriceId: text('stripe_price_id'),
     isActive: boolean('is_active').notNull().default(true),
@@ -342,6 +349,9 @@ export const creditBalances = pgTable(
       .notNull()
       .references(() => profiles.id, { onDelete: 'cascade' }),
     balance: integer('balance').notNull().default(0),
+    // When the whole live balance expires; null = never (active subscription, or nobody has
+    // set one). One deadline per client rather than per batch — see 20260822000002.
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -517,6 +527,9 @@ export const workoutAssignments = pgTable(
     templateId: uuid('template_id').references(() => workoutTemplates.id, {
       onDelete: 'set null',
     }),
+    // Set when the assignment came from a purchased program, so a buyer's workouts are
+    // distinguishable from anything else their trainer assigned (20260816000007).
+    programId: uuid('program_id').references(() => programs.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     scheduledOn: date('scheduled_on'),
     status: workoutStatus('status').notNull().default('assigned'),
@@ -868,3 +881,21 @@ export const programPurchases = pgTable(
 
 export type Program = typeof programs.$inferSelect
 export type ProgramPurchase = typeof programPurchases.$inferSelect
+
+// Waiver acceptances. Append-only and server-authored: there are no insert/update/delete
+// policies at all, and accept_waiver() is the only way a row gets here — a signature you can
+// edit is not a signature. The version is read from the tenant at accept time, so a client
+// cannot claim to have agreed to terms they never saw.
+export const waiverAcceptances = pgTable(
+  'waiver_acceptances',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    waiverVersion: integer('waiver_version').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('waiver_acceptances_client_idx').on(t.tenantId, t.clientId, t.waiverVersion)],
+)
+
+export type WaiverAcceptance = typeof waiverAcceptances.$inferSelect

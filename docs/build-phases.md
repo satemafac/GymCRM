@@ -94,6 +94,121 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
 - ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
   the Business profile screen: collected, sessions delivered, credits owed, by month.
 
+## Phase 3.5 — The 2026-08-21 voice memo (four asks from the trainer)
+
+Four things he raised in one message, three of which turned out to be already half-built in
+the schema and dead in the app. Prompted by a live incident: a client who paid for four
+sessions in **October 2025** resurfaced ten months later asking him to honour the two she
+never used. He honoured them once and told her the policy had changed — but the policy was
+not written down anywhere, and the app had no way to enforce it or to make the exception.
+
+- ✅ **Client waiver + 90-day credit expiry — shipped 2026-08-22.** There was **no waiver
+  anywhere in the app** — no text, no acceptance, no signature. Now: per-tenant text edited
+  on the Business screen, versioned by a **trigger** so an edit re-prompts every client and
+  cannot be made not to, and acceptances recorded in an **append-only, server-authored**
+  `waiver_acceptances` (no write policies at all; `accept_waiver()` is the only door, taking
+  the version and the clock from the database). Deliberately **not backfilled** — the
+  opposite call from `onboarded_at`, because recording a signature nobody gave is the one
+  thing a waiver must not do. The gate sits beside the onboarding redirect in the dashboard
+  layout, and the editor offers a draft rather than a blank box.
+
+  The expiry rails had existed since Phase 1 and had **never been driven**:
+  `packages.credit_validity_days` was written by the package action but no form rendered it
+  and nothing read it, `grant_credits` took an `_expires_at` that both fulfilment paths
+  hardcoded to `null`, and `renewal-data.ts` said so in a comment while reading a column
+  nothing ever set. Now wired end to end: purchases stamp a deadline, an active subscription
+  clears it, cancellation starts a **fresh 90 days from that date** (not back-dated to each
+  grant — a two-year member shouldn't lose everything the day they stop paying), and a
+  nightly `/api/cron/expire-credits` sweep forfeits through `_apply_credit` so every expiry
+  is an audited `expire` ledger row rather than a silent decrement. The client sees "Use them
+  by Aug 31 — 9 days left"; the trainer sees it on the roster and can extend or waive it in
+  one tap, which is the honour-it-once case the incident actually needed.
+
+  **One deadline per client, not per batch** — a deliberate departure from PRD §60, which
+  specified expiring batches with deduct-soonest-first. That was never implemented and could
+  not be: `credit_balances.balance` is a scalar, so there is no batch identity to sort. One
+  deadline is also how the trainer states the rule, in one sentence. PRD updated rather than
+  left claiming batches.
+
+  **Two grant bugs the suites caught that review would not have.** This project revokes
+  default privileges, so a new table *and every new function* is unreachable until granted —
+  including for `service_role`. Revoking `expire_credits` and `set_credit_deadline` from
+  `public` silently removed the server identity's implicit grant, which would have made
+  **subscription cancellation quietly fail to start the credit clock** in production while
+  every other path looked fine. Verified by `pnpm verify:waiver` (18), `pnpm verify:expiry`
+  (27 DB + 18 pure date/policy units, including the DST cases — end of "Nov 19" in
+  America/New_York is 04:59:59Z on the 20th, and parsing the bare date would have swept a
+  client's sessions a day early).
+
+- ✅ **Client type is real, and it gates programming — shipped 2026-08-22.**
+  `client_type ('in_person','virtual','hybrid')` had been on `profiles` since Phase 0 and was
+  decorative the whole time: the CLIENT picked it in onboarding ("How do you train with your
+  coach?"), the trainer could only read it back as a chip, and nothing branched on it. It is
+  now trainer-owned — the control moved to the roster, and a `profiles` trigger refuses the
+  column to anyone who isn't staff, because `profiles_update_self` lets a client write any
+  column on their own row and moving a form field is not an access control.
+
+  **Hiding the tab would not have been a gate.** `workout_templates_select` and
+  `workout_template_items_select` were `is_tenant_member(tenant_id)`, so every client of the
+  tenant could read **every template the trainer had ever written** — other clients'
+  prescriptions, drafts, and the programmes he sells. A pre-existing leak this ask happened to
+  expose, and the thing that had to close for the upgrade to be sellable at all. Both are now
+  narrowed to staff, or "something assigned to you points at this template". `verify:workouts`
+  had an assertion pinning the leak in place ("client CAN read the template") and is corrected
+  with both halves of the real rule.
+
+  In-person clients keep Sessions, Check-ins and Activity; the Workouts tab disappears, the
+  list redirects and a direct assignment URL 404s because RLS returns no row. Two deliberate
+  exceptions: a **null** type keeps access (every existing client has one, and storefront
+  buyers are provisioned with none — failing closed would strip access from people who already
+  had it), and an assignment with a `program_id` is always visible, because buying a programme
+  is a permanent claim on reading it. `exercises` is deliberately NOT narrowed: a name, a
+  category and a muscle map are a catalogue, not the trainer's work.
+
+  The upgrade is sellable **both ways**, as he asked: the trainer flips the type by hand on
+  the roster, and a package flagged `grants_programming` promotes `in_person → hybrid` when
+  Stripe confirms payment. It promotes only — a lapsed card should not silently take away
+  someone's workouts. The promotion runs before the session-count early return, because an
+  access-only product can legitimately sell zero sessions. Verified by `pnpm verify:gating`
+  (21), including that a client cannot escalate themselves and that an intake save naming
+  `client_type` is rejected whole rather than partially applied.
+
+- ✅ **Form-check videos — shipped 2026-08-22.** His third ask: *"a way to where it gives
+  people that do virtual training an option to send videos of their exercises so I can
+  critique and send feedback back to them."* Attached to the **exercise inside a workout**,
+  not to a chat thread — "your knee caves on rep 3" is about a movement, and a video hung off
+  a whole session makes the trainer guess which lift it was. The client films a set from the
+  player, the trainer gets a **Form checks waiting** queue on the Workouts screen (no seventh
+  tab — six is the ceiling) and replies in text; both directions notify through the existing
+  `pushInApp` chokepoint, so web push, the bell icon and guardian re-addressing came free.
+
+  **The app's first browser-direct upload, and it had to be.** Both existing uploaders post a
+  `File` through a server action, capped at 3 MB by `next.config.ts` under Vercel's 4.5 MB
+  request ceiling — a couple of seconds of phone video clears that. The server now mints a
+  signed upload token deciding *where* the object goes (path built from the session, never
+  from the browser) and the browser PUTs the bytes at storage itself, through
+  `lib/supabase/client.ts`, which had existed since Phase 0 and was imported by nothing.
+
+  **Deliberately not built:** voice notes (no `MediaRecorder` anywhere yet, and My PT Hub's
+  voice notes recording as 0 seconds is the category's cautionary tale — prove the video path
+  first); offline video (the outbox stores JSON and replays through server actions, so it
+  cannot carry a 100 MB blob — with no signal the button says so rather than lying "saved,
+  syncing…", which is exactly the failure mode this codebase already shipped once); and an
+  auto-purge, because silently deleting a client's coaching history is a decision for
+  Terrence, not a default. Retention is on the go-live list instead.
+
+  A hole the suite found and closed: a row-level policy can say *who* may update, not *which
+  columns*, so the client's own update policy let them set `status = 'reviewed'` and write a
+  `trainer_note` — clearing their video out of the queue unread with fabricated coaching on
+  it. Guarded by a trigger, the same shape as `profiles_guard_client_type`. Verified by
+  `pnpm verify:form-videos` (23), including same-tenant cross-client leakage, the
+  foreign-tenant namespace case, and that a trainer can delete neither the row nor the object.
+
+  **Walked end to end locally**, which is the only thing that proves a browser-direct upload
+  works: real file → signed token → object in the bucket at the right path → row confirmed →
+  trainer notified → signed playback serving the exact bytes → feedback → client notified →
+  queue cleared.
+
 ## Phase 4 — Later / post-launch
 
 - Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins

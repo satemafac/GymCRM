@@ -55,6 +55,36 @@ export function formatDateTime(iso: string, timeZone: string = STUDIO_TIME_ZONE)
   }).format(new Date(iso))
 }
 
+// Date only, e.g. "Nov 19". Same pinned-zone reasoning as formatDateTime: an expiry
+// rendered in Vercel's UTC can read as the wrong day either side of midnight.
+export function formatDay(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone }).format(
+    new Date(iso),
+  )
+}
+
+/** Whole days from now until `iso`, rounded up. Negative once it's past. */
+export function daysUntil(iso: string, nowMs: number = Date.now()): number {
+  return Math.ceil((new Date(iso).getTime() - nowMs) / 86400_000)
+}
+
+// A yyyy-mm-dd date turned into the LAST instant of that day in the studio zone.
+//
+// "Expires Nov 19" has to mean the client still has all of the 19th. Parsing the bare date
+// gives midnight UTC, which in America/New_York is 7pm on the 18th — the sweep would take
+// their sessions a day early, and in the client's own timezone it would look like a bug.
+// Derive the zone's offset for that specific date so DST is handled rather than assumed.
+export function endOfDayIso(ymd: string, timeZone: string = STUDIO_TIME_ZONE): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const utcGuess = Date.UTC(y, m - 1, d, 23, 59, 59, 999)
+  // What wall-clock time does the zone show for that UTC instant? The gap is its offset.
+  const asZoned = new Date(
+    new Date(utcGuess).toLocaleString('en-US', { timeZone }),
+  ).getTime()
+  const asUtc = new Date(new Date(utcGuess).toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
+  return new Date(utcGuess + (asUtc - asZoned)).toISOString()
+}
+
 // Cents → currency string, e.g. 12000 → "$120.00".
 export function formatMoney(cents: number, currency = 'usd'): string {
   return new Intl.NumberFormat('en-US', {

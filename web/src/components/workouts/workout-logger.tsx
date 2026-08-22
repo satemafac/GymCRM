@@ -9,6 +9,7 @@ import { kgToLb, lbToKg } from '@/lib/units'
 import { STUDIO_TIME_ZONE } from '@/lib/utils'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
 import { RestTimer } from '@/components/workouts/rest-timer'
+import { FormVideoUpload } from '@/components/workouts/form-video-upload'
 
 // How long to wait before re-attempting a stuck outbox. Long enough not to hammer a dead
 // connection, short enough that a set is on the server before the client leaves the gym.
@@ -147,6 +148,7 @@ export function WorkoutLogger({
   lastSessions,
   readOnly = false,
   clientId,
+  canSendFormVideo = false,
 }: {
   assignmentId: string
   items: TemplateItemRow[]
@@ -156,6 +158,8 @@ export function WorkoutLogger({
   readOnly?: boolean
   /** Whose workout this is, so the exercise link charts the right person's history. */
   clientId?: string
+  /** Offer a form-check video per exercise. The person doing the work, not the trainer. */
+  canSendFormVideo?: boolean
 }) {
   const [cells, setCells] = useState<Cells>(() => buildInitial(items, logged))
   const online = useOnline()
@@ -503,6 +507,17 @@ export function WorkoutLogger({
           </ul>
 
           {item.notes && <p className="mt-3 text-xs text-muted">{item.notes}</p>}
+
+          {/* Per exercise, not per workout: "your knee caves on rep 3" is feedback about a
+              movement, and a single video attached to the whole session would make the
+              trainer guess which lift it was. */}
+          {canSendFormVideo && (
+            <FormVideoUpload
+              assignmentId={assignmentId}
+              templateItemId={item.id}
+              exerciseName={item.exerciseName}
+            />
+          )}
         </section>
       ))}
 

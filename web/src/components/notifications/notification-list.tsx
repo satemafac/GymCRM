@@ -10,6 +10,7 @@ import {
   ClipboardDocumentListIcon,
   CreditCardIcon,
   ExclamationTriangleIcon,
+  VideoCameraIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { clearNotifications, markNotificationsRead } from '@/app/actions/notifications'
@@ -40,6 +41,7 @@ function iconFor(type: string) {
   if (type === 'subscription_payment_failed') return ExclamationTriangleIcon
   if (type.startsWith('booking')) return CalendarDaysIcon
   if (type.startsWith('check_in')) return ClipboardDocumentListIcon
+  if (type.startsWith('form_video')) return VideoCameraIcon
   if (type.startsWith('subscription') || type.startsWith('package') || type.startsWith('credits'))
     return CreditCardIcon
   return BellIcon

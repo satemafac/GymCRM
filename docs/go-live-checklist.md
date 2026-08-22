@@ -48,6 +48,25 @@ From the 2026-08-21 voice memo. All four are pre-launch, and the first two are l
 | 2b.4 | Sellable programming upgrade | `packages.grants_programming` checkbox on a package. **Needs a price and a name from him** if he wants the self-serve route; otherwise he just flips the type by hand. |
 | 2b.5 | Form-check videos | Built + `verify:form-videos` (23), walked end to end locally including a real upload and playback. **Two open decisions below (1.10, 1.11), and one device check (3.4).** |
 
+**Deployed to production 2026-08-22.** Migrations `20260822000001-4` applied and verified by
+schema dump, not by the CLI message — `db push` printed its usual pg-delta certificate error
+and "Finished" regardless. Confirmed live from outside: `/login` 200, `/waiver` redirects when
+signed out, both cron routes fail closed with 401, `CRON_SECRET` present in the Vercel
+production env, and the `form-videos` bucket exists with a 100 MB cap and the three video mime
+types.
+
+**Not yet walked signed-in on production** — that needs Terrence's own login, and by this
+repo's own hard-won rule it is the half that actually proves anything:
+
+1. Write the waiver on Business profile → sign in as a client → the gate appears → agree
+2. Edit the waiver text → the same client is asked again (version bump)
+3. Set a client to **In person** → their Workouts tab disappears, and a direct
+   `/dashboard/workouts/<id>` URL 404s
+4. Buy a package on test keys → "Use them by …" appears with the right date
+5. Send a form check from a real phone over cellular (§3.4) → it reaches the trainer's queue
+6. Check **Settings → Cron Jobs** in the Vercel dashboard shows three entries, including
+   `/api/cron/expire-credits` — the CLI cannot read this back
+
 ## 3. Verification that needs a device or elapsed time
 
 Everything else is covered by the automated suites; these three genuinely cannot be:

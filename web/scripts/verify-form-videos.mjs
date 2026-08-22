@@ -206,6 +206,21 @@ async function run() {
     .select('id')
   ok('a trainer CANNOT delete a video the client submitted', (staffDelete ?? []).length === 0)
 
+  // A trainer cannot remove the FILE either, not just the row. Checked before the client's
+  // own delete, while the object is still there to fail against.
+  await bucket(trainer).remove([myPath])
+  const { data: survived } = await bucket(admin).download(myPath)
+  ok('a trainer cannot delete the object either', !!survived)
+
+  // What deleteFormVideo does, in its order: object first, row only once that succeeded.
+  // The ordering is the fix — deleting the row first meant a failed removal left an
+  // unreachable file while the client had been told it was gone.
+  const { error: objErr } = await bucket(client).remove([myPath])
+  ok('the client CAN remove their own object', !objErr)
+
+  const { data: goneObj } = await bucket(admin).download(myPath)
+  ok('...and the FILE is actually gone, not just hidden', !goneObj)
+
   const { data: ownDelete } = await client
     .from('form_videos')
     .delete()
@@ -213,9 +228,8 @@ async function run() {
     .select('id')
   ok('the client CAN withdraw their own video', (ownDelete ?? []).length === 1)
 
-  const { error: staffObjDelete } = await bucket(trainer).remove([myPath])
-  const { data: stillThere } = await bucket(admin).download(myPath)
-  ok('...and a trainer cannot delete the object either', !staffObjDelete && !!stillThere)
+  const { data: goneRow } = await client.from('form_videos').select('id').eq('id', created.id)
+  ok('...leaving no record behind', (goneRow ?? []).length === 0)
 
   await admin.from('form_videos').delete().eq('tenant_id', tenantId)
   await admin.from('workout_assignments').delete().like('title', 'FV %')

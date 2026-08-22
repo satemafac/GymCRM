@@ -161,23 +161,52 @@ export async function reviewFormVideo(
   return { ok: 'Sent.' }
 }
 
-// A client withdraws a video of their own body. The object goes too — a "deleted" video
-// still sitting in a bucket is not deleted. The row first: if the object delete fails, the
-// app must already have stopped showing it.
+// A client withdraws a video of their own body.
+//
+// OBJECT FIRST, then the row — the opposite of what this did originally, and the reordering
+// is the whole point. Deleting the row first meant that if the storage removal then failed,
+// the only pointer to the file was already gone: an unreachable object nobody could ever
+// find again, while the client had been told it was removed. For a video of someone's own
+// body that is not a storage-cost bug, it is a promise quietly broken.
+//
+// So: fail loudly and leave the record alone. A client who is told "couldn't remove it" and
+// still sees the video can try again, which is strictly better than a clean-looking UI over
+// a file that is still there.
+//
+// The storage policy is also the authorisation gate here: form_videos_delete on
+// storage.objects requires manages_client() on the path's client segment, so a trainer
+// reaching this (they can READ the row) is refused by the remove and never gets to the
+// delete below.
 export async function deleteFormVideo(id: string): Promise<{ error?: string; ok?: boolean }> {
   const ctx = await getSessionContext()
   if (!ctx?.active) return { error: 'Sign in first.' }
 
   const supabase = await createClient()
-  const { data, error } = await supabase
+  const { data: row } = await supabase
+    .from('form_videos')
+    .select('storage_path, assignment_id')
+    .eq('id', id)
+    .maybeSingle()
+  if (!row) return { error: 'That video is not yours to remove.' }
+
+  const path = row.storage_path as string
+  const { error: rmErr } = await supabase.storage.from(FORM_VIDEO_BUCKET).remove([path])
+  if (rmErr) {
+    // Logged with the path because the row still exists and can be retried — but if this
+    // ever starts happening, the path is what makes it diagnosable.
+    console.error(`[form-videos] could not remove ${path}: ${rmErr.message}`)
+    return { error: "Couldn't remove the video file. Try again in a moment." }
+  }
+
+  const { data: deleted, error } = await supabase
     .from('form_videos')
     .delete()
     .eq('id', id)
-    .select('storage_path, assignment_id')
+    .select('id')
   if (error) return { error: error.message }
-  if (!data || data.length === 0) return { error: 'That video is not yours to remove.' }
+  if (!deleted || deleted.length === 0) return { error: 'That video is not yours to remove.' }
 
-  await supabase.storage.from(FORM_VIDEO_BUCKET).remove([data[0].storage_path as string])
-  revalidatePath(`/dashboard/workouts/${data[0].assignment_id}`)
+  revalidatePath(`/dashboard/workouts/${row.assignment_id}`)
+  revalidatePath('/dashboard/workouts')
   return { ok: true }
 }

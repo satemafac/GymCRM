@@ -85,14 +85,23 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
-- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`), **currently PUBLISHED and
-  buyable**, with Lower body / Upper body / Core attached, plus two test-mode sales: one to
-  `john@mail.com` (revoked, account removed) and one to `anustalanic+3@gmail.com`, which is a
-  real working client account with three assigned workouts.
+- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`), **unpublished 2026-08-22 —
+  the storefront now returns 404 to the public**. Lower body / Upper body / Core attached,
+  plus two test-mode sales: one to `john@mail.com` (revoked, account removed) and one to
+  `anustalanic+3@gmail.com`, which is a real working client account with three assigned
+  workouts.
 
   Created 2026-08-16 to prove the whole funnel with a real Stripe payment and a real inbox.
-  **Unpublish it before Terrence's own products go live**, or a placeholder programme is on
-  sale next to them.
+  It had still been live and buyable until now; that mattered because it would have become a
+  real charge the moment Stripe live keys land (§1.9). Verified by the public URL rather than
+  by the toggle: `public_program()` filters on `is_published`, so a 404 means the flag really
+  moved in the database and not just in the UI.
+
+  **The buyer keeps it, deliberately.** `programs_purchased_select` reads a purchased
+  programme whether or not it is published — buying it is a permanent claim. Unpublishing
+  removes it from sale, not from the people who paid; confirmed live, the test buyer still
+  opens all three workouts. Re-publishing is one tap on the Live/Draft toggle if the funnel
+  ever needs re-proving.
 
   It cannot be deleted through the app, by design: `program_purchases.program_id` is
   `on delete restrict`, so a sold program outlives the trainer's ability to remove it — a

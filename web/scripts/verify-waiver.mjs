@@ -12,6 +12,7 @@
 // service role. A previous suite in this repo passed by reading back with admin over a
 // feature that could never work for a real user.
 import { createClient } from '@supabase/supabase-js'
+import { readFileSync } from 'node:fs'
 
 const URL = 'http://127.0.0.1:54321'
 const ANON =
@@ -29,7 +30,32 @@ const ok = (l, c) => {
   console.log(`${c ? 'PASS' : 'FAIL'}  ${l}`)
 }
 
+// The draft's SHAPE, not its wording. /waiver renders the trainer's text with
+// `whitespace-pre-wrap`, so every newline in the template becomes a hard line break on the
+// page — the draft originally shipped wrapped at ~90 characters for source readability and
+// came out with ragged mid-sentence breaks on a phone. A heading gets its own line; a
+// paragraph must be one line and wrap in the browser.
+function checkTemplateShape() {
+  // import.meta.dirname, not new URL(): this file shadows the global URL with its own
+  // Supabase constant, so `new URL(...)` throws here.
+  const src = readFileSync(`${import.meta.dirname}/../src/lib/waiver-template.ts`, 'utf8')
+  const body = src.slice(
+    src.indexOf('WAIVER_TEMPLATE = `') + 'WAIVER_TEMPLATE = `'.length,
+    src.indexOf('`', src.indexOf('WAIVER_TEMPLATE = `') + 'WAIVER_TEMPLATE = `'.length),
+  )
+  const blocks = body.split('\n\n').filter((b) => b.trim())
+  ok('the draft waiver has paragraphs to render', blocks.length >= 5)
+  const overWrapped = blocks.filter((b) => b.trim().split('\n').length > 2)
+  ok(
+    'no draft paragraph is hard-wrapped (pre-wrap would freeze the breaks in)',
+    overWrapped.length === 0,
+  )
+  ok('the draft states the 90-day rule the trainer asked for', /90 days/.test(body))
+}
+
 async function run() {
+  checkTemplateShape()
+
   const client = mk(),
     trainer = mk()
   await client.auth.signInWithPassword({ email: 'client@untapped.dev', password: 'devpassword123' })

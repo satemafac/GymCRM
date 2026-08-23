@@ -68,7 +68,7 @@ pnpm verify:gating      # client type: trainer-only, in-person sees zero templat
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 ```
 
-All twenty-two suites are expected green (**461 assertions**) — `pnpm verify:all` runs the lot; the
+All twenty-two suites are expected green (**464 assertions**) — `pnpm verify:all` runs the lot; the
 DB-backed ones need Docker + `pnpm db:start`.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is

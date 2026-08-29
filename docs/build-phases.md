@@ -209,6 +209,26 @@ not written down anywhere, and the app had no way to enforce it or to make the e
   trainer notified → signed playback serving the exact bytes → feedback → client notified →
   queue cleared.
 
+- ✅ **Credit history — shipped 2026-08-29.** Not one of the four asks; it surfaced while
+  driving the expiry feature on production. Every credit movement has been written to
+  `credit_ledger` since Phase 1 — purchase, deduct, restore, forfeit, expire, adjust, each
+  with a `balance_after` snapshot — and **nothing had ever read it**. Verifying the sweep
+  meant dumping the database, because no screen in the app could show what happened to a
+  balance.
+
+  That is precisely the gap behind the incident that prompted the expiry work: a client
+  saying "I paid for four in October", and no way to answer her except memory. Now on the
+  trainer's client page (under the intake, where a queried balance gets answered) and on the
+  client's own Sessions screen ("Where my sessions went"), so the dispute is prevented as
+  well as settled. Collapsed by default — a reference, not something either side needs in
+  their face every visit.
+
+  Engine vocabulary is translated: `booking_deduct` reads "Session booked", `expire` reads
+  "Expired". Forfeits are **zero-amount markers** — the credit went at booking time and the
+  forfeit is the decision not to return it — so those rows say "forfeited" rather than "+0".
+  `verify:expiry` grew to 33 with the boundary the reader creates: a client reads their own
+  history and not another's, and cannot write themselves credits.
+
 ## Phase 4 — Later / post-launch
 
 - Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins

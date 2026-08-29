@@ -256,6 +256,75 @@ async function run() {
     .then((r) => ({ error: r.error ?? ((r.data?.length ?? 0) > 0 ? null : new Error('no rows')) }))
   ok('a client CANNOT write credit_balances directly', !!writeErr)
 
+  // --- the ledger is now readable, and only by the right people --------------------------
+  // Every movement has been audited since Phase 1 with nothing surfacing it. Now that a
+  // screen reads it, who can read WHOSE history is a real boundary rather than a latent one.
+  await reset()
+  await admin.rpc('grant_credits', {
+    _tenant: tenantId,
+    _client: clientId,
+    _amount: 2,
+    _type: 'purchase',
+    _note: 'History test',
+    _expires_at: days(90),
+  })
+
+  const { data: own } = await client
+    .from('credit_ledger')
+    .select('id, amount, type, balance_after, note, created_at, created_by')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+  ok('a client can read their own credit history', (own?.length ?? 0) >= 1)
+  ok('...including what each movement left them with', own?.[0]?.balance_after === 2)
+  ok('...and the note explaining it', own?.[0]?.note === 'History test')
+
+  const { data: staffView } = await trainer
+    .from('credit_ledger')
+    .select('id')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+  ok('the trainer can read it too — this is the answer to a disputed balance', (staffView?.length ?? 0) >= 1)
+
+  // A stranger's history must not be readable by a client, same tenant or not.
+  const { data: stranger } = await admin
+    .from('profiles')
+    .insert({ full_name: 'Ledger Stranger' })
+    .select('id')
+    .single()
+  await admin
+    .from('tenant_members')
+    .insert({ tenant_id: tenantId, user_id: stranger.id, role: 'client', status: 'active' })
+  await admin.rpc('grant_credits', {
+    _tenant: tenantId,
+    _client: stranger.id,
+    _amount: 5,
+    _type: 'purchase',
+    _note: 'Not yours',
+  })
+  const { data: peek } = await client
+    .from('credit_ledger')
+    .select('id')
+    .eq('client_id', stranger.id)
+  ok("a client CANNOT read another client's credit history", (peek?.length ?? 0) === 0)
+
+  const { data: forge } = await client
+    .from('credit_ledger')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      amount: 99,
+      type: 'purchase',
+      balance_after: 99,
+    })
+    .select('id')
+    .then((r) => ({ data: r.data }))
+  ok('a client CANNOT write themselves credits in the ledger', (forge?.length ?? 0) === 0)
+
+  await admin.from('credit_ledger').delete().eq('client_id', stranger.id)
+  await admin.from('credit_balances').delete().eq('client_id', stranger.id)
+  await admin.from('tenant_members').delete().eq('user_id', stranger.id)
+  await admin.from('profiles').delete().eq('id', stranger.id)
+
   // --- tenant policy knobs -------------------------------------------------------------
   const { error: policyErr } = await trainer.rpc('set_tenant_policies', {
     _tenant: tenantId,

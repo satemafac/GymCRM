@@ -14,6 +14,8 @@ import { Avatar } from '@/components/profile/avatar'
 import { IntakeCard } from '@/components/profile/intake-card'
 import { CheckInList } from '@/components/check-ins/check-in-list'
 import { AssignmentList } from '@/components/workouts/assignment-list'
+import { getCreditHistory } from '@/lib/credit-history'
+import { CreditHistory } from '@/components/booking/credit-history'
 
 // One client, over time — the trainer's answer to "how is she actually doing?".
 //
@@ -38,13 +40,15 @@ export default async function ClientProgressPage({
   if (!profile) notFound()
 
   const today = await tenantToday(supabase, tenantId)
-  const [progress, checkIns, assignments, avatarUrl, balance, consistency] = await Promise.all([
+  const [progress, checkIns, assignments, avatarUrl, balance, consistency, creditHistory] =
+    await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
     getAssignments(supabase, tenantId, { clientId: id, limit: 8 }),
     signAvatar(supabase, profile.avatarPath),
     getMuscleBalance(supabase, { tenantId, clientId: id, since: addDays(today, -29) }),
     getConsistency(supabase, { tenantId, clientId: id, today }),
+    getCreditHistory(supabase, tenantId, id),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -73,6 +77,16 @@ export default async function ClientProgressPage({
       <section className="mt-6">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Intake</h2>
         <IntakeCard profile={profile} />
+
+        {/* Directly under the intake: when a balance is queried, this is the answer, and the
+            trainer is already on this screen looking at who the client is. */}
+        <div className="mt-4">
+          <CreditHistory
+            entries={creditHistory}
+            summary="Credit history"
+            emptyLabel="No credits bought, used or adjusted yet."
+          />
+        </div>
       </section>
 
       <section className="mt-8">

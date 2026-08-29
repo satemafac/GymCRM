@@ -32,6 +32,8 @@ import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
 import { AddDependentForm } from '@/components/family/add-dependent-form'
+import { getCreditHistory } from '@/lib/credit-history'
+import { CreditHistory } from '@/components/booking/credit-history'
 
 const STATUS_TONE: Record<string, string> = {
   requested: 'bg-elevated text-muted',
@@ -150,13 +152,21 @@ async function ClientView({
   const purchased = await getPurchasedPrograms(supabase, activeId)
 
   const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
-  const [{ balance, expiresAt }, { upcoming, past }, { slots, configured }, allPackages, subscriptions] =
+  const [
+    { balance, expiresAt },
+    { upcoming, past },
+    { slots, configured },
+    allPackages,
+    subscriptions,
+    creditHistory,
+  ] =
     await Promise.all([
       getClientBalance(supabase, tenantId, activeId),
       getClientBookings(supabase, activeId),
       getBookableSlots(supabase, tenantId, assignedLocationId),
       getPackages(supabase, tenantId),
       getSubscriptions(supabase, tenantId, [activeId]),
+      getCreditHistory(supabase, tenantId, activeId),
     ])
   const packages = allPackages.filter((p) => p.is_active)
   const paymentsEnabled = isStripeConfigured()
@@ -268,6 +278,14 @@ async function ClientView({
           </p>
         )}
       </section>
+
+      {/* Under the balance, not buried: the point is that a client can answer "where did my
+          sessions go" themselves, rather than asking and being told from memory. */}
+      <CreditHistory
+        entries={creditHistory}
+        summary={isSelf ? 'Where my sessions went' : `Where ${activeName}'s sessions went`}
+        emptyLabel="Nothing yet — this fills in as you buy and use sessions."
+      />
 
       {subscriptions.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">

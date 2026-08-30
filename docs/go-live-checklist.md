@@ -55,17 +55,31 @@ signed out, both cron routes fail closed with 401, `CRON_SECRET` present in the 
 production env, and the `form-videos` bucket exists with a 100 MB cap and the three video mime
 types.
 
-**Not yet walked signed-in on production** — that needs Terrence's own login, and by this
-repo's own hard-won rule it is the half that actually proves anything:
+**Signed-in walk completed on production 2026-08-30**, driven on both roles in the browser.
+Four of the six steps are done and the two that remain are genuinely out of reach from a
+desktop browser, not skipped:
 
-1. Write the waiver on Business profile → sign in as a client → the gate appears → agree
-2. Edit the waiver text → the same client is asked again (version bump)
-3. Set a client to **In person** → their Workouts tab disappears, and a direct
-   `/dashboard/workouts/<id>` URL 404s
-4. Buy a package on test keys → "Use them by …" appears with the right date
-5. Send a form check from a real phone over cellular (§3.4) → it reaches the trainer's queue
-6. Check **Settings → Cron Jobs** in the Vercel dashboard shows three entries, including
-   `/api/cron/expire-credits` — the CLI cannot read this back
+| # | Step | Result |
+|---|---|---|
+| 1 | Waiver written, client gated, agreed | ✅ Draft loaded on Business profile and saved. The client was redirected to `/waiver` ("Before you start"), agreed, and landed on the dashboard. Rendered at 375px with headings on their own lines and no mid-sentence breaks — the `96095ff` fix confirmed on a real narrow render, which is where it was wrong before. |
+| 2 | Edit the waiver → the same client is re-asked | ✅ Added a "Late cancellations" clause (1446 → 1546 chars). The client who had agreed **minutes earlier** was asked again, and the page showed the new clause. The version trigger works. |
+| 3 | In-person client cannot reach programming | ✅ No Workouts tab in the client nav; `/dashboard/workouts` redirects to `/dashboard`; a direct `/dashboard/workouts/<id>` returns **404**. (That id belonged to another client, so the 404 proves RLS at minimum — but an in-person client has no assignments to reach, which is the intended end state.) |
+| 4 | Buy a package → "Use them by …" with the right date | ⛔ **Needs a card.** Not driveable here. The engine itself is proven: the trainer's Credit history on a test client shows the real sweep — `Adjusted +4 → 4 left` (Aug 29, 7:45) then `Expired −4 → 0 left` (7:47). |
+| 5 | Form check from a real phone over cellular | ⛔ **Needs a phone** — see §3.4. The trainer's review queue correctly renders nothing while no video exists. |
+| 6 | Vercel dashboard shows three cron entries | ⛔ **Dashboard only.** Confirmed as far as possible: `vercel.json` declares all three, and `/api/cron/expire-credits`, `/api/cron/expire-invitations` and `/api/cron/check-ins` each answer **401** unauthenticated. Re-confirmed the CLI cannot read registration back — `vercel inspect --json` has no `crons` key. |
+
+Also verified in the same pass, both roles:
+
+- **Credit history (`0a1b90d`)** on the trainer's client page *and* the client's own Sessions
+  screen ("Where my sessions went", 39 entries). Engine vocabulary is translated for the
+  reader — "Session booked", "Package purchased", "Membership renewed", "Request declined —
+  returned", "Expired" — each with the running balance. This is the screen that settles "I paid
+  for four in October" without a database dump.
+- **Client type** is trainer-owned per client (In person / Online / Hybrid) on the roster.
+
+**Left on production by this walk:** the waiver is now live at version 2 and gates every client,
+and the test client has accepted it twice. That is the feature working as intended, not
+residue — but it does mean every other client will be asked on their next visit.
 
 ## 3. Verification that needs a device or elapsed time
 

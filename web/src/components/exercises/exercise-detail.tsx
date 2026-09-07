@@ -115,7 +115,11 @@ export function ExerciseDetail({
           <p className="mt-0.5 text-sm text-muted">
             {primaryMuscles.length > 0 ? (
               <>
-                Primary: <span className="text-fg">{muscleList(primaryMuscles)}</span>
+                {/* On a stretch the highlighted muscle is the one being LENGTHENED, not
+                    worked, so calling it "Primary" reads as a training claim it isn't.
+                    Terrence's call on the muscle-map review: "Change it to target area."  */}
+                {category === 'Mobility' ? 'Target area' : 'Primary'}:{' '}
+                <span className="text-fg">{muscleList(primaryMuscles)}</span>
               </>
             ) : (
               category

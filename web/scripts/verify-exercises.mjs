@@ -57,7 +57,10 @@ async function run() {
     .eq('tenant_id', tenantId)
     .eq('is_seeded', true)
 
-  ok('seed library present (127)', (seeded ?? []).length === 127)
+  // 128 since the 2026-08-30 review: the trainer's original 127 plus `Bottoms up carry`, the
+  // one movement hidden inside "KB stability series" that was not already filed elsewhere.
+  // Pinned deliberately — a silent change in this number means the seed drifted.
+  ok('seed library present (128)', (seeded ?? []).length === 128)
   const unmapped = (seeded ?? []).filter((e) => (e.primary_muscles ?? []).length === 0)
   ok(`every seeded exercise has a primary muscle (${unmapped.length} unmapped)`, unmapped.length === 0)
 

@@ -2,11 +2,31 @@ import { ageFromBirthDate, cmToFtIn, kgToLb } from '@/lib/units'
 import { isProfileThin, type ProfileRow } from '@/lib/profile-data'
 import { CLIENT_TYPE_LABELS } from '@/lib/client-type'
 
-function Field({ label, value }: { label: string; value: string | null }) {
+function Field({
+  label,
+  value,
+  href,
+}: {
+  label: string
+  value: string | null
+  /** Makes the value actionable — a tap-to-mail or tap-to-call rather than something to retype. */
+  href?: string | null
+}) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
-      <dd className={`mt-0.5 text-sm ${value ? 'text-fg' : 'text-subtle'}`}>{value ?? '—'}</dd>
+      <dd className={`mt-0.5 truncate text-sm ${value ? 'text-fg' : 'text-subtle'}`}>
+        {value && href ? (
+          <a
+            href={href}
+            className="underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
+          >
+            {value}
+          </a>
+        ) : (
+          (value ?? '—')
+        )}
+      </dd>
     </div>
   )
 }
@@ -27,7 +47,19 @@ export function IntakeCard({ profile }: { profile: ProfileRow }) {
       )}
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-        <Field label="Phone" value={profile.phone} />
+        {/* Email was on the record and selected all along but never rendered, so a trainer
+            could see a client's phone number and had no way to find their address — the one
+            detail you need to contact someone who is not standing in front of you. */}
+        <Field
+          label="Email"
+          value={profile.email}
+          href={profile.email ? `mailto:${profile.email}` : null}
+        />
+        <Field
+          label="Phone"
+          value={profile.phone}
+          href={profile.phone ? `tel:${profile.phone.replace(/[^+\d]/g, '')}` : null}
+        />
         <Field label="Gender" value={profile.gender} />
         <Field label="Age" value={age != null ? String(age) : null} />
         <Field label="Height" value={ht ? `${ht.feet}′ ${ht.inches}″` : null} />

@@ -229,6 +229,25 @@ not written down anywhere, and the app had no way to enforce it or to make the e
   `verify:expiry` grew to 33 with the boundary the reader creates: a client reads their own
   history and not another's, and cannot write themselves credits.
 
+## Muscle map — round 2 (2026-09-07)
+
+Terrence returned the 15-question review sheet. All fifteen answered: four of our guesses
+confirmed as-is, six exercises re-mapped on his word, "Rockies" identified as **Rocky sit-ups**
+(he sent a clip, the video is titled that) and renamed, both his demo links stored, and Mobility
+drills relabelled **"Target area"** rather than "Primary" — on a stretch the highlighted muscle
+is the one being lengthened, so "Primary" read as a training claim it isn't.
+
+The one that needed judgement: he said "KB stability series" is four movements and could be
+split. Three were already in his library under other headings — *KB around the world* and
+*SA farmers march* under Core, *KB windmills* under Mobility. Adding them under Stability would
+have produced the same movement twice with two different maps, the exact defect round 1 fixed.
+Only **Bottoms up carry** was genuinely missing. Library is 128; `verify:exercises` pins that.
+
+*Filename note:* the migration is `20260830000001_muscle_map_round2.sql`. The 0830 is a
+misdated stamp — the work landed 2026-09-07. It is left as-is because the migration is already
+applied to production and renaming an applied migration breaks its recorded history; ordering
+is unaffected, since it still sorts after `20260822000004`.
+
 ## Phase 4 — Later / post-launch
 
 - Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins

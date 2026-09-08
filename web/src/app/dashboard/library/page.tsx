@@ -31,7 +31,7 @@ export default async function LibraryPage() {
           <div className="py-6 text-center">
             <h2 className="text-lg font-medium text-fg">Start with your own library</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-              Load the 127 exercises from your programming — Upper Body, Lower Body, Core,
+              Load the 128 exercises from your programming — Upper Body, Lower Body, Core,
               Cardio, Mobility and Stability — then add demo videos and your own movements
               on top.
             </p>

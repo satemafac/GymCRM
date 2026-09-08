@@ -17,7 +17,7 @@ export function SeedLibraryButton() {
   return (
     <form action={action} className="flex flex-col items-center gap-2">
       <MiniSubmit className="bg-brand px-5 text-brand-foreground hover:opacity-90">
-        Load my 127 exercises
+        Load my 128 exercises
       </MiniSubmit>
       {state?.error && <span className="text-sm text-danger">{state.error}</span>}
       {state?.ok && <span className="text-sm text-brand">{state.ok}</span>}

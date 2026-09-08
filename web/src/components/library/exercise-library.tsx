@@ -149,7 +149,7 @@ export function ExerciseLibrary({
   const [showArchived, setShowArchived] = useState(false)
   const [editingVideo, setEditingVideo] = useState<string | null>(null)
 
-  // 127 rows filter instantly in memory — no round-trip per keystroke, and it keeps
+  // 128 rows filter instantly in memory — no round-trip per keystroke, and it keeps
   // working offline once this is installed as a PWA.
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()

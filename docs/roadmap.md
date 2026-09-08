@@ -1,6 +1,8 @@
 # Product Roadmap — Hybrid Trainer Platform
 
-**Version 1.0 — 2026-07-06** · Working title: *Untapped Potential* (app name TBD — see [PRD §6](PRD.md))
+**Version 1.1 — updated 2026-09-07** (v1.0, 2026-07-06) · Working title: *Untapped Potential* (app name TBD — see [PRD §6](PRD.md))
+
+> **Latest change:** the 2026-09-07 client demo added **Phase 3.6** (§5) and re-scoped Phase 4 around the two features Terrence named as finishing the product. Requirements, decisions and citations: [meeting-2026-09-07.md](meeting-2026-09-07.md).
 
 This is the north-star roadmap: what we're building, in what order, and why each piece wins. It ties together the [client meeting](../CLAUDE.md), the [market research](market-research.md), the [UX teardown](competitor-ux-notes.md) of My PT Hub/Vagaro, and the live account walkthroughs. It is the strategic layer; [build-phases.md](build-phases.md) is the tactical engineering companion (same phase numbering, with per-phase exit criteria). Scope authority remains [PRD.md](PRD.md).
 
@@ -70,6 +72,8 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 ### 4.2 Scheduling & booking (P0)
 - Multiple **location calendars** (Frederick / Virginia), each with its own shareable booking link and independent availability.
 - **Request → trainer approval** flow (approve/decline with note); trainer-created bookings skip approval. Block-out times; real-time availability; min-notice and cancellation-cutoff policies.
+  - *Corrected 2026-09-07:* "trainer-created bookings skip approval" describes a path that **was never built**. `booking.ts` exposes request / approve / decline / cancel / no-show / complete — every one of them acts on a booking a *client* created. Terrence found the hole by asking what happens if he schedules three sessions himself (meeting ¶289–299): "we definitely gotta add that." Now a P0 — see §5, Phase 3.6.
+  - **Credit timing, stated precisely** because we described it wrongly in the meeting: the credit comes off at **request** time, atomically with the insert, not on approval and not on completion. Decline and timely cancel restore it; a late cancel forfeits it as a zero-amount ledger marker. There is no "held/locked" intermediate state. Trainer-created bookings must deduct at creation for the same reason.
 - Client sees upcoming + past appointments and **sessions remaining**.
 - **Google Calendar** visibility via a per-trainer iCal feed (Acuity-style); two-way API sync is P2.
 - **Edge:** approval-gated booking + multi-location links exist in no competitor coaching app.
@@ -87,6 +91,11 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - **Client workout player** (designed better than any competitor's): one-exercise-at-a-time, prescribed values pre-filled to edit into **actuals** per set, last-session performance inline, inline video, rest timer, superset navigation, and **offline-queued logging** that never loses a set.
 - **Exercise detail** (added 2026-08-10 from demo feedback, modelled on Hevy): tapping any exercise opens Summary / History / How to — a **muscle-map diagram** instead of a mandatory video (his explicit ask), a progress chart with five metric toggles (heaviest weight, one-rep max, best-set/session volume, total reps), and **PR badges**. Drawn from muscle data on each exercise, so one SVG covers the whole library.
 - **Rest timer** (2026-08-11): the rest the trainer prescribes now counts itself down on the client's phone when a set is checked off, with skip and +15s.
+- **Asked for 2026-09-07** (meeting ¶086–103, roadmapped in Phase 3.6/4):
+  - **Trainer-editable muscle maps.** Two rounds of mapping review have gone through a spreadsheet; he asked to edit them in the app instead. Today `actions/exercises.ts` can create an exercise and set its video or archive it — nothing writes `exercise_muscles`.
+  - **In-app video playback.** Keep YouTube as the host (he accepted the storage-cost argument); embed the player so "Watch the demo" doesn't eject the client from the app mid-workout.
+  - **A better body render** — his verdict on the current SVG was "it looks like a stick figure."
+  - **Persist the library search.** Editing an exercise returns you to an unfiltered list; the query and category live in component state, so nothing survives navigation.
 - **Edge:** TrueCoach's loved builder ergonomics + a curated library + reorderable supersets + reliable offline logging — no single competitor has all four.
 
 ### 4.5 Progress tracking & check-ins — the accountability engine (P0, his #1)
@@ -106,6 +115,11 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - Transactional SMS (Twilio) for booking approvals/reminders; in-app + push notifications for requests, approvals, check-in nudges.
 - **Edge:** real segmented email where competitors only do in-app broadcast.
 
+### 4.6b In-app messaging (P1 — added 2026-09-07)
+- Free-flowing trainer↔client chat, not bound to a check-in or a workout (meeting ¶554–579). Today the only two-way text in the app is the check-in thread and a form-check review note — both anchored to an object, which is exactly what he ran into: he wants to watch a form-check video and reply **in the app**, rather than answering across text and email.
+- His framing: "everybody has my number anyway" — the point isn't privacy, it's that the coaching conversation should live where the work does. Notifications and push are already wired for both roles, so this is a surface plus a table, not new infrastructure.
+- **Edge:** Trainerize and TrueCoach both have in-app chat; the sub-$100 schedulers have none. This closes the last gap where a client has to leave the app.
+
 ### 4.7 Program & content sales (P1) — ✅ **shipped 2026-08-16, proven with a real payment**
 - One-off "cookie-cutter" programs behind a Stripe paywall: public product page → Checkout → auto-provisioned account + program. Draft by default; publishing is its own deliberate act.
   - `/p/<tenant>/<program>` is the app's **first anon-readable surface**. Drafts, wrong slugs and unknown tenants all 404 identically, so the URL space can't be probed.
@@ -118,8 +132,12 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - Basic revenue/session reporting (P1) — ✅ **shipped 2026-08-15.** Collected, sessions delivered and credits owed by month, on the Business screen. Paid orders only, and sessions count *completed* bookings only — anything confirmed-but-past-and-unmarked is surfaced separately rather than inflating delivered work.
 - **Edge:** the renewal radar turns retention from memory into a worklist.
 
-### 4.9 Nutrition (P2)
-- Meal plans with food-database macro auto-lookup (USDA FoodData Central or Nutritionix), targets on the profile, food logging folded into check-ins. Deprioritized in the meeting but present in his written top desires — revisit at each sync.
+### 4.9 Nutrition (P1 — promoted 2026-09-07)
+- Meal plans with food-database macro auto-lookup, targets on the profile, food logging folded into check-ins.
+- **Promoted from P2.** He named nutrition and in-app messaging as "the next and probably final two pieces of the puzzle" (meeting ¶550–579) — the ambiguity flagged in §10 is now resolved: it is wanted, after the MVP, not "later, maybe."
+- **What he actually described** (¶596–602): log a food by name or **barcode scan**, see its calories/protein/carbs/fat, and have it deduct from a target he sets per client — "you have this many calories left for the day, this much protein left for the day." That is the whole feature. Meal *plans* were not what he asked for.
+- **His preferred route is integrating MyFitnessPal**, which he and Taylor already pay for — "as long as people can track what they're eating, I actually don't care" how. Two hard constraints he has not seen: MFP's API is partner-gated and commercially licensed, and a consumer premium subscription grants nothing to a third-party app. He is sending a link so we can check it properly.
+- **Realistic options, in order:** (1) an open food database — USDA FoodData Central is free and public; Open Food Facts carries the barcodes MFP's scanner uses — behind our own logging UI; (2) a paid aggregator (Nutritionix/Edamam) for better branded-food coverage; (3) an MFP partner integration only if their terms turn out to allow it. He flagged the real risk himself in reverse: the value is in the food data, not the UI, so whoever owns the database owns the feature.
 
 ### 4.10 Multi-tenant / white-label platform (P2)
 - Self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing, tenant admin. The SaaS play (see §8.4).
@@ -177,10 +195,52 @@ suites prove boundaries, not reachability.
 rate-limits and is spam-prone — go-live §2.3 (Resend custom sending domain) is what makes it
 dependable for real customers.
 
+### Phase 3.6 — Post-demo corrections & launch readiness · ~1–2 weeks — **opened 2026-09-07**
+**Goal:** close what the second demo exposed, and hand him the keys. Nothing here is a new
+capability we invented; every item traces to a paragraph of the meeting transcript
+([notes](meeting-2026-09-07.md)).
+
+**P0 — blocks him using it for real:**
+- **His own trainer login on production.** He has multi-hour free blocks most days now and
+  asked for access twice (¶385–390, 530). Until he has it, every piece of feedback has to go
+  through a screen-share. This is the single highest-leverage item on the list and it is
+  configuration, not code.
+- **Trainer-side scheduling** (§4.2 correction). He books a client in directly; the credit
+  deducts at creation, exactly as a request does; the client is notified. No approval step —
+  he *is* the approver.
+- **Credit-expiry disclosure inside the waiver** (or as a second accept screen — his call was
+  "one or two, I don't care, as long as they accept all the information"). The version trigger
+  already re-prompts everyone who accepted an earlier text, so extending the document is the
+  cheap route.
+- **Resend sending domain.** The invite email landed in his spam live on the call. Also lifts
+  the free-plan invite cap he flagged.
+- **Block assigning programming to in-person clients.** RLS stops them *reading* it; nothing
+  stops him *creating* it, so a workout he assigns silently goes nowhere. He spotted this
+  himself (¶444).
+- **Show him the form-check loop.** It is built — in-app queue on Workouts, plus a
+  notification — but he has never seen it and asked whether it emails him. The queue is also
+  invisible until the first video exists, so there is a real discoverability fix here too.
+
+**P1 — the polish he asked for:**
+- Trainer-editable muscle maps · embedded video playback · a better body render · persisted
+  library search (all §4.4).
+
+**Business capability unlocked:** he can run the app himself, on his own clients, without us
+in the room. **Exit:** Terrence books a session for a real client from his own login, the
+credit moves, the client is notified, and an invite he sends lands in an inbox rather than a
+spam folder.
+
 ### Phase 4 — Scale · post-launch
 **Goal:** deepen the product and open the SaaS opportunity.
-- Nutrition + macro lookup; **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin); two-way Google Calendar sync; advanced analytics.
-**Business capability unlocked:** recurring revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
+- **His "final two pieces of the puzzle" lead this phase** (his words, ¶578): **nutrition
+  tracking** (§4.9 — food/barcode logging against per-client macro targets, MyFitnessPal
+  integration investigated first) and **in-app messaging** (§4.6b — free-flowing trainer↔client
+  chat so a form-check reply doesn't leave the app). He put it plainly: with those two, "all
+  the features would be right there. I'm ready to go."
+- Then **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin);
+  two-way Google Calendar sync; advanced analytics.
+**Business capability unlocked:** feature-complete against his own definition, then recurring
+revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
 
 ### Phase 5 — AI assistant ("Coach Copilot") · post-launch → *future-proofing*
 **Goal:** a natural-language assistant that acts on the app, for both clients and the trainer, without re-implementing any business logic.
@@ -281,7 +341,9 @@ North-star outcome: he runs his entire business — in-person *and* online — o
 | Busy season limits his feedback (through ~mid-Aug) | Phases 0–1 need little client input; batch questions for biweekly syncs; demo Phase 1 when slow season starts |
 | The mobile workout player he praised was never captured | We design our own, better one (§4.4, §6); a 30-sec phone screen-record from him would still help — sole open UX item |
 | Naming / branding pending | Working title "Untapped Potential"; need logo, colors, app name, subdomain, DNS (PRD §6) |
-| Nutrition priority ambiguous | Meeting said "later," written notes list it among top desires — confirm at next sync |
+| ~~Nutrition priority ambiguous~~ | **Resolved 2026-09-07.** He named it one of the two features that finish the product. Promoted to P1, leading Phase 4 (§4.9). |
+| MyFitnessPal integration may not be possible | He assumes their premium subscription he already pays for grants API access; it does not — MFP's API is partner-gated and commercially licensed. Check their terms against the link he's sending **before** promising it. Fallback is a free public food database (USDA FoodData Central + Open Food Facts for barcodes) behind our own UI, which he explicitly said he'd accept: "I actually don't care as long as people can track what they're eating." |
+| He cannot test anything without his own login | The whole feedback loop currently runs through a screen-share with us driving. Access is Phase 3.6's first item; he has the free hours now and asked twice. |
 | Stripe activation & seed data | Activate his dormant Stripe; confirm package prices ($1,500/10, $1,800/12, $600/4…) and cancellation window |
 
 Full open-question list lives in [PRD §6](PRD.md); design questions in [UX notes §7](competitor-ux-notes.md).
@@ -296,7 +358,8 @@ Full open-question list lives in [PRD §6](PRD.md); design questions in [UX note
 | 1 | Scheduling + credits | ~3–4 wk | Aug–Sep 2026 | Acuity + Square | Automated recurring revenue |
 | 2 | Coaching core | ~3–4 wk | Sep–early Oct 2026 | My PT Hub | Online/hybrid coaching (**MVP**) |
 | 3 | Growth | ~2–3 wk | Oct 2026 | — | Acquisition funnel + mass comms |
-| 4 | Scale | post-launch | late 2026+ | — | Nutrition + multi-tenant SaaS |
+| 3.5 | Post-demo corrections + launch readiness | ~1–2 wk | Sep 2026 | — | He runs the app himself, on real clients |
+| 4 | Scale | post-launch | late 2026+ | — | Nutrition + in-app messaging (his "final two"), then multi-tenant SaaS |
 | 5 | AI assistant (Coach Copilot) | post-launch | 2026+ (deferred) | — | Natural-language actions; AI-native, MCP-ready |
 
-**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the meeting asked for ships by Phase 3; the SaaS upside is Phase 4; the AI assistant (Phase 5) is a reviewed-and-approved post-MVP bet.
+**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the *first* meeting asked for shipped by Phase 3. The 2026-09-07 demo added Phase 3.6 (six P0 corrections plus four pieces of polish) and gave Phase 4 a definition in his own words — nutrition and in-app messaging are the two features that, in his judgement, finish the product. The SaaS upside follows; the AI assistant (Phase 5) remains a reviewed-and-approved post-MVP bet.

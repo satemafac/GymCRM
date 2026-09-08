@@ -10,21 +10,24 @@ Status of the build itself: **Phases 0–3 complete and live** at untapped-poten
 
 | # | Item | Why it blocks | Where |
 |---|---|---|---|
-| 1.1 | **Exercise muscle mappings** — 7 names we guessed, 7 judgement calls, 1 wording question | The muscle diagram is the feature he asked for; wrong mappings mislead clients | [exercise-muscle-review.xlsx](exercise-muscle-review.xlsx) (fillable) · [notes](exercise-muscle-review.md) |
+| ~~1.1~~ | ~~**Exercise muscle mappings**~~ | ✅ **Returned and applied 2026-09-07** — all 15 answered, 6 re-mapped, "Rockies" identified as Rocky sit-ups, Mobility relabelled "Target area", library now 128. Migration `20260830000001_muscle_map_round2.sql`. **Next round should not be a spreadsheet** — he asked to edit the maps himself (Phase 3.6). | [notes](exercise-muscle-review.md) |
 | 1.2 | **Package prices** — confirm $1,500/10, $1,800/12, $600/4 or correct them | Clients buy at whatever is configured | `/dashboard/scheduling` |
 | 1.3 | **Cancellation window** — currently 24h | Drives whether a late cancel forfeits a credit | Business profile → Policies |
-| 1.3b | **Waiver text** — his actual wording, reviewed by someone qualified | Every client must agree before using the app; the app ships a *draft*, not legal advice | Business profile → Client waiver |
+| 1.3b | **Waiver text** — his actual wording, reviewed by someone qualified | Every client must agree before using the app; the app ships a *draft*, not legal advice. He confirmed on 2026-09-07 that he already has a client agreement typed up and will send it. | Business profile → Client waiver |
 | 1.3c | **Credit validity** — confirm 90 days, and per-package overrides if any | Decides when unused sessions are forfeited | Business profile → Policies |
+| 1.3d | **Facility waiver / membership agreement** — the studio's own liability document | *New 2026-09-07.* The studio owner runs a law firm and requires it from anyone who enters the building, including us on demo days. He is sending it this week. Decide with him whether it belongs in the app at all, and if so whether it is appended to his waiver or is a second accept screen — his call was "one or two, I don't care, as long as they accept all the information". | decision, then Business profile |
+| 1.3e | **90-day expiry inside what clients accept** | *New 2026-09-07.* The deadline is shown after purchase and he liked seeing it, but it is not part of anything a client agrees to. Appending the clause to the waiver text bumps `waiver_version` and re-prompts everyone automatically. | Business profile → Client waiver |
 | 1.4 | **Real availability** per location | Clients can only book into windows that exist | `/dashboard/scheduling` |
 | 1.5 | **His check-in questions** — the actual weekly set | Check-ins are his #1 feature; the demo set is placeholder | `/dashboard/check-ins` |
-| 1.6 | **Exercise library review** — names, categories, which need demo links | 127 seeded from his sheet; some shorthand may be wrong | `/dashboard/library` |
+| 1.6 | **Exercise library review** — names, categories, which need demo links | 128 in the library (127 from his sheet + Bottoms up carry); some shorthand may still be wrong | `/dashboard/library` |
 | 1.7b | **Classify the roster** — who is in-person, online or hybrid | In-person clients lose the Workouts tab and cannot read any programming; everyone is unclassified (= full access) until he says otherwise | `/dashboard/clients` |
 | 1.7 | **Branding** — final app name, logo, colours; his bio + profile photo | Working title is "Untapped Potential" | `/dashboard/business` |
-| 1.8 | **Legacy Acuity credit balances** per client | Existing clients must not lose paid-for sessions | credit adjust on each client |
+| 1.8 | **Legacy Acuity credit balances** per client | Existing clients must not lose paid-for sessions. **Decided 2026-09-07: no import tooling.** He will let existing Acuity credits run down, have clients register normally, then set balances by hand — "I'm not really concerned with them doing work to re-register, that's on them." This is now the plan, not the fallback. | credit adjust on each client |
 | 1.8b | **Expiry for imported balances** | An import grants with no deadline, so legacy credits never expire until someone sets one — deliberate (don't silently expire what another system sold), but it is a decision he should make per client | roster → Change expiry |
 | 1.9 | **Stripe activation** — his own account, live keys | Test keys today; no real money can move | Vercel env |
 | 1.10 | **Video retention** — how long form-check clips are kept (the *withdraw* path no longer leaks orphans; a deleted assignment or client still can) | Nothing auto-deletes them today, deliberately: silently removing a client's coaching history is his call, not a default. Clients can withdraw their own; trainers cannot delete either the row or the object. The same job should sweep **orphaned objects** — deleting an assignment or a client cascades the `form_videos` row away but leaves the file in the bucket, unreachable and still billed | decision, then one purge job covering both |
-| 1.11 | **Voice-note feedback** — does he actually want it in-app? | He said "send voice messages back"; v1 is text only, on purpose (see build-phases). A voice note over text may be enough — worth asking before building a recorder | decision |
+| 1.11 | **Voice-note feedback** — does he actually want it in-app? | He said "send voice messages back"; v1 is text only, on purpose (see build-phases). A voice note over text may be enough — worth asking before building a recorder. **Fold this into the in-app messaging decision** (roadmap §4.6b): he asked for free-flowing chat on 2026-09-07, and a voice note is a message type, not a separate feature. | decision |
+| 1.12 | **MyFitnessPal link + what he actually pays for** | *New 2026-09-07.* He wants nutrition tracking via MFP because he and Taylor already subscribe. A consumer premium subscription grants no API access — theirs is partner-gated and licensed. He is sending a link; check the terms before anything is promised. | roadmap §4.9 |
 
 ## 2. Needs Stalanic (config / infra)
 
@@ -32,9 +35,10 @@ Status of the build itself: **Phases 0–3 complete and live** at untapped-poten
 |---|---|---|
 | 2.1 | **Fix the demo locations** | Prod has *Frederick + Rockville*; his real locations are **Frederick + Vienna, VA**. Rockville is demo data. |
 | 2.2 | **Custom domain** | Currently `untapped-potential-rho.vercel.app` |
-| 2.3 | **Resend custom sending domain** | The built-in mailer rate-limits hard (a few/hour) — will not survive mass-inviting real clients, **or program sales**: the welcome email carrying a buyer's sign-in link goes out from the shared `onboarding@resend.dev` today. It arrived in testing, but a spam-foldered sign-in link means a paying customer cannot get in. |
+| 2.3 | **Resend custom sending domain** — ⚠️ **escalated to P0 on 2026-09-07** | The built-in mailer rate-limits hard (a few/hour) — will not survive mass-inviting real clients, **or program sales**: the welcome email carrying a buyer's sign-in link goes out from the shared `onboarding@resend.dev` today. It arrived in testing, but a spam-foldered sign-in link means a paying customer cannot get in. **An invite landed in spam live during the 2026-09-07 demo**, in front of the client — this is no longer theoretical. He also flagged the free-plan invite cap in the same breath. |
 | 2.4 | **Stripe live keys into Vercel env** | Paired with 1.9. Claude cannot set secrets. |
 | 2.5 | **Remove demo/test data before real clients** | See §4 |
+| 2.6 | **Terrence's own trainer login on production** — ⚠️ **P0, added 2026-09-07** | He asked twice on the call and now has multi-hour free blocks most days: "whenever you are able to give access… then you and I can go back and forth." Until he has it, every scrap of feedback has to come through a screen-share with us driving the app. Configuration, not code, and the highest-leverage item on this list. |
 
 ## 2b. Shipped 2026-08-22 — verified locally, needs a prod pass
 
@@ -168,14 +172,17 @@ Not defects — scoped out or superseded. Listed so they are decisions, not surp
 | **Superset navigation** in the player (bracketed A1/A2 stepping) | §4.4 | Labels render (`A1`), stepping does not. Cosmetic. |
 | Inline video **inside** the player | §4.4 | Video lives on the exercise detail page, one tap away. |
 | Two-way Google Calendar sync | §4.2 | Deliberately Phase 4; iCal feed ships today. |
-| Nutrition | §4.9 | Phase 4. Meeting said "later"; his written notes list it — **confirm at a sync**. |
+| Nutrition | §4.9 | **Confirmed wanted 2026-09-07** — promoted to P1 and leads Phase 4. He described food/barcode logging against per-client macro targets, and wants MyFitnessPal integration investigated first (see 1.12). |
+| **In-app messaging** | §4.6b | *New 2026-09-07.* Free-flowing trainer↔client chat. He named this and nutrition as "the next and probably final two pieces of the puzzle". |
+| **Trainer-side scheduling** | §4.2 | *Gap found 2026-09-07.* The roadmap claimed "trainer-created bookings skip approval"; that path was never built. Now P0 in Phase 3.6. |
 
 ## 6. Launch sequence (suggested)
 
+0. **Give Terrence his login (§2.6)** — reordered to first on 2026-09-07. Everything below gets faster once he can drive it himself, and several §1 items are things he'll settle *in* the app rather than send us.
 1. Terrence returns §1 content → configure §1.2–1.8 in the app
 2. Fix §2.1 locations; set up §2.2 domain and §2.3 email domain
 3. Stripe live keys (§1.9 + §2.4), then one real card transaction end to end
 4. Clear demo data (§4)
-5. Import Acuity balances (§1.8) and invite real clients
+5. Set legacy balances by hand as clients register (§1.8 — no import, decided 2026-09-07)
 6. Walk §3 on his phone once clients are logging
 7. He cancels Acuity, Square, My PT Hub

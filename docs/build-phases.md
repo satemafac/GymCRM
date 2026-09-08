@@ -248,6 +248,93 @@ misdated stamp — the work landed 2026-09-07. It is left as-is because the migr
 applied to production and renaming an applied migration breaks its recorded history; ordering
 is unaffected, since it still sorts after `20260822000004`.
 
+## Phase 3.6 — Post-demo corrections (2026-09-07 client check-in) — **opened**
+
+Second full demo with Terrence. Requirements, quotes and paragraph citations:
+[meeting-2026-09-07.md](meeting-2026-09-07.md). Strategy side: [roadmap.md §5](roadmap.md).
+
+Six of these are P0 because each one blocks him running the app on real clients. None is a new
+idea of ours — every one traces to something he said while watching the screen.
+
+### P0
+
+- **Terrence's trainer login on production.** Config, not code, and the highest-leverage item
+  on the list: today every scrap of feedback has to come through a screen-share with us
+  driving. He asked twice and now has multi-hour free blocks most days (¶385–390, 530).
+
+- **Trainer-side scheduling.** `actions/booking.ts` exposes `requestBooking`,
+  `requestBookings`, `approveBooking`, `declineBooking`, `cancelBooking`, `markNoShow`,
+  `completeBooking` — **every one of them acts on a booking a client created**. There is no
+  path for the trainer to book a client in. He found it by asking what happens to a balance of
+  10 if he schedules three (¶289–299).
+
+  Design: a `create_booking` RPC alongside `request_booking`, staff-gated by
+  `has_tenant_role`, inserting at `status = 'confirmed'` and calling the same
+  `_apply_credit(… -1, 'booking_deduct')` in the same transaction. Reuse the double-book guard
+  and the insufficient-credit rollback verbatim — a trainer booking a client with no credits
+  should fail the same way a client booking themselves does, not quietly go negative. Notify
+  the client. `verify:` coverage must include: a client cannot call it, it deducts, and a
+  cancel restores.
+
+  **Correct the record with him:** we told him the balance shows sessions "locked up" and only
+  subtracts once the session happens. It does not — the credit comes off at request time,
+  atomically with the insert (`20260708000001…:432`). The outcome he wanted is what happens;
+  the mechanism we described isn't. See [meeting notes §4](meeting-2026-09-07.md).
+
+- **Credit-expiry disclosure in the waiver.** `tenants.waiver_text` + `waiver_version` with a
+  trigger that bumps the version on any text change and re-prompts everyone who accepted an
+  older one — so appending the expiry clause to the document is a content change, not a schema
+  change, and it re-asks the four clients who have already agreed. His call was explicitly
+  ours to make: "I don't care if it's in one or in two, as long as they accept all the
+  information" (¶227–229). Only split into a second accept screen if the studio's facility
+  agreement needs its own recorded signature.
+
+- **Resend custom sending domain** (go-live 2.3, now urgent rather than deferred). The invite
+  email landed in his spam **during the demo** (¶140–151), and the free plan's invite cap came
+  up in the same breath (¶124–125). Same change also protects the program-sale welcome email,
+  which carries a buyer's only sign-in link.
+
+- **Refuse to assign programming to an in-person client.** `20260822000003_client_type_gate`
+  put `has_programming_access` into the *select* policies on `workout_assignments`,
+  `workout_templates` and `workout_template_items` — an in-person client cannot read an
+  assignment. Nothing stops the trainer **creating** one, so it lands in a table nobody can
+  read and he thinks the client has a workout. He spotted this himself: "I think if the
+  in-person can't see the workout, you can't assign them workouts. I think currently you can.
+  Something I might have to fix" (¶444). Needs both halves: the assign control disabled with a
+  reason in the UI, and the write rejected server-side, since the UI is not a boundary.
+
+- **Form-check discoverability.** The loop is built and walked end to end locally — client
+  uploads, `form_video_submitted` notification fires, the video appears under "Form checks
+  waiting" on `/dashboard/workouts`, the trainer reviews, `form_video_reviewed` goes back. He
+  has never seen any of it and asked whether it emails him; the honest answer given was "I
+  haven't really tested this one" (¶375–386). Two things follow: **show him** (it is a demo
+  item, not a build item), and fix the discoverability — the section renders only when the
+  queue is non-empty, so before the first submission there is nothing on screen to find, and
+  it lives on Workouts rather than the Dashboard where he starts.
+
+### P1 — the polish he asked for
+
+- **Trainer-editable muscle maps** (¶086, 100–101). `actions/exercises.ts` can create an
+  exercise and set its video or archive it; nothing writes `exercise_muscles`. Two rounds of
+  mapping review have now gone through a spreadsheet — this replaces the third.
+- **In-app video playback** (¶095–098). `exercise-detail.tsx` renders "Watch the demo" as a
+  target-blank anchor. Embed the player instead; YouTube stays the host, which he accepted on
+  the storage-cost argument.
+- **A better body render** (¶102–103). His verdict on the current SVG: "it looks like a stick
+  figure."
+- **Persist the library search** (¶093). `exercise-library.tsx` holds `query` and `category`
+  in `useState`, so opening an exercise and coming back drops you into an unfiltered list of
+  128. Put them in the URL so back/forward restores them.
+
+### Decisions that *removed* scope
+
+- **No Acuity migration tooling.** He talked himself out of the bulk import mid-sentence
+  (¶531–548): he will let existing credits run down, have clients register normally, and set
+  balances by hand with the credit adjustment we already ship. "I'm not really concerned with
+  them doing work to re-register… that's on them." Go-live 1.8 stands, but as the plan rather
+  than a fallback.
+- **Video stays on YouTube.** Self-hosting was raised and dropped on cost.
+
 ## Phase 4 — Later / post-launch
 
 - Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins

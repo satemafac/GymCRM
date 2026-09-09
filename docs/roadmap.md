@@ -232,8 +232,15 @@ in the room. **Exit:** Terrence books a session for a real client from his own l
 credit moves, the client is notified, and an invite he sends lands in an inbox rather than a
 spam folder.
 
-### Phase 3.7 — His four, before launch · **scope decision 2026-09-09**
-**Goal:** launch on the product he described, not a staged subset of it.
+### Phase 3.7 — Self-serve launch · **scope decision 2026-09-09**
+**Goal:** he launches on the product he described, and he runs it himself. Two halves: the four
+features he asked for, and the four places the platform still needs us in the loop.
+
+**The principle, stated once so it settles the design of everything below:** the trainer owns
+his environment end to end — he configures it, brands it, takes his own money, sends from his
+own identity, and brings his own people in. We can *support* him when he asks, and support is
+an explicit, audited role inside his tenant, never a back door around it. The data layer was
+already built this way; this phase brings the platform layer up to meet it.
 
 He wrote back on 2026-09-09 listing four "next steps" and asked for them **before** launch.
 Two were already in Phase 3.6 — the exercise map/video polish (§4.4) and the client agreement
@@ -252,8 +259,54 @@ Two were already in Phase 3.6 — the exercise map/video polish (§4.4) and the 
    somebody else's screen. Wording and both policy numbers are his to set
    ([go-live §1.3/1.3b/1.3c](go-live-checklist.md)); the document interpolates them.
 
-**Cost, stated plainly:** nutrition is the largest single feature left in the plan and this
-moves the launch date. That is the trade he chose, with the reasoning above.
+#### The self-serve gaps (audited 2026-09-09, all confirmed in code)
+
+The *content* layer is already fully self-serve — prices, policies, agreement wording,
+locations, availability, check-in forms, exercise library, client types, credits, expiry, tags,
+programs. Four things are not, and each one is a place the trainer currently has to come to us.
+
+5. **His own Stripe, via Connect.** `lib/stripe.ts` reads a single platform-level
+   `STRIPE_SECRET_KEY`; there is one Stripe account for the whole deployment. It works while
+   Terrence is the only tenant, but he cannot connect his own account himself and trainer #2
+   would be transacting through his. **Connect makes the onboarding self-serve by
+   construction** — Stripe's own hosted flow collects the KYC, we store the connected account
+   id on `tenants` and create sessions against it. Second-largest item in the phase after
+   nutrition. *(Load the `stripe-best-practices` skill before designing this — Accounts v2 and
+   controller properties have opinions we should follow rather than rediscover.)*
+
+6. **His own sending identity.** Same shape: one `RESEND_API_KEY` / `RESEND_FROM_EMAIL` for
+   every tenant. **The pragmatic design is not "each trainer verifies DNS records"** — that is
+   not self-serve for a personal trainer, it is a support ticket with extra steps. Send from a
+   platform domain with a per-tenant From display name and a Reply-To pointing at his real
+   address; offer true per-tenant domain verification later, for tenants who want it. This
+   pairs with the Phase 3.6 sending-domain work rather than duplicating it.
+
+7. **A branding screen.** `tenants.branding` exists as jsonb and is written exactly once, at
+   signup, as `{theme:'dark'}` — **nothing in the app reads or edits it.** Go-live 1.7 asks him
+   for a logo and colours and there is nowhere to put them. Logo upload reuses the avatars
+   storage pattern; accent colour writes into the jsonb the schema already carries.
+
+8. **Bulk invite.** `inviteSchema` takes one email and the form posts one at a time, so moving
+   a roster across means typing addresses one by one. Paste a list, create the invitations,
+   send them through the batching the mass-email composer already uses. Cheapest item here and
+   the one that most directly serves "we do not enter his data."
+
+#### Support access — the part that is nearly free
+
+"Self-managed, supported when needed" is **already in the data model**: `app_role` is
+`('owner','trainer','client','admin')`, `inviteSchema` already accepts `role: 'client' |
+'trainer'`, and `accept_invitation` inserts `_inv.role` verbatim. The only thing missing is the
+UI — `invite-client-form.tsx` hardcodes `<input type="hidden" name="role" value="client">`.
+
+So supporting him is an **invitation he issues and can revoke**, scoped by the same RLS as
+everyone else, rather than a platform back door. That is the right shape: it keeps RLS as the
+one security boundary, it is visible to him on his own roster, and it needs no impersonation
+machinery. Exposing staff invites also answers something he raised himself on the call — he
+plans to hand his Frederick clients to another trainer when he moves (¶038–039).
+
+**Cost, stated plainly:** nutrition is the largest single feature left in the plan, Connect is
+the second, and this phase now carries both. It moves the launch date meaningfully. That is the
+trade — he opens on a product he owns outright rather than one he has to ring us about.
 
 **Sequencing within pre-launch:** the Phase 3.6 P0s still come first. They gate real clients
 rather than features — a trainer who cannot book a client in, or whose invites land in spam,
@@ -266,8 +319,12 @@ cannot onboard anyone to enjoy the nutrition tracker.
   said with those two "all the features would be right there. I'm ready to go", so launching
   without them launches on a subset of the product he is expecting. Both now sit in Phase 3.7
   (§5). What remains here is the platform work, not his feature list.
-- **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin);
-  two-way Google Calendar sync; advanced analytics.
+- **multi-tenant GA** — what is *left* of it after Phase 3.7 takes Stripe Connect, per-tenant
+  branding and per-tenant sending identity: self-serve trainer onboarding at the platform
+  level, tenant subscription billing (charging trainers for the platform), and platform admin.
+  Phase 3.7 makes one trainer fully self-sufficient; this makes the *hundredth* one self-serve
+  without us touching anything.
+- Two-way Google Calendar sync; advanced analytics.
 **Business capability unlocked:** feature-complete against his own definition, then recurring
 revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
 
@@ -388,7 +445,7 @@ Full open-question list lives in [PRD §6](PRD.md); design questions in [UX note
 | 2 | Coaching core | ~3–4 wk | Sep–early Oct 2026 | My PT Hub | Online/hybrid coaching (**MVP**) |
 | 3 | Growth | ~2–3 wk | Oct 2026 | — | Acquisition funnel + mass comms |
 | 3.6 | Post-demo corrections + launch readiness | ~1–2 wk | Sep 2026 | — | He runs the app himself, on real clients |
-| 3.7 | His four, pre-launch | ~3–4 wk | Oct 2026 | MyFitnessPal | Launches on the whole product he asked for |
+| 3.7 | Self-serve launch | ~5–7 wk | Oct–Nov 2026 | MyFitnessPal | He owns and runs the whole environment himself |
 | 4 | Scale | post-launch | late 2026+ | — | Multi-tenant SaaS, Google Calendar sync, analytics |
 | 5 | AI assistant (Coach Copilot) | post-launch | 2026+ (deferred) | — | Natural-language actions; AI-native, MCP-ready |
 

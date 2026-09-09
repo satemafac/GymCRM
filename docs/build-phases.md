@@ -335,6 +335,78 @@ idea of ours — every one traces to something he said while watching the screen
   than a fallback.
 - **Video stays on YouTube.** Self-hosting was raised and dropped on cost.
 
+## Phase 3.7 — Self-serve launch — **opened 2026-09-09**
+
+Two halves: the four features Terrence asked for in his 2026-09-09 email, and the four places
+the platform still needs us in the loop. Strategy and reasoning: [roadmap.md §5](roadmap.md).
+Requirements and citations: [meeting-2026-09-07.md §7](meeting-2026-09-07.md).
+
+**The principle:** he owns his environment end to end — configures it, brands it, takes his own
+money, sends from his own identity, brings his own people in. Support is an explicit, audited
+role *inside* his tenant, never a back door around RLS.
+
+### His four
+
+1. **In-app messaging** — free-flowing trainer↔client chat, not bound to a check-in or a
+   workout. Notifications and push are wired for both roles already, so this is a surface plus
+   a table. Fold the [go-live 1.11](go-live-checklist.md) voice-note decision in here: a voice
+   note is a message type, not a separate feature.
+2. **Nutrition** — search or scan a food, see its macros, watch them come off a per-client
+   daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
+   barcodes. MyFitnessPal researched 2026-09-09 and ruled out as a starting point (private
+   partner API, closed to new applicants); ask them in parallel, treat a yes as a later import
+   path. **Largest single feature left in the plan.**
+3. **Better body render + in-app video playback** — he bundles these as one item. YouTube stays
+   the host; the player gets embedded. Already carried as Phase 3.6 P1; listed here because it
+   is one of his four.
+4. **Client Membership Agreement** — one document carrying expiry *and* cancellation. Title
+   **derives from the tenant**: `{tenant name} Client Membership Agreement`. Do not hardcode
+   his facility — the product is multi-tenant and that assumption gets found on somebody else's
+   screen. Two strings change (`business-form.tsx:51`, `waiver/page.tsx:25`); `/waiver` and the
+   `waiver_text`/`waiver_version` columns stay. Wording and both policy numbers are **his**,
+   interpolated the way `{{business}}` already is — nothing hardcoded in a template we author.
+
+### The four self-serve gaps (audited in code 2026-09-09)
+
+5. **Stripe Connect.** `lib/stripe.ts` reads one platform `STRIPE_SECRET_KEY`; there is a
+   single Stripe account for the whole deployment. `startCheckout` creates sessions on it and
+   the webhook verifies against one `STRIPE_WEBHOOK_SECRET`. Connect stores a connected account
+   id on `tenants`, creates sessions against it, and routes connected-account webhook events by
+   their `account` field. Stripe's hosted onboarding does the KYC, which is what makes this
+   self-serve rather than a form we fill in for him. **Second-largest item in the phase.**
+   *Load the `stripe-best-practices` skill before designing this.*
+6. **Per-tenant sending identity.** One `RESEND_API_KEY` / `RESEND_FROM_EMAIL` today. **Do not
+   make each trainer verify DNS** — that is a support ticket wearing a self-serve costume. Send
+   from the platform domain with a per-tenant From display name and a Reply-To pointing at his
+   real address; offer true domain verification later for tenants who want it. Pairs with the
+   Phase 3.6 sending-domain work.
+7. **Branding screen.** `tenants.branding` is jsonb, written once at signup as
+   `{theme:'dark'}`, and **read by nothing**. Go-live 1.7 asks him for a logo and colours with
+   nowhere to put them. Logo upload reuses the avatars storage pattern; accent colour writes
+   into the existing jsonb.
+8. **Bulk invite.** `inviteSchema` takes one email; the form posts one at a time. Paste a list,
+   create the invitations, send through the batching the mass-email composer already uses.
+   Cheapest item here and the one that most directly serves "we do not enter his data."
+
+### Support access — nearly free, and already the right shape
+
+`app_role` is already `('owner','trainer','client','admin')`, `inviteSchema` already accepts
+`role: 'client' | 'trainer'`, and `accept_invitation` inserts `_inv.role` verbatim. The only
+thing missing is UI: `invite-client-form.tsx` hardcodes
+`<input type="hidden" name="role" value="client">`.
+
+So supporting him becomes **an invitation he issues and can revoke**, scoped by the same RLS as
+every other member — not impersonation, not a platform back door, and visible to him on his own
+roster. Keeping RLS as the single security boundary is worth more here than any convenience an
+impersonation feature would buy. It also answers something he raised himself: he plans to hand
+his Frederick clients to another trainer when he moves (¶038–039), and that needs staff invites
+regardless.
+
+**Exit:** he connects his own Stripe and takes a real payment through it; sends an invite that
+arrives from his own name; uploads his logo and sees it on a client's screen; pastes a roster in
+one action; messages a client and gets a reply; logs a banana by barcode against a macro target
+— and none of it required us.
+
 ## Phase 4 — Later / post-launch
 
 - Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins

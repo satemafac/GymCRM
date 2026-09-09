@@ -21,13 +21,30 @@ Status of the build itself: **Phases 0–3 complete and live** at untapped-poten
 | 1.5 | **His check-in questions** — the actual weekly set | Check-ins are his #1 feature; the demo set is placeholder | `/dashboard/check-ins` |
 | 1.6 | **Exercise library review** — names, categories, which need demo links | 128 in the library (127 from his sheet + Bottoms up carry); some shorthand may still be wrong | `/dashboard/library` |
 | 1.7b | **Classify the roster** — who is in-person, online or hybrid | In-person clients lose the Workouts tab and cannot read any programming; everyone is unclassified (= full access) until he says otherwise | `/dashboard/clients` |
-| 1.7 | **Branding** — final app name, logo, colours; his bio + profile photo | Working title is "Untapped Potential" | `/dashboard/business` |
+| 1.7 | **Branding** — final app name, logo, colours; his bio + profile photo | Working title is "Untapped Potential". **Bio and photo are self-serve today; logo and colours have nowhere to go** — `tenants.branding` is written once at signup and read by nothing. A branding screen is Phase 3.7 §7; until it ships, this row is blocked on us, not on him. | `/dashboard/business` |
 | 1.8 | **Legacy Acuity credit balances** per client | Existing clients must not lose paid-for sessions. **Decided 2026-09-07: no import tooling.** He will let existing Acuity credits run down, have clients register normally, then set balances by hand — "I'm not really concerned with them doing work to re-register, that's on them." This is now the plan, not the fallback. | credit adjust on each client |
 | 1.8b | **Expiry for imported balances** | An import grants with no deadline, so legacy credits never expire until someone sets one — deliberate (don't silently expire what another system sold), but it is a decision he should make per client | roster → Change expiry |
-| 1.9 | **Stripe activation** — his own account, live keys | Test keys today; no real money can move | Vercel env |
+| 1.9 | **Stripe activation** — his own account, live keys | Test keys today; no real money can move. **Currently a platform-level env var, so it needs us** — Stripe Connect (Phase 3.7 §5) turns this into his own hosted onboarding, at which point 2.4 disappears entirely. | Vercel env → then Connect |
 | 1.10 | **Video retention** — how long form-check clips are kept (the *withdraw* path no longer leaks orphans; a deleted assignment or client still can) | Nothing auto-deletes them today, deliberately: silently removing a client's coaching history is his call, not a default. Clients can withdraw their own; trainers cannot delete either the row or the object. The same job should sweep **orphaned objects** — deleting an assignment or a client cascades the `form_videos` row away but leaves the file in the bucket, unreachable and still billed | decision, then one purge job covering both |
 | 1.11 | **Voice-note feedback** — does he actually want it in-app? | He said "send voice messages back"; v1 is text only, on purpose (see build-phases). A voice note over text may be enough — worth asking before building a recorder. **Fold this into the in-app messaging decision** (roadmap §4.6b): he asked for free-flowing chat on 2026-09-07, and a voice note is a message type, not a separate feature. | decision |
 | ~~1.12~~ | ~~**MyFitnessPal link**~~ | ✅ **Received + researched 2026-09-09.** Their API is private, partner-only, and **closed to new applicants** (request via `API@myfitnesspal.com`); the public API was deprecated Feb 2019. A premium subscription grants nothing. **Do not accept Taelor's login** — it breaches their terms, risks her account, and teaches us nothing; ask for a screen-share instead. Build on USDA FoodData Central + Open Food Facts. See [meeting notes §7](meeting-2026-09-07.md). | roadmap §4.9 |
+
+## 1b. Still needs us — and the plan to stop needing us
+
+Audited 2026-09-09 against the goal of a fully self-served, self-managed environment. Every
+row here is something the trainer cannot do himself today. All four are folded into
+**Phase 3.7**, and each one's fix is what removes it from this list permanently.
+
+| Gap | Today | Fixed by |
+|---|---|---|
+| **Payments** | One platform `STRIPE_SECRET_KEY`; one Stripe account for the whole deployment | Stripe Connect — his own hosted onboarding (3.7 §5) |
+| **Sending identity** | One `RESEND_API_KEY` / `RESEND_FROM_EMAIL` for every tenant | Per-tenant From name + Reply-To on the platform domain (3.7 §6) |
+| **Logo & colours** | `tenants.branding` written once at signup, read by nothing | Branding screen (3.7 §7) |
+| **Moving a roster in** | `inviteSchema` takes one email; the form posts one at a time | Bulk invite (3.7 §8) |
+| **Us helping him** | No UI to invite staff — the invite form hardcodes `role=client` | Expose staff invites; `app_role`, `inviteSchema` and `accept_invitation` already support it (3.7) |
+
+Support stays **inside** his tenant: an invitation he issues and can revoke, under the same RLS
+as every other member. No impersonation, no platform back door — RLS remains the one boundary.
 
 ## 2. Needs Stalanic (config / infra)
 

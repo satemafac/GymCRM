@@ -354,8 +354,10 @@ role *inside* his tenant, never a back door around RLS.
 2. **Nutrition** — search or scan a food, see its macros, watch them come off a per-client
    daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
    barcodes. MyFitnessPal researched 2026-09-09 and ruled out as a starting point (private
-   partner API, closed to new applicants); ask them in parallel, treat a yes as a later import
-   path. **Largest single feature left in the plan.**
+   partner API, closed to new applicants). **Decided 2026-09-09: we are not applying** — the
+   programme is shut to new applicants, so an application is a letter into a drawer, and the
+   open-data build is not a fallback we are settling for, it is the design. **Largest single
+   feature left in the plan.**
 3. **Better body render + in-app video playback** — he bundles these as one item. YouTube stays
    the host; the player gets embedded. Already carried as Phase 3.6 P1; listed here because it
    is one of his four.

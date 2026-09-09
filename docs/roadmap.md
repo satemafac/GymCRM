@@ -1,8 +1,8 @@
 # Product Roadmap — Hybrid Trainer Platform
 
-**Version 1.1 — updated 2026-09-07** (v1.0, 2026-07-06) · Working title: *Untapped Potential* (app name TBD — see [PRD §6](PRD.md))
+**Version 1.2 — updated 2026-09-09** (v1.0, 2026-07-06) · Working title: *Untapped Potential* (app name TBD — see [PRD §6](PRD.md))
 
-> **Latest change:** the 2026-09-07 client demo added **Phase 3.6** (§5) and re-scoped Phase 4 around the two features Terrence named as finishing the product. Requirements, decisions and citations: [meeting-2026-09-07.md](meeting-2026-09-07.md).
+> **Latest change:** the 2026-09-07 client demo added **Phase 3.6** (§5) and re-scoped Phase 4 around the two features Terrence named as finishing the product. His written follow-up of 2026-09-09 confirmed all four, settled the waiver packaging, and put **in-app messaging first**. Requirements, decisions and citations: [meeting-2026-09-07.md](meeting-2026-09-07.md) (§7 covers the follow-up).
 
 This is the north-star roadmap: what we're building, in what order, and why each piece wins. It ties together the [client meeting](../CLAUDE.md), the [market research](market-research.md), the [UX teardown](competitor-ux-notes.md) of My PT Hub/Vagaro, and the live account walkthroughs. It is the strategic layer; [build-phases.md](build-phases.md) is the tactical engineering companion (same phase numbering, with per-phase exit criteria). Scope authority remains [PRD.md](PRD.md).
 
@@ -136,8 +136,10 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - Meal plans with food-database macro auto-lookup, targets on the profile, food logging folded into check-ins.
 - **Promoted from P2.** He named nutrition and in-app messaging as "the next and probably final two pieces of the puzzle" (meeting ¶550–579) — the ambiguity flagged in §10 is now resolved: it is wanted, after the MVP, not "later, maybe."
 - **What he actually described** (¶596–602): log a food by name or **barcode scan**, see its calories/protein/carbs/fat, and have it deduct from a target he sets per client — "you have this many calories left for the day, this much protein left for the day." That is the whole feature. Meal *plans* were not what he asked for.
-- **His preferred route is integrating MyFitnessPal**, which he and Taylor already pay for — "as long as people can track what they're eating, I actually don't care" how. Two hard constraints he has not seen: MFP's API is partner-gated and commercially licensed, and a consumer premium subscription grants nothing to a third-party app. He is sending a link so we can check it properly.
-- **Realistic options, in order:** (1) an open food database — USDA FoodData Central is free and public; Open Food Facts carries the barcodes MFP's scanner uses — behind our own logging UI; (2) a paid aggregator (Nutritionix/Edamam) for better branded-food coverage; (3) an MFP partner integration only if their terms turn out to allow it. He flagged the real risk himself in reverse: the value is in the food data, not the UI, so whoever owns the database owns the feature.
+- **His preferred route is integrating MyFitnessPal**, which he and Taelor already pay for — "as long as people can track what they're eating, I actually don't care" how.
+- **Researched 2026-09-09, and the answer is no (for now).** MFP's API is private and partner-only, the programme is **closed to new applicants**, and access is requested by writing to `API@myfitnesspal.com` with a company and a use case; the public API was deprecated in February 2019. A consumer premium subscription grants nothing — it is a business partnership, not a feature you can buy. (He offered to supply a household member's login; we decline it. It breaches their terms, risks her account, and yields no engineering access.)
+- **So we build it on open data.** **USDA FoodData Central** (free, ~250k branded and unbranded foods) for the nutrient core, **Open Food Facts** (free, 2.5M+ products across 180+ countries) for the barcodes his scanner needs. That covers exactly what he described. Paid aggregators are priced for companies, not a solo trainer — Chomp ~$299/mo, Nutritionix from ~$1,850/mo — so they are a later optimisation, not a starting point.
+- **Ask MFP in parallel, plan without them.** If they ever say yes it becomes an import path on top of a feature that already works. He named the real risk himself in reverse: the value is in the food data, so whoever owns the database owns the feature — which is the argument for building on open data rather than renting it.
 
 ### 4.10 Multi-tenant / white-label platform (P2)
 - Self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing, tenant admin. The SaaS play (see §8.4).
@@ -232,11 +234,14 @@ spam folder.
 
 ### Phase 4 — Scale · post-launch
 **Goal:** deepen the product and open the SaaS opportunity.
-- **His "final two pieces of the puzzle" lead this phase** (his words, ¶578): **nutrition
-  tracking** (§4.9 — food/barcode logging against per-client macro targets, MyFitnessPal
-  integration investigated first) and **in-app messaging** (§4.6b — free-flowing trainer↔client
-  chat so a form-check reply doesn't leave the app). He put it plainly: with those two, "all
-  the features would be right there. I'm ready to go."
+- **His "final two pieces of the puzzle" lead this phase** (his words, ¶578), and his written
+  follow-up of 2026-09-09 ordered them: **in-app messaging first** (§4.6b — free-flowing
+  trainer↔client chat, which he framed as streamlining "communication and client check-ins"),
+  then **nutrition tracking** (§4.9 — food and barcode logging against per-client macro
+  targets, on open data; MyFitnessPal investigated and ruled out as a starting point). He put
+  it plainly: with those two, "all the features would be right there. I'm ready to go."
+- Alongside them, the two exercise-library asks he bundles as one item: a **better body
+  render** and **in-app video playback** (§4.4).
 - Then **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin);
   two-way Google Calendar sync; advanced analytics.
 **Business capability unlocked:** feature-complete against his own definition, then recurring

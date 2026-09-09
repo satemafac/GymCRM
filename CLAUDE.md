@@ -66,10 +66,17 @@ pnpm verify:waiver      # waiver: versioned re-prompt, append-only server-author
 pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
+pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
+pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers interpolated — pure unit tests
 ```
 
-All twenty-two suites are expected green (**470 assertions**) — `pnpm verify:all` runs the lot; the
-DB-backed ones need Docker + `pnpm db:start`.
+All suites are expected green (**513 assertions across 26 script runs**) — `pnpm verify:all` runs
+the lot; the DB-backed ones need Docker + `pnpm db:start`.
+
+**A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
+fixed future window and, on its first cut, collided with its own leftovers on a second run — so it
+only passed on a fresh database. It now clears that window at both ends. A suite that passes only
+once is a suite that quietly stops being run.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Five shipped bugs were found only by driving the deployed app — most starkly a

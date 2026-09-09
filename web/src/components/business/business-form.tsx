@@ -9,6 +9,7 @@ export function BusinessForm({
   bio,
   waiverText,
   waiverDraft,
+  agreementTitle,
   waiverVersion,
   acceptedCount,
   clientCount,
@@ -16,8 +17,10 @@ export function BusinessForm({
   name: string
   bio: string | null
   waiverText: string | null
-  /** Offered when no waiver exists yet, so the trainer edits a draft rather than a blank box. */
+  /** Offered when no agreement exists yet, so the trainer edits a draft rather than a blank box. */
   waiverDraft: string
+  /** "<Business> Client Membership Agreement" — derived from the tenant, never hardcoded. */
+  agreementTitle: string
   waiverVersion: number
   acceptedCount: number
   clientCount: number
@@ -48,7 +51,7 @@ export function BusinessForm({
 
       <div className="border-t border-border pt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Label htmlFor="waiverText">Client waiver</Label>
+          <Label htmlFor="waiverText">{agreementTitle}</Label>
           {/* Keyed off the TEXT, not the version: the version is monotonic, so a trainer who
               clears their waiver would otherwise still see "v3 · 0 of 1 agreed" against an
               empty box. */}
@@ -82,6 +85,10 @@ export function BusinessForm({
           <strong className="font-medium text-muted">Editing it re-asks everyone</strong> — that
           is deliberate, so amended terms are actually agreed to. The draft is a starting point,
           not legal advice; have it reviewed before you rely on it.
+        </p>
+        <p className="mt-1 text-xs text-subtle">
+          The draft fills in your own cancellation window and session expiry from Policies
+          below, so the agreement and the app say the same thing.
         </p>
       </div>
 

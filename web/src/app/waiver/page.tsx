@@ -3,6 +3,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
 import { acceptWaiver } from '@/app/actions/waiver'
+import { agreementTitle } from '@/lib/waiver-template'
 import { SubmitButton } from '@/components/ui/form'
 
 export default async function WaiverPage() {
@@ -22,9 +23,14 @@ export default async function WaiverPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-medium text-fg">Before you start</h1>
+      {/* The document's own name, derived from the tenant. "Before you start" described the
+          moment rather than the thing being agreed to — and a client who later asks "what
+          did I sign?" needs it to have a name. Terrence asked for this wording; deriving it
+          rather than hardcoding his keeps it right for the next trainer. */}
+      <h1 className="text-2xl font-medium text-fg">{agreementTitle(business)}</h1>
       <p className="mt-2 text-sm text-muted">
-        {business} asks every client to read and agree to this. It takes a minute.
+        {business} asks every client to read and agree to this before you start. It takes a
+        minute.
       </p>
 
       {/* Scrolls in its own box rather than the page, so the accept button stays reachable

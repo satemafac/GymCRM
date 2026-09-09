@@ -10,7 +10,7 @@ import { SalesList } from '@/components/programs/sales-list'
 import { getOrigin } from '@/lib/origin'
 import { PoliciesForm } from '@/components/business/policies-form'
 import { getActiveClientCount, getWaiverAcceptanceCount } from '@/lib/waiver-data'
-import { waiverDraft } from '@/lib/waiver-template'
+import { waiverDraft, agreementTitle } from '@/lib/waiver-template'
 import { readPolicies } from '@/lib/policies'
 
 // Where a trainer edits the business identity their clients see. The mirror of the client's
@@ -60,7 +60,8 @@ export default async function BusinessPage() {
           name={tenant?.name ?? ''}
           bio={(tenant?.bio as string | null) ?? null}
           waiverText={(tenant?.waiver_text as string | null) ?? null}
-          waiverDraft={waiverDraft((tenant?.name as string) ?? '')}
+          waiverDraft={waiverDraft((tenant?.name as string) ?? '', policies)}
+          agreementTitle={agreementTitle((tenant?.name as string) ?? '')}
           waiverVersion={waiverVersion}
           acceptedCount={acceptedCount}
           clientCount={clientCount}

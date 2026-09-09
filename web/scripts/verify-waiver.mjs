@@ -50,7 +50,14 @@ function checkTemplateShape() {
     'no draft paragraph is hard-wrapped (pre-wrap would freeze the breaks in)',
     overWrapped.length === 0,
   )
-  ok('the draft states the 90-day rule the trainer asked for', /90 days/.test(body))
+  ok('the draft covers session expiry', /expire/i.test(body))
+  // Inverted on 2026-09-09. This used to assert the literal "90 days". Both policy numbers
+  // are now interpolated from Policies, so a hardcoded one is the DEFECT: a trainer who sets
+  // 120 days would have their clients agreeing to 90 while the app enforced 120. Guarding
+  // the absence catches a well-meaning edit that writes the number back into the prose.
+  ok('no policy number is hardcoded in the prose', !/\b\d+\s*(days|hours)\b/i.test(body))
+  ok('expiry reads its number from Policies', body.includes('{{validity}}'))
+  ok('cancellation reads its window from Policies', body.includes('{{cancelWindow}}'))
 }
 
 async function run() {

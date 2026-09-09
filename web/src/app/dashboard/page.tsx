@@ -31,6 +31,7 @@ import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
 import { BookClientForm } from '@/components/booking/book-client-form'
+import { getPendingFormVideos } from '@/lib/form-video-data'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -392,12 +393,13 @@ async function TrainerView({
   // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
   // from the same instant the rows were selected against — and never from the browser's.
   const nowIso = new Date().toISOString()
-  const [pending, confirmed, radar, clients, locations] = await Promise.all([
+  const [pending, confirmed, radar, clients, locations, formVideos] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
     getRenewalRadar(supabase, tenantId, nowIso),
     getClients(supabase, tenantId),
     getLocations(supabase, tenantId),
+    getPendingFormVideos(supabase, tenantId),
   ])
 
   return (
@@ -430,6 +432,24 @@ async function TrainerView({
           </ul>
         )}
       </section>
+
+      {/* A client who filmed a set is waiting on an answer, exactly like a booking request —
+          so it belongs on the triage screen, not only on Workouts where the queue lives. He
+          starts his day here; a video sitting unwatched for three days because the only
+          pointer to it was on another tab is the failure this prevents. Shown only when
+          there is something to see: Today earns its authority by never crying wolf. */}
+      {formVideos.length > 0 && (
+        <Link
+          href="/dashboard/workouts"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card px-4 py-3 text-sm transition-colors hover:border-brand/60 sm:px-6"
+        >
+          <span className="text-fg">
+            <span className="font-medium tabular-nums text-brand">{formVideos.length}</span> form
+            check{formVideos.length === 1 ? '' : 's'} waiting on you
+          </span>
+          <span className="shrink-0 text-xs text-accent">Review →</span>
+        </Link>
+      )}
 
       {/* Churn risk sits under the request queue: requests have a client waiting on an
           answer, this is important but not time-critical in the same way. */}

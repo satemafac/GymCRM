@@ -103,6 +103,20 @@ async function run() {
 
   const book = (db, args) => db.rpc('create_booking', { _tenant: tenantId, ...args })
 
+  // Everything this suite books lives in a window 400+ days out, which nothing else touches.
+  // Clearing it at BOTH ends matters: run twice without a db:reset and the second run
+  // collided with its own leftovers on the happy path, so the suite only passed on a fresh
+  // database. A suite that only passes once is a suite that stops being run.
+  const clearWindow = async () => {
+    await admin
+      .from('bookings')
+      .delete()
+      .eq('tenant_id', tenantId)
+      .gte('starts_at', at(-1, 0))
+      .lte('starts_at', at(10, 0))
+  }
+  await clearWindow()
+
   // ---- the gate -----------------------------------------------------------
   await setBalance(5)
   const s0 = at(0, 14)
@@ -250,7 +264,7 @@ async function run() {
   ok('cancelling a trainer-booked session returns the credit', (await balance()) === afterBook + 1)
 
   // ---- cleanup ------------------------------------------------------------
-  await admin.from('bookings').delete().eq('tenant_id', tenantId).in('client_id', [other.id])
+  await clearWindow()
   await admin.from('tenant_members').delete().eq('user_id', other.id)
   await admin.from('profiles').delete().in('id', [other.id, outsider.id])
 

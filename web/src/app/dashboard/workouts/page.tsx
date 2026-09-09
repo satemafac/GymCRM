@@ -122,22 +122,35 @@ export default async function WorkoutsPage() {
       )}
 
       {/* Above the library, because it is the only thing on this screen with someone waiting
-          on the other end. No new nav tab: six is the hard ceiling on a 375px phone. */}
-      {formVideos.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
-            Form checks waiting
+          on the other end. No new nav tab: six is the hard ceiling on a 375px phone.
+
+          Rendered even when EMPTY, which it did not used to be. The whole feature was
+          invisible until the first video arrived, so Terrence — who had never seen one —
+          asked on the 2026-09-07 call whether form checks went to his email, and the honest
+          answer was that nobody had looked. A section that only exists once it has contents
+          cannot answer "where does this show up on my end?" before it matters. */}
+      <section className="mt-6">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+          Form checks
+          {formVideos.length > 0 && (
             <span className="ml-2 rounded-full bg-brand/15 px-2 py-0.5 text-xs tabular-nums text-brand">
               {formVideos.length}
             </span>
-          </h2>
+          )}
+        </h2>
+        {formVideos.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-subtle">
+            When a client films a set and sends it, it lands here and you get a notification.
+            Watch it, write back, and they hear from you — all in the app.
+          </p>
+        ) : (
           <div className="space-y-3">
             {formVideos.map((v) => (
               <FormVideoReview key={v.id} video={v} canReview />
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="mt-6">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">

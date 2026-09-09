@@ -248,7 +248,15 @@ misdated stamp — the work landed 2026-09-07. It is left as-is because the migr
 applied to production and renaming an applied migration breaks its recorded history; ordering
 is unaffected, since it still sorts after `20260822000004`.
 
-## Phase 3.6 — Post-demo corrections (2026-09-07 client check-in) — **opened**
+## Phase 3.6 — Post-demo corrections (2026-09-07 client check-in) — **P0s built 2026-09-09**
+
+> **Status:** all six P0s are closed. #1 (his login) he did himself on 2026-09-09; #2, #5 and
+> #6 shipped in `b366599` and the commit that follows this note; #3 (the agreement) shipped
+> with them; #4 (the Resend sending domain) is DNS and Vercel env, so it is Stalanic's to do
+> and is tracked in [go-live 2.3](go-live-checklist.md). The P1 polish below is still open.
+>
+> New coverage: `verify:trainer-booking` (18) and `verify:agreement` (19); `verify:gating`
+> grew the write side 21 → 24 and `verify:waiver` 21 → 24. Suite total 470 → **513**.
 
 Second full demo with Terrence. Requirements, quotes and paragraph citations:
 [meeting-2026-09-07.md](meeting-2026-09-07.md). Strategy side: [roadmap.md §5](roadmap.md).

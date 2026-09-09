@@ -120,8 +120,17 @@ Deliberately left as a live demo — **remove before real clients onboard**:
 - **"Plank variations"** (2 × 30s, **30s rest**) on the Core workout template — the only item with rest prescribed, so it is the working demo of the rest timer
 - Test sets logged for **Atem** on 2026-08-11 (Bicycle crunches, Plank variations)
 - Demo clients on the roster (Atem, Karl, Shawn) and the **Rockville** location
-- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`), **unpublished 2026-08-22 —
-  the storefront now returns 404 to the public**. Lower body / Upper body / Core attached,
+- **"12 Week Shred" program** (`/p/anu-lifestyle/12-week-shred`) — ⚠️ **live and buyable again
+  as of 2026-09-09**, at $49.00. It was unpublished on 2026-08-22 and this list said so; a
+  check from outside during the Phase 3.6 deploy found it serving 200 with a working Buy
+  button. Most likely republished to demo the storefront on the 2026-09-07 call, where
+  Terrence saw it working and liked it (¶486–496).
+
+  **Nothing can be charged today** — Stripe is still on test keys. But this is precisely the
+  page §1.9/§2.4 turn into real money: the moment live keys land, a stranger with the link
+  buys a programme for real. **Decide before those keys go in**: unpublish it, or leave it up
+  deliberately as his first live product. Verify by the public URL rather than the toggle —
+  `public_program()` filters on `is_published`, so a 404 means the flag really moved. Lower body / Upper body / Core attached,
   plus two test-mode sales: one to `john@mail.com` (revoked, account removed) and one to
   `anustalanic+3@gmail.com`, which is a real working client account with three assigned
   workouts.

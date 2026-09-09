@@ -232,17 +232,41 @@ in the room. **Exit:** Terrence books a session for a real client from his own l
 credit moves, the client is notified, and an invite he sends lands in an inbox rather than a
 spam folder.
 
+### Phase 3.7 — His four, before launch · **scope decision 2026-09-09**
+**Goal:** launch on the product he described, not a staged subset of it.
+
+He wrote back on 2026-09-09 listing four "next steps" and asked for them **before** launch.
+Two were already in Phase 3.6 — the exercise map/video polish (§4.4) and the client agreement
+(§4.2 policies). The other two moved here out of Phase 4:
+
+1. **In-app messaging** (§4.6b) — his first-listed item, framed as streamlining "communication
+   and client check-ins". Notifications and push are already wired for both roles, so this is
+   a surface and a table rather than new infrastructure.
+2. **Nutrition tracking** (§4.9) — search or scan a food, see its macros, watch them come off a
+   per-client daily target. Built on open data (USDA FoodData Central + Open Food Facts);
+   MyFitnessPal investigated 2026-09-09 and ruled out as a starting point.
+3. **A better body render + in-app video playback** (§4.4) — he bundles these as one item.
+4. **The client agreement** — one document carrying expiry *and* cancellation, titled
+   `{tenant name} Client Membership Agreement`. **Derived from the tenant, never hardcoded to
+   his facility** — the platform is multi-tenant and a hardcoded title would be discovered on
+   somebody else's screen. Wording and both policy numbers are his to set
+   ([go-live §1.3/1.3b/1.3c](go-live-checklist.md)); the document interpolates them.
+
+**Cost, stated plainly:** nutrition is the largest single feature left in the plan and this
+moves the launch date. That is the trade he chose, with the reasoning above.
+
+**Sequencing within pre-launch:** the Phase 3.6 P0s still come first. They gate real clients
+rather than features — a trainer who cannot book a client in, or whose invites land in spam,
+cannot onboard anyone to enjoy the nutrition tracker.
+
 ### Phase 4 — Scale · post-launch
 **Goal:** deepen the product and open the SaaS opportunity.
-- **His "final two pieces of the puzzle" lead this phase** (his words, ¶578), and his written
-  follow-up of 2026-09-09 ordered them: **in-app messaging first** (§4.6b — free-flowing
-  trainer↔client chat, which he framed as streamlining "communication and client check-ins"),
-  then **nutrition tracking** (§4.9 — food and barcode logging against per-client macro
-  targets, on open data; MyFitnessPal investigated and ruled out as a starting point). He put
-  it plainly: with those two, "all the features would be right there. I'm ready to go."
-- Alongside them, the two exercise-library asks he bundles as one item: a **better body
-  render** and **in-app video playback** (§4.4).
-- Then **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin);
+- ~~Nutrition and in-app messaging lead this phase~~ — **moved into pre-launch scope on
+  2026-09-09.** He asked for all four of his items before launch, and the reasoning holds: he
+  said with those two "all the features would be right there. I'm ready to go", so launching
+  without them launches on a subset of the product he is expecting. Both now sit in Phase 3.7
+  (§5). What remains here is the platform work, not his feature list.
+- **multi-tenant GA** (self-serve onboarding, Stripe Connect, tenant billing, admin);
   two-way Google Calendar sync; advanced analytics.
 **Business capability unlocked:** feature-complete against his own definition, then recurring
 revenue from *other* trainers — the platform becomes an asset, not just a tool (see §8.4).
@@ -363,8 +387,9 @@ Full open-question list lives in [PRD §6](PRD.md); design questions in [UX note
 | 1 | Scheduling + credits | ~3–4 wk | Aug–Sep 2026 | Acuity + Square | Automated recurring revenue |
 | 2 | Coaching core | ~3–4 wk | Sep–early Oct 2026 | My PT Hub | Online/hybrid coaching (**MVP**) |
 | 3 | Growth | ~2–3 wk | Oct 2026 | — | Acquisition funnel + mass comms |
-| 3.5 | Post-demo corrections + launch readiness | ~1–2 wk | Sep 2026 | — | He runs the app himself, on real clients |
-| 4 | Scale | post-launch | late 2026+ | — | Nutrition + in-app messaging (his "final two"), then multi-tenant SaaS |
+| 3.6 | Post-demo corrections + launch readiness | ~1–2 wk | Sep 2026 | — | He runs the app himself, on real clients |
+| 3.7 | His four, pre-launch | ~3–4 wk | Oct 2026 | MyFitnessPal | Launches on the whole product he asked for |
+| 4 | Scale | post-launch | late 2026+ | — | Multi-tenant SaaS, Google Calendar sync, analytics |
 | 5 | AI assistant (Coach Copilot) | post-launch | 2026+ (deferred) | — | Natural-language actions; AI-native, MCP-ready |
 
-**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the *first* meeting asked for shipped by Phase 3. The 2026-09-07 demo added Phase 3.6 (six P0 corrections plus four pieces of polish) and gave Phase 4 a definition in his own words — nutrition and in-app messaging are the two features that, in his judgement, finish the product. The SaaS upside follows; the AI assistant (Phase 5) remains a reviewed-and-approved post-MVP bet.
+**MVP (Phases 0–2): ~8–10 weeks, live in his slow season.** Everything the *first* meeting asked for shipped by Phase 3. The 2026-09-07 demo added Phase 3.6 (six P0 corrections plus four pieces of polish). His written follow-up of 2026-09-09 then added **Phase 3.7**: he asked for all four of his outstanding features *before* launch, which pulled nutrition and in-app messaging out of Phase 4. That moves the date — nutrition is the biggest thing left to build — and it means he launches on the whole product rather than a staged subset. Phase 4 is now platform work: multi-tenant SaaS, Google Calendar sync, analytics. The AI assistant (Phase 5) remains a reviewed-and-approved post-MVP bet.

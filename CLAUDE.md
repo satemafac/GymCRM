@@ -73,6 +73,14 @@ pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers
 All suites are expected green (**513 assertions across 26 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
+**Two spaces vanish in JSX, and only the DOM will tell you.** Text that follows an
+expression and then wraps onto the next line loses the space after `}` — `Times are {tz} time`
+rendered as "New Yorktime", and `{n} in-person {noun} not listed` as "client isnot listed".
+Both shipped past typecheck, lint, a green suite and a clean build on 2026-09-09, and both
+were caught by reading `textContent` in the browser. This has now bitten four times in this
+repo. Use `{' '}` at the wrap point, and check the rendered text — not the source — whenever
+copy interpolates a value.
+
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it
 only passed on a fresh database. It now clears that window at both ends. A suite that passes only

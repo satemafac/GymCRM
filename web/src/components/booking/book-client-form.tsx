@@ -4,7 +4,6 @@ import { useActionState, useState } from 'react'
 import { createBooking, type ActionState } from '@/app/actions/booking'
 import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { STUDIO_TIME_ZONE } from '@/lib/utils'
 
 type Client = { id: string; name: string; balance: number }
 type Location = { id: string; name: string }
@@ -117,9 +116,12 @@ export function BookClientForm({
           <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">
             Book session
           </MiniSubmit>
+          {/* "ET" is what every other time in the app says — notifications, emails and the
+              schedule all render `formatDateTime(...) + ' ET'`. Deriving a label from the
+              tz string instead was both inconsistent and wrong: JSX ate the space and it
+              rendered "New Yorktime". */}
           <span className="text-xs text-subtle">
-            Times are {STUDIO_TIME_ZONE.split('/')[1].replace('_', ' ')} time. They&rsquo;ll be
-            told straight away.
+            Times are ET. They&rsquo;ll be told straight away.
           </span>
         </div>
 

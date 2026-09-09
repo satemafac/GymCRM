@@ -68,9 +68,9 @@ export function AssignForm({
           send him hunting; naming the setting and where it lives ends the hunt. */}
       {gated > 0 && (
         <p className="text-xs text-subtle">
-          {gated} in-person {gated === 1 ? 'client is' : 'clients are'} not listed — in-person
-          clients don&rsquo;t get workouts. Change someone to Hybrid or Online on the Clients
-          screen to program for them.
+          {gated} in-person {gated === 1 ? 'client is' : 'clients are'}{' '}
+          not listed — in-person clients don&rsquo;t get workouts. Change someone to Hybrid or
+          Online on the Clients screen to program for them.
         </p>
       )}
 

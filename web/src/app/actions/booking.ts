@@ -3,21 +3,86 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
-import { bookingRequestSchema, adjustCreditsSchema, creditDeadlineSchema } from '@/lib/validators'
+import {
+  bookingRequestSchema,
+  createBookingSchema,
+  adjustCreditsSchema,
+  creditDeadlineSchema,
+} from '@/lib/validators'
 import { endOfDayIso } from '@/lib/utils'
-import { notifyBookingRequest, notifyBookingDecision } from '@/lib/notifications'
+import {
+  notifyBookingRequest,
+  notifyBookingDecision,
+  notifyBookingCreated,
+} from '@/lib/notifications'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
 // Turn raw Postgres RAISE messages from the credit RPCs into friendly copy.
 function friendly(message: string): string {
   if (/insufficient credits/i.test(message)) return "You don't have any session credits left."
+  if (/that client already has a session/i.test(message))
+    return 'That client already has a session at that time.'
+  if (/pick a client/i.test(message)) return 'Pick a client.'
   if (/already have a session/i.test(message)) return 'You already have a session at that time.'
   if (/not a member/i.test(message)) return 'You are not part of this workspace.'
   if (/not allowed/i.test(message)) return 'You are not allowed to do that.'
   if (/cannot (approve|decline|cancel|complete|no-show) a/i.test(message))
     return message.charAt(0).toUpperCase() + message.slice(1) + '.'
   return message
+}
+
+// The trainer books a client in directly — no request, no approval, because he IS the
+// approver. create_booking() lands it 'confirmed' and takes the credit in the same
+// transaction, so the balance moves when the session enters the calendar rather than when
+// it is attended. That is the same moment a client's own request moves it.
+//
+// Note the error copy here addresses the TRAINER, not the client: "that client already has
+// a session", "they have no session credits left". Reusing friendly() verbatim would have
+// told him he was out of credits.
+export async function createBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!ctx.isCoach) return { error: 'Only trainers can book a client in.' }
+
+  const parsed = createBookingSchema.safeParse({
+    tenantId: ctx.active.tenant_id,
+    clientId: formData.get('clientId'),
+    locationId: formData.get('locationId') || undefined,
+    startsAt: formData.get('startsAt'),
+    endsAt: formData.get('endsAt'),
+    note: formData.get('note') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('create_booking', {
+    _tenant: parsed.data.tenantId,
+    _client: parsed.data.clientId,
+    _location: parsed.data.locationId ?? null,
+    // The booking is his — he is the one standing in the gym for it. The RPC uses this to
+    // stop him being in two places at once, which no other path can catch now that there
+    // is no approval step to eyeball the clash.
+    _trainer: ctx.profileId,
+    _starts_at: new Date(parsed.data.startsAt).toISOString(),
+    _ends_at: new Date(parsed.data.endsAt).toISOString(),
+    _note: parsed.data.note ?? null,
+  })
+  if (error) {
+    if (/insufficient credits/i.test(error.message)) {
+      return { error: 'They have no session credits left — add some first.' }
+    }
+    return { error: friendly(error.message) }
+  }
+
+  await notifyBookingCreated({
+    tenantId: parsed.data.tenantId,
+    clientId: parsed.data.clientId,
+    startsAt: new Date(parsed.data.startsAt).toISOString(),
+  })
+  revalidatePath('/dashboard')
+  revalidatePath(`/dashboard/clients/${parsed.data.clientId}`)
+  return { ok: 'Session booked — they have been told.' }
 }
 
 // Client requests a session. request_booking() atomically holds one credit and

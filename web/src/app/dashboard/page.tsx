@@ -18,6 +18,8 @@ import {
   getUpcomingConfirmed,
   getManagedClients,
   getSubscriptions,
+  getClients,
+  getLocations,
   type BookingRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
@@ -28,6 +30,7 @@ import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
+import { BookClientForm } from '@/components/booking/book-client-form'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -389,10 +392,12 @@ async function TrainerView({
   // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
   // from the same instant the rows were selected against — and never from the browser's.
   const nowIso = new Date().toISOString()
-  const [pending, confirmed, radar] = await Promise.all([
+  const [pending, confirmed, radar, clients, locations] = await Promise.all([
     getPendingRequests(supabase, tenantId),
     getUpcomingConfirmed(supabase, tenantId),
     getRenewalRadar(supabase, tenantId, nowIso),
+    getClients(supabase, tenantId),
+    getLocations(supabase, tenantId),
   ])
 
   return (
@@ -432,6 +437,18 @@ async function TrainerView({
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming sessions</h2>
+        {/* Booking lives with the sessions it creates, not in a separate screen — the
+            trainer is already here reading the diary when he decides to add to it. */}
+        <BookClientForm
+          clients={clients.map((c) => ({
+            id: c.client_id,
+            name: c.name ?? c.email ?? 'Client',
+            balance: c.balance,
+          }))}
+          locations={locations
+            .filter((l) => l.is_active)
+            .map((l) => ({ id: l.id, name: l.name }))}
+        />
         {confirmed.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No confirmed sessions yet.</p>
         ) : (

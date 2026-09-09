@@ -123,6 +123,18 @@ export const bookingRequestSchema = z.object({
   note: z.string().max(500).optional(),
 })
 
+// The trainer books a client in. Sibling of bookingRequestSchema: clientId is REQUIRED
+// (there is no "me" to fall back on — staff never book themselves) and the note is the
+// trainer's, so it lands in the same client_note column the client would have written.
+export const createBookingSchema = z.object({
+  tenantId: z.string().uuid(),
+  clientId: z.string().uuid({ message: 'Pick a client' }),
+  locationId: z.string().uuid().optional().nullable(),
+  startsAt: z.string().min(1, 'Pick a time'),
+  endsAt: z.string().min(1, 'Pick a time'),
+  note: z.string().max(500).optional(),
+})
+
 export const adjustCreditsSchema = z.object({
   clientId: z.string().uuid(),
   amount: z.coerce
@@ -212,6 +224,7 @@ export type SignInInput = z.infer<typeof signInSchema>
 export type SignUpTrainerInput = z.infer<typeof signUpTrainerSchema>
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>
+export type CreateBookingInput = z.infer<typeof createBookingSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>

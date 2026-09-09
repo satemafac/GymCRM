@@ -12,7 +12,7 @@ export function AssignForm({
   today,
 }: {
   templates: TemplateRow[]
-  clients: { id: string; name: string }[]
+  clients: { id: string; name: string; canProgram: boolean }[]
   // Passed from the server so the default date matches the trainer's timezone rather
   // than the browser's — and so it can't differ between render and hydration.
   today: string
@@ -21,6 +21,12 @@ export function AssignForm({
   useActionRefresh(state)
 
   if (templates.length === 0 || clients.length === 0) return null
+
+  // An in-person client cannot read an assignment — the database refuses the write too
+  // (20260909000002). Listing them here anyway and failing on submit would be the app
+  // telling the trainer his roster is one thing and then behaving as if it were another.
+  const assignable = clients.filter((c) => c.canProgram)
+  const gated = clients.length - assignable.length
 
   return (
     <form action={action} className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -37,12 +43,19 @@ export function AssignForm({
         </div>
         <div>
           <Label htmlFor="assign-client">Client</Label>
-          <select id="assign-client" name="clientId" className={selectClass} required>
-            {clients.map((c) => (
+          <select
+            id="assign-client"
+            name="clientId"
+            className={selectClass}
+            required
+            disabled={assignable.length === 0}
+          >
+            {assignable.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
+            {assignable.length === 0 && <option value="">No-one to assign to</option>}
           </select>
         </div>
         <div>
@@ -50,6 +63,16 @@ export function AssignForm({
           <Input id="assign-date" name="scheduledOn" type="date" defaultValue={today} />
         </div>
       </div>
+
+      {/* Says WHY they are missing, and how to change it. "Some clients aren't listed" would
+          send him hunting; naming the setting and where it lives ends the hunt. */}
+      {gated > 0 && (
+        <p className="text-xs text-subtle">
+          {gated} in-person {gated === 1 ? 'client is' : 'clients are'} not listed — in-person
+          clients don&rsquo;t get workouts. Change someone to Hybrid or Online on the Clients
+          screen to program for them.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <MiniSubmit className="border border-border text-fg hover:border-border-strong">

@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import {
   sendBookingRequestEmail,
   sendBookingDecisionEmail,
+  sendBookingCreatedEmail,
   sendCheckInReminderEmail,
   sendLowCreditsEmail,
   sendPurchaseEmail,
@@ -252,6 +253,64 @@ export async function notifyBookingDecision(params: {
             tenantName: tenant?.name ?? 'your studio',
             whenText,
             approved: params.approved,
+            forName,
+          })
+        : Promise.resolve(),
+    ])
+  } catch {
+    // ignore
+  }
+}
+
+// The trainer booked a client in. Same delivery shape as notifyBookingDecision — in-app
+// always, email when there is an inbox, guardian's inbox for a dependent — but different
+// words, because this is news rather than an answer. The client did not ask for this
+// session, so telling them it was "confirmed" would send them hunting for a request they
+// never made.
+export async function notifyBookingCreated(params: {
+  tenantId: string
+  clientId: string
+  startsAt: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [{ data: tenant }, { data: client }] = await Promise.all([
+      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
+    ])
+
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'Your family member'
+    }
+    const whenText = formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET'
+
+    await Promise.all([
+      pushInApp(admin, [
+        {
+          tenant_id: params.tenantId,
+          recipient_id: await notifyTarget(admin, params.clientId),
+          type: 'booking_created',
+          title: forName ? `${forName} has a session booked` : 'Your trainer booked you in',
+          body: whenText,
+        },
+      ]),
+      to
+        ? sendBookingCreatedEmail({
+            to,
+            tenantName: tenant?.name ?? 'your studio',
+            whenText,
             forName,
           })
         : Promise.resolve(),

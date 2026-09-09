@@ -16,6 +16,7 @@ import { ConsistencyCard } from '@/components/training/consistency'
 import { MuscleBalance } from '@/components/training/muscle-balance'
 import { TemplateList } from '@/components/workouts/template-list'
 import { AssignForm } from '@/components/workouts/assign-form'
+import { hasProgrammingAccess } from '@/lib/client-type'
 import { AssignmentList } from '@/components/workouts/assignment-list'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { FormVideoReview } from '@/components/workouts/form-video-review'
@@ -164,6 +165,7 @@ export default async function WorkoutsPage() {
               clients={clients.map((c) => ({
                 id: c.client_id,
                 name: c.name || c.email || 'Client',
+                canProgram: hasProgrammingAccess(c.clientType),
               }))}
               today={today}
             />

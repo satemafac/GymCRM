@@ -123,6 +123,40 @@ export async function sendBookingDecisionEmail(opts: {
   return { sent: true }
 }
 
+// The trainer put a session in the diary for them. Deliberately NOT sendBookingDecisionEmail
+// with approved:true — "your session was confirmed" answers a request they never made, and a
+// client who reads that goes looking for what they supposedly asked for. This one tells them
+// something new happened.
+export async function sendBookingCreatedEmail(opts: {
+  to: string
+  tenantName: string
+  whenText: string
+  /** Set when the session belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const whose = opts.forName ? `${opts.forName} has` : 'You have'
+  const subject = opts.forName
+    ? `${opts.forName} has a session booked`
+    : 'Your trainer booked you a session'
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">Session booked</h2>
+       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} for
+          <strong>${opts.whenText}</strong>. ${whose} nothing to confirm — it is already in the diary.</p>
+       <p>One session credit has been used. If the time doesn't work, cancel in the app and
+          get in touch.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
 export async function sendCheckInReminderEmail(opts: {
   to: string
   tenantName: string

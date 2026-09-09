@@ -227,6 +227,55 @@ async function run() {
   ok('the package flag round-trips', !!pkg?.id)
 
   await cleanup()
+  // ---- the WRITE side (added 2026-09-09) ----------------------------------
+  // Until now the gate was read-only: an in-person client saw nothing, but the trainer
+  // could still create the row. That is worse than either extreme — he believed the
+  // client had a workout, and the client had no Workouts tab to find it in.
+  await setType('in_person')
+  const { data: tpl2 } = await admin
+    .from('workout_templates')
+    .insert({ tenant_id: tenantId, name: 'Write Gate Template' })
+    .select('id')
+    .single()
+
+  const blocked = await trainer.from('workout_assignments').insert({
+    tenant_id: tenantId,
+    client_id: clientId,
+    template_id: tpl2.id,
+    title: 'Write Gate Template',
+  })
+  ok('trainer cannot ASSIGN to an in-person client', !!blocked.error)
+
+  await setType('hybrid')
+  const allowed = await trainer
+    .from('workout_assignments')
+    .insert({
+      tenant_id: tenantId,
+      client_id: clientId,
+      template_id: tpl2.id,
+      title: 'Write Gate Template',
+    })
+    .select('id')
+    .single()
+  ok('trainer CAN assign once they are hybrid', !allowed.error && !!allowed.data?.id)
+
+  // Flipping them back must not let an existing assignment be moved onto them either —
+  // `for all` means the WITH CHECK covers updates, not just inserts.
+  await setType('in_person')
+  const moved = await trainer
+    .from('workout_assignments')
+    .update({ title: 'Renamed by trainer' })
+    .eq('id', allowed.data.id)
+    .select('id')
+  ok(
+    'a staff UPDATE on an in-person client’s assignment is refused too',
+    !!moved.error || (moved.data ?? []).length === 0,
+  )
+
+  await admin.from('workout_assignments').delete().eq('template_id', tpl2.id)
+  await admin.from('workout_templates').delete().eq('id', tpl2.id)
+  await setType(null)
+
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)
 }

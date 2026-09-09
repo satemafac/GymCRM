@@ -9,6 +9,7 @@ import {
   workoutTemplateSchema,
 } from '@/lib/validators'
 import { isTenantClient } from '@/lib/check-in-data'
+import { hasProgrammingAccess, type ClientTypeValue } from '@/lib/client-type'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -210,6 +211,22 @@ export async function assignWorkout(_prev: ActionState, formData: FormData): Pro
   // one of its clients. Without this a trainer could push a workout onto any profile id.
   if (!(await isTenantClient(supabase, ctx.active.tenant_id, clientId))) {
     return { error: 'That client is not on your roster.' }
+  }
+
+  // In-person clients get no programming — that is Terrence's rule, not an inference:
+  // "if they're in person, I'm not assigning them nothing." The insert policy enforces it
+  // (20260909000002); this check exists to say WHY, because the policy's own refusal
+  // surfaces as a bare RLS violation the trainer cannot act on.
+  const { data: target } = await supabase
+    .from('profiles')
+    .select('client_type, full_name')
+    .eq('id', clientId)
+    .maybeSingle()
+  if (!hasProgrammingAccess(target?.client_type as ClientTypeValue | null)) {
+    const who = target?.full_name ? `${target.full_name} is` : 'That client is'
+    return {
+      error: `${who} in-person, so they can't see workouts. Change them to Hybrid or Online first.`,
+    }
   }
 
   const { data: tpl } = await supabase

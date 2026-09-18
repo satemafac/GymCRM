@@ -12,7 +12,10 @@ import {
 import { type Muscle, muscleList } from '@/lib/muscles'
 import { kgToLb } from '@/lib/units'
 import { cn, isSafeExternalUrl } from '@/lib/utils'
+import { youtubeEmbed } from '@/lib/video'
 import { MuscleMap } from '@/components/exercises/muscle-map'
+import { VideoPlayer } from '@/components/exercises/video-player'
+import { MuscleEditor } from '@/components/exercises/muscle-editor'
 import { ProgressChart, formatValue } from '@/components/exercises/progress-chart'
 
 type Tab = 'summary' | 'history' | 'howto'
@@ -56,6 +59,7 @@ function setSummary(sets: Session['sets']): string {
 }
 
 export function ExerciseDetail({
+  exerciseId,
   name,
   category,
   notes,
@@ -67,6 +71,7 @@ export function ExerciseDetail({
   whose,
   canEdit,
 }: {
+  exerciseId: string
   name: string
   category: string
   notes: string | null
@@ -106,6 +111,7 @@ export function ExerciseDetail({
     )
 
   const historySessions = useMemo(() => [...sessions].reverse(), [sessions])
+  const embed = useMemo(() => youtubeEmbed(videoUrl), [videoUrl])
 
   return (
     <div>
@@ -256,11 +262,28 @@ export function ExerciseDetail({
 
       {tab === 'howto' && (
         <div className="mt-5 space-y-4">
-          <MuscleMap primary={primaryMuscles} secondary={secondaryMuscles} />
+          {/* Staff get the editable map here rather than the static one — How-to is where a
+              trainer is already looking when they think "that mapping is wrong". A client
+              sees exactly what they saw before. */}
+          {canEdit ? (
+            <MuscleEditor
+              exerciseId={exerciseId}
+              primary={primaryMuscles}
+              secondary={secondaryMuscles}
+              category={category}
+            />
+          ) : (
+            <MuscleMap primary={primaryMuscles} secondary={secondaryMuscles} />
+          )}
 
           {notes && <p className="whitespace-pre-wrap text-sm text-fg">{notes}</p>}
 
-          {videoUrl && isSafeExternalUrl(videoUrl) ? (
+          {/* Three cases, and the middle one is the point of the allowlist. A YouTube link
+              plays here. A safe link we do NOT recognise still gets an anchor — we will put
+              a host we know inside an iframe and nothing else. Anything unsafe gets neither. */}
+          {embed ? (
+            <VideoPlayer video={embed} href={videoUrl!} />
+          ) : videoUrl && isSafeExternalUrl(videoUrl) ? (
             <a
               href={videoUrl}
               target="_blank"

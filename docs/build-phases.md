@@ -320,7 +320,37 @@ idea of ours — every one traces to something he said while watching the screen
   queue is non-empty, so before the first submission there is nothing on screen to find, and
   it lives on Workouts rather than the Dashboard where he starts.
 
-### P1 — the polish he asked for
+### P1 — the polish he asked for — ✅ **all four built 2026-09-17**
+
+- ✅ **Trainer-editable muscle maps** (¶086, 100–101). No migration needed: the columns, the
+  vocabulary check constraint and the staff-only `exercises_manage` policy have all existed
+  since 20260810000001 — the gap was only ever a UI and an action. Each muscle is a
+  three-state chip (off → primary → secondary → off) rather than two checkbox lists, because
+  two lists invite the one state the diagram cannot draw. The map redraws as he taps, which
+  is the whole reason to do this in the app rather than on a sheet. `verify:exercises` 13 → 18.
+- ✅ **In-app video playback** (¶098). `lib/video.ts` + `verify:video` (27). YouTube stays the
+  host; the player is embedded via `youtube-nocookie.com`. **Allowlist, not passthrough** —
+  only a host we recognise goes in an iframe, since `isSafeExternalUrl` would happily pass
+  `https://anything.example` and an iframe on our own origin is a far larger surface than an
+  anchor. The frame is not rendered until the client taps play: it keeps a third-party player
+  off every exercise view, and it stops Google learning which exercises each of his clients
+  looked at. **Shorts are portrait** — half his library's links are Shorts, and a 9:16 clip in
+  a 16:9 box is a sliver of video in a sea of black.
+- ✅ **A better body render** (¶103, "it looks like a stick figure"). He was right: the
+  silhouette was six rounded rectangles and two ellipses. Rewritten as tapered paths — wide at
+  the delts, narrow at the waist, out at the hips, a pinch at each joint. Every muscle path is
+  untouched and the coordinate envelope is preserved, so the overlay still lands where it did.
+  Verified by rendering all twelve front muscles over the new body: two defects found that
+  way and fixed (a notch where the neck flare met the torso, and side delts overhanging a
+  shoulder I had narrowed).
+- ✅ **Persisted library search** (¶093). The filter now lives in the URL. `history.replaceState`
+  rather than `router.replace`, or every keystroke would re-run the page's server component.
+  **The real mechanism of his complaint was elsewhere**: the library linked to
+  `?from=library` and the detail page's Back went to a *bare* `/dashboard/library`, so URL
+  persistence alone would not have fixed it. The filter now rides the link and is rebuilt from
+  known keys on the way back — not from a `back` URL, which would be an open redirect.
+
+<details><summary>Original scoping</summary>
 
 - **Trainer-editable muscle maps** (¶086, 100–101). `actions/exercises.ts` can create an
   exercise and set its video or archive it; nothing writes `exercise_muscles`. Two rounds of
@@ -333,6 +363,8 @@ idea of ours — every one traces to something he said while watching the screen
 - **Persist the library search** (¶093). `exercise-library.tsx` holds `query` and `category`
   in `useState`, so opening an exercise and coming back drops you into an unfiltered list of
   128. Put them in the URL so back/forward restores them.
+
+</details>
 
 ### Decisions that *removed* scope
 

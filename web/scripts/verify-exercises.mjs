@@ -153,6 +153,61 @@ async function run() {
   await admin.from('exercises').delete().eq('name', 'Junk muscle probe')
   await admin.from('exercises').update({ notes: null }).eq('id', target.id)
 
+  // ---- editing the muscle map (added 2026-09-17) ---------------------------
+  // The trainer now edits mappings in the app instead of returning a spreadsheet. The write
+  // goes through exercises_manage, which has always been staff-only — these assertions exist
+  // so that stays true now that there is a form pointed at it.
+  const { data: probe } = await admin
+    .from('exercises')
+    .insert({
+      tenant_id: tenantId,
+      name: `Map edit probe ${Date.now()}`,
+      category: 'Core',
+      primary_muscles: ['abs'],
+      secondary_muscles: [],
+    })
+    .select('id')
+    .single()
+
+  const clientEdit = await client
+    .from('exercises')
+    .update({ primary_muscles: ['chest'] })
+    .eq('id', probe.id)
+    .select('id')
+  ok(
+    'a client CANNOT rewrite a muscle map',
+    !!clientEdit.error || (clientEdit.data ?? []).length === 0,
+  )
+
+  const trainerEdit = await trainer
+    .from('exercises')
+    .update({ primary_muscles: ['lats'], secondary_muscles: ['biceps'] })
+    .eq('id', probe.id)
+    .select('primary_muscles, secondary_muscles')
+    .single()
+  ok('a trainer CAN rewrite a muscle map', trainerEdit.data?.primary_muscles?.[0] === 'lats')
+  ok('and the secondary list is written too', trainerEdit.data?.secondary_muscles?.[0] === 'biceps')
+
+  // Clearing both is a legitimate answer — a conditioning circuit that works everything and
+  // nothing in particular. It must not be mistaken for "no edit was made".
+  const cleared = await trainer
+    .from('exercises')
+    .update({ primary_muscles: [], secondary_muscles: [] })
+    .eq('id', probe.id)
+    .select('primary_muscles')
+    .single()
+  ok('a map can be cleared entirely', (cleared.data?.primary_muscles ?? null)?.length === 0)
+
+  // The check constraint is the real guard behind the Zod schema.
+  const junk = await trainer
+    .from('exercises')
+    .update({ primary_muscles: ['left_eyebrow'] })
+    .eq('id', probe.id)
+    .select('id')
+  ok('an unknown muscle is refused by the database', !!junk.error)
+
+  await admin.from('exercises').delete().eq('id', probe.id)
+
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)
 }

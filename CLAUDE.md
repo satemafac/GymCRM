@@ -68,9 +68,10 @@ pnpm verify:gating      # client type: trainer-only, in-person sees zero templat
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
 pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers interpolated — pure unit tests
+pnpm verify:video       # YouTube link parsing + the embed allowlist — pure unit tests
 ```
 
-All suites are expected green (**513 assertions across 26 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**545 assertions across 27 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **Two spaces vanish in JSX, and only the DOM will tell you.** Text that follows an

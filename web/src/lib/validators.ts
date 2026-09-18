@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
+import { MUSCLES } from '@/lib/muscles'
 
 // Phone stored canonically as E.164 (+13015550142), the way weight is stored in kg — one
 // unambiguous form, formatted for display in the UI. Blank is allowed (phone is optional);
@@ -135,6 +136,16 @@ export const createBookingSchema = z.object({
   note: z.string().max(500).optional(),
 })
 
+// Editing an exercise's muscle map. Terrence asked to do this himself rather than send a
+// third review spreadsheet back (2026-09-07 ¶100-101). The vocabulary is checked here AND by
+// a check constraint on the table (20260810000001) — the constraint is the real guard; this
+// one exists so an unknown value comes back as a sentence rather than a Postgres error.
+export const exerciseMusclesSchema = z.object({
+  exerciseId: z.string().uuid('Missing exercise'),
+  primary: z.array(z.enum(MUSCLES)).max(MUSCLES.length),
+  secondary: z.array(z.enum(MUSCLES)).max(MUSCLES.length),
+})
+
 export const adjustCreditsSchema = z.object({
   clientId: z.string().uuid(),
   amount: z.coerce
@@ -225,6 +236,7 @@ export type SignUpTrainerInput = z.infer<typeof signUpTrainerSchema>
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
+export type ExerciseMusclesInput = z.infer<typeof exerciseMusclesSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>

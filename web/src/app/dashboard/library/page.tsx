@@ -10,13 +10,18 @@ import { SeedLibraryButton } from '@/components/library/seed-library-button'
 // library browsable instead of turning into a flat list of 300 names.
 const DEFAULT_CATEGORIES = ['Upper Body', 'Lower Body', 'Core', 'Cardio', 'Mobility', 'Stability']
 
-export default async function LibraryPage() {
+export default async function LibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; cat?: string; archived?: string }>
+}) {
   const ctx = await getSessionContext()
   if (!ctx?.active) redirect('/dashboard')
   if (!ctx.isCoach) redirect('/dashboard')
 
   const supabase = await createClient()
   const exercises = await getExercises(supabase, ctx.active.tenant_id)
+  const sp = await searchParams
 
   // Union of the defaults and whatever categories already exist, so a tenant that has
   // drifted from the defaults doesn't lose its own groupings from the filter.
@@ -40,7 +45,13 @@ export default async function LibraryPage() {
             </div>
           </div>
         ) : (
-          <ExerciseLibrary exercises={exercises} categories={categories} />
+          <ExerciseLibrary
+            exercises={exercises}
+            categories={categories}
+            initialQuery={sp.q ?? ''}
+            initialCategory={sp.cat ?? 'All'}
+            initialShowArchived={sp.archived === '1'}
+          />
         )}
       </section>
     </>

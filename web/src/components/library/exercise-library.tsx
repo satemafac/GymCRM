@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useMemo, useState } from 'react'
+import { useActionState, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowTopRightOnSquareIcon,
@@ -140,14 +140,42 @@ function AddExerciseForm({ categories }: { categories: string[] }) {
 export function ExerciseLibrary({
   exercises,
   categories,
+  initialQuery = '',
+  initialCategory = ALL,
+  initialShowArchived = false,
 }: {
   exercises: ExerciseRow[]
   categories: string[]
+  /** Read from the URL by the server component, so a return trip lands where you left. */
+  initialQuery?: string
+  initialCategory?: string
+  initialShowArchived?: boolean
 }) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState(ALL)
-  const [showArchived, setShowArchived] = useState(false)
+  const [query, setQuery] = useState(initialQuery)
+  const [category, setCategory] = useState(initialCategory)
+  const [showArchived, setShowArchived] = useState(initialShowArchived)
   const [editingVideo, setEditingVideo] = useState<string | null>(null)
+
+  // "I should make it save your search" — Terrence, 2026-09-07 ¶093, after opening an
+  // exercise to add a video and landing back in an unfiltered list of 128.
+  //
+  // The filter itself stays in React state so typing is instant and offline-safe. The URL is
+  // updated through history.replaceState rather than router.replace ON PURPOSE: Next's
+  // router would re-run this page's server component on every keystroke, turning a local
+  // array filter into a round-trip per character. replaceState writes the address bar and
+  // nothing else — but because the history entry now carries the query, opening an exercise
+  // and coming Back restores it, which is the whole ask.
+  const filterQs = useMemo(() => {
+    const params = new URLSearchParams()
+    if (query.trim()) params.set('q', query.trim())
+    if (category !== ALL) params.set('cat', category)
+    if (showArchived) params.set('archived', '1')
+    return params.toString()
+  }, [query, category, showArchived])
+
+  useEffect(() => {
+    window.history.replaceState(null, '', filterQs ? `?${filterQs}` : window.location.pathname)
+  }, [filterQs])
 
   // 128 rows filter instantly in memory — no round-trip per keystroke, and it keeps
   // working offline once this is installed as a PWA.
@@ -256,7 +284,7 @@ export function ExerciseLibrary({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
                         <Link
-                          href={`/dashboard/exercises/${e.id}?from=library`}
+                          href={`/dashboard/exercises/${e.id}?from=library${filterQs ? `&${filterQs}` : ''}`}
                           className="truncate underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
                         >
                           {e.name}

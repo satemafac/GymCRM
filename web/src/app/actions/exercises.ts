@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 import { isSafeExternalUrl } from '@/lib/utils'
+import { exerciseMusclesSchema } from '@/lib/validators'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -105,6 +106,54 @@ export async function setExerciseVideo(
 
 // Archive rather than delete: a retired exercise may still be referenced by past workouts,
 // and logged_sets.exercise_id is ON DELETE RESTRICT precisely so history cannot be orphaned.
+// The trainer edits an exercise's muscle map himself.
+//
+// Two rounds of mapping review have gone through a spreadsheet — 15 questions out, answers
+// back, a migration written by hand. He asked for this directly: "I want to make it so that
+// you can actually edit it yourself" / "oh, that'd be nice" (2026-09-07 ¶100-101). This
+// replaces the third round.
+//
+// No migration was needed: `primary_muscles` / `secondary_muscles` have been on `exercises`
+// since 20260810000001, with a check constraint holding the vocabulary and `exercises_manage`
+// already restricting writes to staff. The gap was only ever a UI and an action.
+export async function setExerciseMuscles(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can edit the muscle map.' }
+
+  const parsed = exerciseMusclesSchema.safeParse({
+    exerciseId: formData.get('exerciseId'),
+    // Checkbox groups arrive as repeated fields, and getAll gives [] when none are ticked —
+    // which is a legitimate answer. "No primary muscle" is how a Mobility drill or a
+    // conditioning circuit is honestly described.
+    primary: formData.getAll('primary').map(String),
+    secondary: formData.getAll('secondary').map(String),
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { exerciseId, primary, secondary } = parsed.data
+
+  // A muscle in both lists is the one input mistake the diagram cannot render — it would be
+  // drawn twice in two different colours, and which one wins is paint order. Primary wins,
+  // because that is what the trainer meant by putting it there.
+  const secondaryOnly = secondary.filter((m) => !primary.includes(m))
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('exercises')
+    .update({ primary_muscles: primary, secondary_muscles: secondaryOnly })
+    .eq('id', exerciseId)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!data || data.length === 0) return { error: 'That exercise is no longer in your library.' }
+
+  refresh()
+  revalidatePath(`/dashboard/exercises/${exerciseId}`)
+  return { ok: 'Muscle map saved.' }
+}
+
 export async function setExerciseActive(
   _prev: ActionState,
   formData: FormData,

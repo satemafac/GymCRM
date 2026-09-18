@@ -20,10 +20,17 @@ export default async function ExercisePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ client?: string; from?: string }>
+  searchParams: Promise<{
+    client?: string
+    from?: string
+    q?: string
+    cat?: string
+    archived?: string
+  }>
 }) {
   const { id } = await params
-  const { client: requestedClient, from } = await searchParams
+  const sp = await searchParams
+  const { client: requestedClient, from } = sp
 
   const ctx = await getSessionContext()
   if (!ctx?.active) redirect('/dashboard')
@@ -61,7 +68,18 @@ export default async function ExercisePage({
     tenantToday(supabase, tenantId),
   ])
 
-  const backHref = from === 'library' ? '/dashboard/library' : '/dashboard/workouts'
+  // Back to the library the way you left it, not to an unfiltered list of 128. The filter
+  // rides along on the link in; here it is rebuilt from KNOWN KEYS rather than by trusting a
+  // `back` URL off the query string, which would be an open redirect wearing a helpful hat.
+  const libraryBack = () => {
+    const params = new URLSearchParams()
+    if (typeof sp.q === 'string' && sp.q) params.set('q', sp.q)
+    if (typeof sp.cat === 'string' && sp.cat) params.set('cat', sp.cat)
+    if (sp.archived === '1') params.set('archived', '1')
+    const qs = params.toString()
+    return qs ? `/dashboard/library?${qs}` : '/dashboard/library'
+  }
+  const backHref = from === 'library' ? libraryBack() : '/dashboard/workouts'
   const backLabel = from === 'library' ? 'Exercise library' : 'Workouts'
 
   return (
@@ -76,6 +94,7 @@ export default async function ExercisePage({
 
       <div className="mt-2">
         <ExerciseDetail
+          exerciseId={exercise.id}
           name={exercise.name}
           category={exercise.category}
           notes={exercise.notes}

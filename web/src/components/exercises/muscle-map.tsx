@@ -25,22 +25,46 @@ const FILL: Record<Tone, string> = {
 }
 const OPACITY: Record<Tone, number> = { primary: 1, secondary: 0.42, off: 1 }
 
-/** The neutral body underneath the muscles — head, limbs, torso mass. */
+/**
+ * The neutral body underneath the muscles — head, limbs, torso mass.
+ *
+ * Rewritten 2026-09-17. It was six rounded rectangles and two ellipses, and Terrence's
+ * verdict on seeing it was "it looks like a stick figure" (2026-09-07 ¶103). He was right:
+ * a torso of constant width with rectangles stuck to it reads as a mannequin, and the
+ * muscles painted on top inherited that.
+ *
+ * What changed is only the body — every muscle path above is untouched, so the coordinate
+ * envelope is preserved exactly: head around y 5-35, torso 44-126, arms from the shoulder at
+ * y 47 to the hand at 137, legs 120-234, everything mirrored about x = 50.
+ *
+ * The one thing that makes it read as a trained body rather than a tube is taper: wide at
+ * the deltoids, narrow at the waist, out again at the hips, and a pinch at each joint. Limbs
+ * are drawn as closed tapered paths rather than capsules for the same reason.
+ */
 function Silhouette() {
   const base = 'var(--color-elevated)'
   return (
     <g fill={base}>
-      <ellipse cx="50" cy="20" rx="12.5" ry="15.5" />
-      <rect x="44" y="32" width="12" height="12" rx="4" />
-      <rect x="32" y="44" width="36" height="82" rx="13" />
-      {/* arms + legs, mirrored */}
+      {/* Head and neck as one shape: a bare ellipse floating above a rectangle was half the
+          mannequin problem. Slight narrowing at the jaw, trapezius slope into the shoulders. */}
+      <path d="M50,4.5 C57,4.5 62.5,10 62.5,19 C62.5,26 59.5,32 55.5,34.5 L55.5,42 C55.5,45 53,46.5 50,46.5 C47,46.5 44.5,45 44.5,42 L44.5,34.5 C40.5,32 37.5,26 37.5,19 C37.5,10 43,4.5 50,4.5 Z" />
+
+      {/* Torso: shoulders 36 wide, waist pulled in to 28, hips back out to 33. */}
+      <path d="M32.5,49 C34,44.5 40,41.5 50,41.5 C60,41.5 66,44.5 67.5,49 C68.5,57 68,68 66.5,80 C65.5,90 64.5,98 64.5,105 C64.5,113 65.5,120 66,126 L34,126 C34.5,120 35.5,113 35.5,105 C35.5,98 34.5,90 33.5,80 C32,68 31.5,57 32.5,49 Z" />
+
       {[false, true].map((flip) => (
         <g key={String(flip)} transform={flip ? 'translate(100,0) scale(-1,1)' : undefined}>
-          <rect x="15" y="47" width="15" height="50" rx="7.5" />
-          <rect x="13" y="92" width="14" height="42" rx="7" />
-          <ellipse cx="19" cy="137" rx="6" ry="6.5" />
-          <rect x="33" y="120" width="16" height="70" rx="8" />
-          <rect x="35" y="184" width="14" height="50" rx="7" />
+          {/* Upper arm: deltoid cap, bicep belly, pinch at the elbow. */}
+          <path d="M31,46.5 C25,47 19.5,49 16.5,54 C14.5,58 14.2,65 14.8,73 C15.2,82 17,90 18.5,95 L28,95 C28.5,88 29.5,78 30.5,68 C31.2,60 31.4,52 31,46.5 Z" />
+          {/* Forearm: thick below the elbow, tapering to a narrow wrist. */}
+          <path d="M18.5,93 C16.5,99 15,107 14.8,115 C14.6,122 15.5,127 16.5,131 L24,131 C25,127 25.8,121 25.8,114 C25.8,106 25.2,99 24.5,93 Z" />
+          {/* Hand. */}
+          <path d="M16.5,130 C15,132 14.5,135.5 15.5,138.5 C16.5,141.5 19,142.5 21,141.5 C23,140.5 24.5,137 24.5,133.5 C24.5,132 24.2,131 24,130 Z" />
+          {/* Thigh: heavy at the hip, narrowing to the knee. */}
+          <path d="M34,122 C33,134 33.5,148 35,162 C36,172 37,180 37.5,187 L48.5,187 C48.5,178 48.5,166 48.5,154 C48.5,142 48.5,131 48.5,122 Z" />
+          {/* Shin: calf belly high, ankle narrow, then the foot. */}
+          <path d="M37.5,185 C36.5,193 36.5,202 37.5,211 C38.2,218 39,225 39.5,230 L47.5,230 C47.8,222 48,210 48,198 C48,192 48,188 48,185 Z" />
+          <path d="M39.5,228 C38.5,231 38.5,234 39.5,235.5 L49,235.5 L49,228 Z" />
         </g>
       ))}
     </g>

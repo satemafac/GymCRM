@@ -70,9 +70,11 @@ pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-c
 pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers interpolated — pure unit tests
 pnpm verify:video       # YouTube link parsing + the embed allowlist — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
+pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
+pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
 ```
 
-All suites are expected green (**564 assertions across 28 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**596 assertions across 30 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders

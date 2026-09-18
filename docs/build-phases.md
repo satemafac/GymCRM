@@ -426,9 +426,14 @@ role *inside* his tenant, never a back door around RLS.
    `{theme:'dark'}`, and **read by nothing**. Go-live 1.7 asks him for a logo and colours with
    nowhere to put them. Logo upload reuses the avatars storage pattern; accent colour writes
    into the existing jsonb.
-8. **Bulk invite.** `inviteSchema` takes one email; the form posts one at a time. Paste a list,
-   create the invitations, send through the batching the mass-email composer already uses.
-   Cheapest item here and the one that most directly serves "we do not enter his data."
+8. ✅ **Bulk invite — built 2026-09-17.** Paste a list in any shape a roster actually arrives
+   in: spreadsheet column, mail-client To: field, CSV with quotes, `Dean Smith <dean@x.com>`.
+   Deduped case-insensitively, invalid addresses reported rather than swallowed, sent through
+   the same batch endpoint as the mass-email composer. Anyone already on the roster or already
+   invited is **skipped, not errored** — re-pasting the list after adding two names is exactly
+   what a person does, and it has to be safe. Reports per-outcome ("18 sent · 2 already on your
+   roster"), because "18 sent" would leave him comparing two lists by eye.
+   `verify:parse-emails` (22) covers the parsing; `verify:invites` (10) the boundary.
 
 ### Support access — nearly free, and already the right shape
 
@@ -437,9 +442,11 @@ role *inside* his tenant, never a back door around RLS.
 thing missing is UI: `invite-client-form.tsx` hardcodes
 `<input type="hidden" name="role" value="client">`.
 
-So supporting him becomes **an invitation he issues and can revoke**, scoped by the same RLS as
-every other member — not impersonation, not a platform back door, and visible to him on his own
-roster. Keeping RLS as the single security boundary is worth more here than any convenience an
+✅ **Built 2026-09-17.** The invite form now has a role selector, so supporting him is
+**an invitation he issues and can revoke**, scoped by the same RLS as every other member —
+not impersonation, not a platform back door, and visible to him on his own roster. Choosing
+"Trainer" warns in plain words what it grants, because a dropdown does not convey that the
+person will see every client, balance and payment. Keeping RLS as the single security boundary is worth more here than any convenience an
 impersonation feature would buy. It also answers something he raised himself: he plans to hand
 his Frederick clients to another trainer when he moves (¶038–039), and that needs staff invites
 regardless.

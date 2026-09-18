@@ -72,6 +72,23 @@ export const inviteSchema = z.object({
   role: z.enum(['client', 'trainer']).default('client'),
 })
 
+// Inviting several people at once. Terrence moves a roster across from Acuity by hand
+// (2026-09-07 ¶531-548, no import tooling by his own choice), and one-at-a-time is the
+// opposite of "we don't enter your data" — so he pastes a list.
+//
+// Role is per-send, not per-address: a paste is one intent. Mixing a client and a second
+// trainer in one box would need per-line syntax, and syntax in a textarea is how a trainer
+// ends up inviting someone called `trainer:bob@x.com`.
+export const bulkInviteSchema = z.object({
+  emails: z
+    .array(z.string().email())
+    .min(1, 'Add at least one email address')
+    // 200 is far past his roster and still bounded — a paste of a whole spreadsheet column
+    // should fail loudly rather than fire hundreds of invitations.
+    .max(200, 'That is more than 200 addresses — send them in smaller batches'),
+  role: z.enum(['client', 'trainer']).default('client'),
+})
+
 export const emailSchema = z.object({
   email: z.string().email('Enter a valid email'),
 })
@@ -238,6 +255,7 @@ export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
 export type ExerciseMusclesInput = z.infer<typeof exerciseMusclesSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
+export type BulkInviteInput = z.infer<typeof bulkInviteSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>
 export type AvailabilityBlockInput = z.infer<typeof availabilityBlockSchema>

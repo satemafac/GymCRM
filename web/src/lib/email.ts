@@ -15,6 +15,27 @@ const button = (href: string, label: string) =>
 const wrap = (inner: string) =>
   `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto;color:#111">${inner}</div>`
 
+/**
+ * The invitation body, shared by the single send and the bulk send.
+ *
+ * Extracted when bulk invites landed: two copies of this markup would have drifted, and the
+ * one that drifts is always the one a real client actually receives.
+ */
+export function inviteHtml(opts: {
+  tenantName: string
+  inviterName?: string | null
+  acceptUrl: string
+}): string {
+  const inviter = opts.inviterName ? `${opts.inviterName} at ` : ''
+  return `
+      <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto">
+        <h2>Join ${opts.tenantName}</h2>
+        <p>${inviter}${opts.tenantName} invited you to their training platform.</p>
+        <p><a href="${opts.acceptUrl}" style="display:inline-block;background:#00e08a;color:#04140d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Accept invitation</a></p>
+        <p style="color:#6b7280;font-size:13px">Or paste this link: ${opts.acceptUrl}</p>
+      </div>`
+}
+
 export async function sendInviteEmail(opts: {
   to: string
   tenantName: string
@@ -24,18 +45,11 @@ export async function sendInviteEmail(opts: {
   const resend = client()
   if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
 
-  const inviter = opts.inviterName ? `${opts.inviterName} at ` : ''
   const { error } = await resend.emails.send({
     from,
     to: opts.to,
     subject: `You've been invited to ${opts.tenantName}`,
-    html: `
-      <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto">
-        <h2>Join ${opts.tenantName}</h2>
-        <p>${inviter}${opts.tenantName} invited you to their training platform.</p>
-        <p><a href="${opts.acceptUrl}" style="display:inline-block;background:#00e08a;color:#04140d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Accept invitation</a></p>
-        <p style="color:#6b7280;font-size:13px">Or paste this link: ${opts.acceptUrl}</p>
-      </div>`,
+    html: inviteHtml(opts),
   })
   if (error) return { sent: false, reason: error.message }
   return { sent: true }

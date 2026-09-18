@@ -210,9 +210,9 @@ export default async function ClientsPage() {
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-        <h2 className="text-lg font-medium text-fg">Invite a client</h2>
+        <h2 className="text-lg font-medium text-fg">Invite people in</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          They&apos;ll get a link to join {ctx.active.tenants?.name}.
+          They&apos;ll each get their own link to join {ctx.active.tenants?.name}.
         </p>
         <InviteClientForm />
       </section>

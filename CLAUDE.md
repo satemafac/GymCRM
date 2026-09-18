@@ -69,10 +69,21 @@ pnpm verify:form-videos # form-check videos: storage paths, review guard, client
 pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
 pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers interpolated — pure unit tests
 pnpm verify:video       # YouTube link parsing + the embed allowlist — pure unit tests
+pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
 ```
 
-All suites are expected green (**545 assertions across 27 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**564 assertions across 28 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
+
+**The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
+`@plexapro/react-body-highlighter` (MIT) but keeps its original `primary`/`secondary` props in
+our 20-muscle words, because `MUSCLES` is pinned by a check constraint with 128 exercises
+mapped to it. `lib/muscle-map-adapter.ts` translates, and `verify:muscle-map` holds it
+together. Two things that cost a render cycle each to find, both invisible to typecheck:
+highlighting needs the **bilateral** slugs (`left-chest`+`right-chest`) or the halves repaint
+the combined region in the base colour, and the library's wrapper has **no intrinsic height**,
+so the SVG renders 0×0 unless `style`/`svgStyle` size it. The model has no lats, side delts or
+hip flexors; those three are approximated and asserted as deliberate in the suite.
 
 **Two spaces vanish in JSX, and only the DOM will tell you.** Text that follows an
 expression and then wraps onto the next line loses the space after `}` — `Times are {tz} time`

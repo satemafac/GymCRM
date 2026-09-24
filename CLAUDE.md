@@ -72,9 +72,10 @@ pnpm verify:video       # YouTube link parsing + the embed allowlist — pure un
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
+pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
 ```
 
-All suites are expected green (**596 assertions across 30 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**643 assertions across 32 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -86,6 +87,12 @@ highlighting needs the **bilateral** slugs (`left-chest`+`right-chest`) or the h
 the combined region in the base colour, and the library's wrapper has **no intrinsic height**,
 so the SVG renders 0×0 unless `style`/`svgStyle` size it. The model has no lats, side delts or
 hip flexors; those three are approximated and asserted as deliberate in the suite.
+
+**A public storage bucket still needs a SELECT policy.** `public` governs the anonymous HTTP
+read path; it does not switch off RLS on the `storage.objects` TABLE. An upsert looks before
+it writes, so the `branding` bucket's own owner got "new row violates row-level security
+policy" on his first logo upload while every part of the write predicate evaluated true.
+Found by uploading a file, not by reading the policy back (20260923000001).
 
 **Two spaces vanish in JSX, and only the DOM will tell you.** Text that follows an
 expression and then wraps onto the next line loses the space after `}` — `Times are {tz} time`

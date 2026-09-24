@@ -6,6 +6,7 @@ import {
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
+import { readBranding, brandingCss } from '@/lib/branding'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
 import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
@@ -83,6 +84,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   const { unread } = await getNotifications(supabase, ctx.active.tenant_id, 1)
+
+  // Branding rides on the session context, so this costs no extra query. The bucket is
+  // public, so the URL needs no signing round trip either.
+  const branding = readBranding(ctx.active.tenants?.branding)
+  const logoSrc = branding.logoUrl
+    ? supabase.storage.from('branding').getPublicUrl(branding.logoUrl).data.publicUrl
+    : null
+  const accentCss = brandingCss(branding.accentColor)
   const tabs = ctx.isCoach ? trainerTabs(unread) : clientTabs(unread, ctx.hasProgramming)
 
   return (
@@ -91,6 +100,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
           on its wrapper, and a transformed ancestor becomes the containing block for
           position:fixed — so nesting the bar inside made it ride down the screen with the
           page on every pull instead of staying pinned to the bottom. */}
+      {/* Two custom properties, injected once for the whole signed-in app. Narrow on
+          purpose: a tenant can recolour the accent and nothing else, so the worst a bad hex
+          can do is make one colour ugly rather than make the app unreadable. */}
+      {accentCss && <style>{accentCss}</style>}
+
       <BottomTabBar tabs={tabs} />
 
       <PullToRefresh>
@@ -102,7 +116,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
           <div className="min-w-0 flex-1 space-y-4 sm:space-y-6">
             <header className="flex items-center justify-between gap-3">
-              <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
+              {/* His mark, if he has set one — this is the thing that makes it HIS app on a
+                  client's phone rather than ours with his name typed in. Falls back to the
+                  name, which is what every tenant has on day one. */}
+              <div className="flex min-w-0 items-center gap-2">
+                {logoSrc ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoSrc}
+                    alt={ctx.active.tenants?.name ?? ''}
+                    className="h-7 w-auto max-w-[9rem] object-contain"
+                  />
+                ) : (
+                  <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
+                )}
+              </div>
               <div className="flex shrink-0 items-center gap-2">
                 <InstallPrompt />
                 {/* Top-right is where account access lives. A client edits their intake; a

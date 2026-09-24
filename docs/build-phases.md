@@ -422,10 +422,29 @@ role *inside* his tenant, never a back door around RLS.
    from the platform domain with a per-tenant From display name and a Reply-To pointing at his
    real address; offer true domain verification later for tenants who want it. Pairs with the
    Phase 3.6 sending-domain work.
-7. **Branding screen.** `tenants.branding` is jsonb, written once at signup as
-   `{theme:'dark'}`, and **read by nothing**. Go-live 1.7 asks him for a logo and colours with
-   nowhere to put them. Logo upload reuses the avatars storage pattern; accent colour writes
-   into the existing jsonb.
+7. ✅ **Branding screen — built 2026-09-23.** Logo and accent colour, on the Business
+   profile, applied across the whole signed-in app: his mark replaces the business name in
+   the header, and the accent overrides `--color-brand`.
+
+   **Deliberately narrow.** Two custom properties, not a theme — the canvas, cards, borders
+   and text tokens are tuned together and a tenant cannot reach them, so the worst a bad hex
+   can do is make one colour ugly rather than make the app unreadable. The foreground on the
+   accent is **derived** from its WCAG relative luminance, so a trainer who picks pale yellow
+   gets black text rather than a button nobody can read.
+
+   The write goes through `set_tenant_branding` rather than a column grant, for the same
+   reason `set_tenant_policies` does: `branding` is a blob, and a grant on the column would
+   let a crafted request rewrite `theme` — which decides how the whole product looks. The RPC
+   writes two keys and validates both; the accent must be a 6-digit hex because it is
+   interpolated into a CSS custom property, and the logo must be a storage key inside this
+   workspace because accepting a URL would let a trainer point their *clients'* app at any
+   host.
+
+   The bucket is **public**, unlike `avatars` — a logo is meant to be seen, including by anon
+   visitors on the storefront where there is no session to sign a URL with. That is also where
+   the one real bug was: `public` governs the HTTP read path, not RLS on `storage.objects`, so
+   without a SELECT policy the upsert failed for the bucket's own owner. Found by uploading a
+   file.
 8. ✅ **Bulk invite — built 2026-09-17.** Paste a list in any shape a roster actually arrives
    in: spreadsheet column, mail-client To: field, CSV with quotes, `Dean Smith <dean@x.com>`.
    Deduped case-insensitively, invalid addresses reported rather than swallowed, sent through

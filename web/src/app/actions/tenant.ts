@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { readBranding } from '@/lib/branding'
 import { getSessionContext } from '@/lib/auth-context'
-import { businessSchema, policiesSchema } from '@/lib/validators'
+import { businessSchema, policiesSchema, brandingSchema } from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 const schema = z.object({ businessName: z.string().min(2, 'Enter your business name') })
@@ -77,6 +78,80 @@ export async function updatePolicies(_prev: ActionState, formData: FormData): Pr
 // First-login fallback: a trainer who has no workspace yet names their business and
 // we create the tenant (with them as owner). Guarantees setup even if the automatic
 // post-confirmation creation didn't fire.
+const LOGO_MAX = 512 * 1024
+
+/**
+ * The trainer's logo and accent colour.
+ *
+ * `tenants.branding` has been on the table since Phase 0 and read by nothing — go-live 1.7
+ * asks him for a logo and colours and there has been nowhere to put them. Phase 3.7 §7.
+ *
+ * The file is optional on every save: he may be changing only the colour, and re-uploading
+ * the same logo to change a hex would be a silly tax.
+ */
+export async function updateBranding(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return { error: 'Only trainers can edit the business.' }
+
+  const parsed = brandingSchema.safeParse({ accentColor: formData.get('accentColor') || undefined })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const accent = parsed.data.accentColor?.trim() || null
+
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+  const path = `${tenantId}/logo`
+
+  const current = readBranding(ctx.active.tenants?.branding)
+  let logoPath = current.logoUrl
+
+  const file = formData.get('logo')
+  if (file instanceof File && file.size > 0) {
+    if (file.size > LOGO_MAX) return { error: 'Logo must be under 512 KB.' }
+    if (!file.type.startsWith('image/')) return { error: 'That is not an image.' }
+    const { error: upErr } = await supabase.storage
+      .from('branding')
+      .upload(path, file, { upsert: true, contentType: file.type })
+    if (upErr) return { error: upErr.message }
+    logoPath = path
+  }
+
+  // The RPC re-checks the role, the hex shape and that the logo key belongs to this tenant.
+  // It writes two keys and leaves the rest of the blob alone — `theme` decides how the whole
+  // product looks and is not this form's business.
+  const { error } = await supabase.rpc('set_tenant_branding', {
+    _tenant: tenantId,
+    _logo_url: logoPath,
+    _accent_color: accent,
+  })
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/business')
+  revalidatePath('/dashboard', 'layout')
+  return { ok: 'Branding saved.' }
+}
+
+export async function removeLogo(): Promise<{ error?: string; ok?: boolean }> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return { error: 'Only trainers can edit the business.' }
+
+  const supabase = await createClient()
+  const tenantId = ctx.active.tenant_id
+  const current = readBranding(ctx.active.tenants?.branding)
+
+  // Clear the pointer first: if the object delete fails, the app must still stop showing it.
+  const { error } = await supabase.rpc('set_tenant_branding', {
+    _tenant: tenantId,
+    _logo_url: null,
+    _accent_color: current.accentColor,
+  })
+  if (error) return { error: error.message }
+  await supabase.storage.from('branding').remove([`${tenantId}/logo`])
+
+  revalidatePath('/dashboard/business')
+  revalidatePath('/dashboard', 'layout')
+  return { ok: true }
+}
+
 export async function createWorkspace(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = schema.safeParse({ businessName: formData.get('businessName') })
   if (!parsed.success) return { error: parsed.error.issues[0].message }

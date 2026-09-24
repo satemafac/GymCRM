@@ -89,6 +89,19 @@ export const bulkInviteSchema = z.object({
   role: z.enum(['client', 'trainer']).default('client'),
 })
 
+// The trainer's logo and accent colour. `tenants.branding` is a jsonb blob written through
+// an RPC (20260923000001), which re-validates both — this is the friendly half.
+export const brandingSchema = z.object({
+  // A 6-digit hex or nothing. It is interpolated into a CSS custom property, so a free-text
+  // value would be a style-injection sink: `red;}body{display:none` is valid text.
+  accentColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9A-Fa-f]{6}$/, 'Use a colour like #4FB584')
+    .optional()
+    .or(z.literal('')),
+})
+
 export const emailSchema = z.object({
   email: z.string().email('Enter a valid email'),
 })
@@ -256,6 +269,7 @@ export type CreateBookingInput = z.infer<typeof createBookingSchema>
 export type ExerciseMusclesInput = z.infer<typeof exerciseMusclesSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type BulkInviteInput = z.infer<typeof bulkInviteSchema>
+export type BrandingInput = z.infer<typeof brandingSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>
 export type AvailabilityBlockInput = z.infer<typeof availabilityBlockSchema>

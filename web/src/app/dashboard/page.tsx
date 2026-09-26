@@ -32,6 +32,7 @@ import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
 import { BookClientForm } from '@/components/booking/book-client-form'
 import { getPendingFormVideos } from '@/lib/form-video-data'
+import { staffUnreadCount } from '@/lib/message-data'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -393,14 +394,16 @@ async function TrainerView({
   // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
   // from the same instant the rows were selected against — and never from the browser's.
   const nowIso = new Date().toISOString()
-  const [pending, confirmed, radar, clients, locations, formVideos] = await Promise.all([
-    getPendingRequests(supabase, tenantId),
-    getUpcomingConfirmed(supabase, tenantId),
-    getRenewalRadar(supabase, tenantId, nowIso),
-    getClients(supabase, tenantId),
-    getLocations(supabase, tenantId),
-    getPendingFormVideos(supabase, tenantId),
-  ])
+  const [pending, confirmed, radar, clients, locations, formVideos, unreadMessages] =
+    await Promise.all([
+      getPendingRequests(supabase, tenantId),
+      getUpcomingConfirmed(supabase, tenantId),
+      getRenewalRadar(supabase, tenantId, nowIso),
+      getClients(supabase, tenantId),
+      getLocations(supabase, tenantId),
+      getPendingFormVideos(supabase, tenantId),
+      staffUnreadCount(supabase, tenantId),
+    ])
 
   return (
     <>
@@ -438,6 +441,32 @@ async function TrainerView({
           starts his day here; a video sitting unwatched for three days because the only
           pointer to it was on another tab is the failure this prevents. Shown only when
           there is something to see: Today earns its authority by never crying wolf. */}
+      {/* A client waiting on a reply is the same kind of thing as a booking request or a
+          form check: someone on the other end. The trainer's nav has no room for a Messages
+          tab, so this card IS his way in — loud when something is waiting, quiet otherwise,
+          but always there, because an inbox you can only find when it is non-empty is the
+          form-check problem again. */}
+      <Link
+        href="/dashboard/messages"
+        className={
+          unreadMessages > 0
+            ? 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card px-4 py-3 text-sm transition-colors hover:border-brand/60 sm:px-6'
+            : 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-border-strong sm:px-6'
+        }
+      >
+        <span className="text-fg">
+          {unreadMessages > 0 ? (
+            <>
+              <span className="font-medium tabular-nums text-brand">{unreadMessages}</span>{' '}
+              unread message{unreadMessages === 1 ? '' : 's'}
+            </>
+          ) : (
+            'Messages'
+          )}
+        </span>
+        <span className="shrink-0 text-xs text-accent">{unreadMessages > 0 ? 'Reply →' : 'Open →'}</span>
+      </Link>
+
       {formVideos.length > 0 && (
         <Link
           href="/dashboard/workouts"

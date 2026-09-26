@@ -7,6 +7,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { readBranding, brandingCss } from '@/lib/branding'
+import { clientUnreadCount } from '@/lib/message-data'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
 import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
@@ -45,13 +46,16 @@ function trainerTabs(unread: number): Tab[] {
 // Hiding the tab is the cosmetic half. The real gate is RLS (20260822000003), which returns
 // zero template rows to the same client — a tab you can reach by typing the URL is not
 // something you can charge for.
-function clientTabs(unread: number, hasProgramming: boolean): Tab[] {
+function clientTabs(unread: number, hasProgramming: boolean, messages: number): Tab[] {
   return [
     { key: 'today', href: '/dashboard', label: 'Sessions', exact: true },
     ...(hasProgramming
       ? [{ key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' } as Tab]
       : []),
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
+    // A client has exactly one conversation, so this is a tab rather than something buried
+    // in Activity. The badge is replies from their trainer they haven't opened yet.
+    { key: 'messages', href: '/dashboard/messages', label: 'Messages', badge: messages },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
   ]
 }
@@ -92,7 +96,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ? supabase.storage.from('branding').getPublicUrl(branding.logoUrl).data.publicUrl
     : null
   const accentCss = brandingCss(branding.accentColor)
-  const tabs = ctx.isCoach ? trainerTabs(unread) : clientTabs(unread, ctx.hasProgramming)
+  // The trainer's nav is at its six-tab ceiling, so his unread messages surface on Today
+  // instead of a tab; only the client's count is needed here.
+  const messageUnread = ctx.isCoach ? 0 : await clientUnreadCount(supabase, ctx.active.tenant_id)
+  const tabs = ctx.isCoach
+    ? trainerTabs(unread)
+    : clientTabs(unread, ctx.hasProgramming, messageUnread)
 
   return (
     <>

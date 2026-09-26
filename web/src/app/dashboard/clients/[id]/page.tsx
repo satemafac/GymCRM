@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getCheckIns, getProgress, signPhotos, tenantToday } from '@/lib/check-in-data'
@@ -69,9 +69,20 @@ export default async function ClientProgressPage({
         Clients
       </Link>
 
-      <div className="mt-2 flex items-center gap-3">
-        <Avatar url={avatarUrl} name={name} size="md" />
-        <h1 className="text-2xl font-medium text-fg">{name}</h1>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar url={avatarUrl} name={name} size="md" />
+          <h1 className="truncate text-2xl font-medium text-fg">{name}</h1>
+        </div>
+        {/* Where a trainer already is when he thinks "I should tell her that". Starting a
+            conversation should not require finding an inbox first. */}
+        <Link
+          href={`/dashboard/messages/${id}`}
+          className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-4 text-sm text-fg transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 active:scale-[0.98]"
+        >
+          <ChatBubbleLeftRightIcon className="h-4 w-4 text-brand" aria-hidden />
+          Message
+        </Link>
       </div>
 
       <section className="mt-6">

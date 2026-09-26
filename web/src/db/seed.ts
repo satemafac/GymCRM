@@ -50,7 +50,13 @@ async function main() {
       {
         name: 'Untapped Potential Performance',
         slug: 'untapped-potential',
-        branding: { theme: 'dark', primary_color: '#00e08a', accent_color: '#1e90ff' },
+        // Exactly what a real signup produces (create_tenant, createWorkspace and
+        // finalizeSignup all write `{ theme: 'dark' }`). This used to carry placeholder
+        // `primary_color`/`accent_color` values from Phase 0 — harmless while nothing read
+        // them, until the 2026-09-23 branding screen started honouring `accent_color` and
+        // every locally-seeded workspace turned dodgerblue. A fixture that diverges from the
+        // real signup path tests a tenant that production never contains.
+        branding: { theme: 'dark' },
         locations: [
           { id: 'md', name: 'Frederick, MD', slug: 'frederick', timezone: 'America/New_York' },
           { id: 'va', name: 'Vienna, VA', slug: 'vienna', timezone: 'America/New_York' },

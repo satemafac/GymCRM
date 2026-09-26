@@ -3,6 +3,7 @@ import {
   sendBookingRequestEmail,
   sendBookingDecisionEmail,
   sendBookingCreatedEmail,
+  sendMessageEmail,
   sendCheckInReminderEmail,
   sendLowCreditsEmail,
   sendPurchaseEmail,
@@ -317,6 +318,101 @@ export async function notifyBookingCreated(params: {
     ])
   } catch {
     // ignore
+  }
+}
+
+/**
+ * Someone sent a message. Tell the other side.
+ *
+ * Client -> staff: in-app + push to every staff member, like a booking request. A client
+ * message is someone waiting on an answer.
+ *
+ * Staff -> client: in-app + push to the client (or their guardian, for a dependent), and an
+ * EMAIL — but only when this is the only unread staff message in the thread. Push does not
+ * reach an iPhone that has not installed the app, so without email a client who never opens
+ * the app would never learn their trainer replied. With it unguarded, five quick messages
+ * would be five emails. One is enough to bring them in; the rest are waiting when they arrive.
+ *
+ * The message TEXT goes nowhere but the app. Push lands on a lock screen and email in
+ * notification previews, and coaching carries weights, injuries and bad weeks.
+ */
+export async function notifyMessage(params: {
+  tenantId: string
+  clientId: string
+  authorId: string
+  fromStaff: boolean
+  body: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+
+    if (!params.fromStaff) {
+      const [who, people] = await Promise.all([
+        clientDisplayName(admin, params.authorId),
+        staff(admin, params.tenantId),
+      ])
+      if (people.length === 0) return
+      await pushInApp(
+        admin,
+        people.map((p) => ({
+          tenant_id: params.tenantId,
+          recipient_id: p.id,
+          type: 'message_received',
+          title: `${who} sent you a message`,
+          body: null,
+          link: `/dashboard/messages/${params.clientId}`,
+        })),
+      )
+      return
+    }
+
+    const [{ data: tenant }, { data: client }, { count: unread }] = await Promise.all([
+      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
+      admin
+        .from('messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', params.tenantId)
+        .eq('client_id', params.clientId)
+        .eq('from_staff', true)
+        .is('read_at', null),
+    ])
+    const tenantName = tenant?.name ?? 'your trainer'
+
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'your family member'
+    }
+
+    await Promise.all([
+      pushInApp(admin, [
+        {
+          tenant_id: params.tenantId,
+          recipient_id: await notifyTarget(admin, params.clientId),
+          type: 'message_received',
+          title: forName ? `New message about ${forName}` : `New message from ${tenantName}`,
+          body: null,
+          link: '/dashboard/messages',
+        },
+      ]),
+      // `unread` includes the message just sent, so 1 means "this is the first one waiting".
+      to && (unread ?? 0) <= 1
+        ? sendMessageEmail({ to, tenantName, forName })
+        : Promise.resolve(),
+    ])
+  } catch {
+    // Notifications are best-effort; the message itself is already committed.
   }
 }
 

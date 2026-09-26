@@ -95,6 +95,30 @@ async function run() {
     .upload(`${tenantId}/logo`, png, { upsert: true, contentType: 'image/png' })
   ok('a trainer CAN upload a logo', !trainerUp.error)
 
+  // ---- a fresh signup has NO accent (added 2026-09-26) ----------------------
+  // The seed carried `accent_color: '#1e90ff'` from Phase 0 — dead data until the branding
+  // screen started honouring it, at which point every locally-seeded workspace turned
+  // dodgerblue. The seed was the symptom; what matters is the REAL signup path, which is
+  // what production tenants come from. create_tenant with its default must read as the
+  // product's own brand, or a new trainer's app is born a colour nobody chose.
+  const fresh = await trainer.rpc('create_tenant', {
+    _name: `Fresh Signup ${Date.now()}`,
+    _slug: `fresh-signup-${Date.now()}`,
+  })
+  const freshId = fresh.data?.id ?? fresh.data
+  const { data: freshRow } = await admin
+    .from('tenants')
+    .select('id, branding')
+    .eq(freshId ? 'id' : 'slug', freshId ?? '')
+    .maybeSingle()
+  const born = freshRow?.branding ?? {}
+  ok('a tenant made by the real signup path has no accent colour', !('accent_color' in born) || born.accent_color == null)
+  ok('and no logo', !('logo_url' in born) || born.logo_url == null)
+  if (freshRow?.id) {
+    await admin.from('tenant_members').delete().eq('tenant_id', freshRow.id)
+    await admin.from('tenants').delete().eq('id', freshRow.id)
+  }
+
   await admin.storage.from('branding').remove([`${tenantId}/logo`])
   await admin.from('tenants').update({ branding: t.branding }).eq('id', tenantId)
 

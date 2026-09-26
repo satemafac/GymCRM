@@ -73,9 +73,10 @@ pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — 
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
 pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
+pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order
 ```
 
-All suites are expected green (**643 assertions across 32 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**683 assertions across 34 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -87,6 +88,21 @@ highlighting needs the **bilateral** slugs (`left-chest`+`right-chest`) or the h
 the combined region in the base colour, and the library's wrapper has **no intrinsic height**,
 so the SVG renders 0×0 unless `style`/`svgStyle` size it. The model has no lats, side delts or
 hip flexors; those three are approximated and asserted as deliberate in the suite.
+
+**A fixture must look like what the real signup path produces.** `seed.ts` carried
+`accent_color: '#1e90ff'` from Phase 0 — dead data while nothing read it. The 2026-09-23 branding
+screen started honouring that key, and every locally-seeded workspace turned dodgerblue while
+production (which only ever writes `{theme:'dark'}`) stayed correct. So local testing was
+exercising a tenant production never contains. Dismissed once as a transient read before it was
+traced; `verify:branding` now asserts a tenant made by `create_tenant` has no accent.
+
+**Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
+introducing it under private conversations would put a new, unreviewed RLS surface on the most
+sensitive text in the product. An open thread polls through the browser client (same SELECT
+policy) and pauses when the tab is hidden. **A send fetches unconditionally** — the first cut
+routed it through the same visibility gate, so a message was written, the box cleared, and the
+bubble never appeared. Message TEXT never goes to push or email: lock screens and inbox previews
+are no place for weights and injuries.
 
 **A public storage bucket still needs a SELECT policy.** `public` governs the anonymous HTTP
 read path; it does not switch off RLS on the `storage.objects` TABLE. An upsert looks before

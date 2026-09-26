@@ -387,10 +387,36 @@ role *inside* his tenant, never a back door around RLS.
 
 ### His four
 
-1. **In-app messaging** — free-flowing trainer↔client chat, not bound to a check-in or a
-   workout. Notifications and push are wired for both roles already, so this is a surface plus
-   a table. Fold the [go-live 1.11](go-live-checklist.md) voice-note decision in here: a voice
-   note is a message type, not a separate feature.
+1. ✅ **In-app messaging — built 2026-09-26.** Free-flowing trainer↔client conversation, not
+   bound to a check-in or a workout.
+
+   **One thread per client, shared by all staff** — `client_id` is the thread, there is no
+   conversations table. Staff invites exist, so a tenant can have more than one trainer, and a
+   client messaging "the studio" must not lose the conversation because the trainer who first
+   replied has left. Matches how check-in threads work.
+
+   **Which side a message came from is set by a trigger**, never trusted from the request —
+   unread counts and read receipts key off it, and a client able to write `from_staff=true`
+   could forge a message from their trainer. Mutation-tested: dropping the trigger turns
+   exactly the three assertions that depend on it red. No UPDATE or DELETE policy — a row
+   policy can say who may update but not which columns (the check-in thread's lesson), so
+   `read_at` goes through `mark_thread_read`, and a coaching conversation is a record.
+
+   Clients get a **Messages** tab. The trainer's nav is at its six-tab ceiling, so he gets an
+   always-present card on Today (loud when something is waiting) and a **Message** button on
+   every client's page. Staff → client emails **once per burst**: push does not reach an
+   iPhone without the app installed, so without email a client might never learn their trainer
+   replied, but five quick messages send one email, not five.
+
+   **No Realtime, and no message text outside the app.** See CLAUDE.md for both.
+
+   Verified in the browser at 375px: send, render, reply, both notification branches, the
+   inbox, read receipts, and the unread card clearing on open. Two real bugs found that way:
+   the inbox sort tied threads with different unread counts, and a send routed through the
+   poll's visibility gate never showed its own message. `verify:messages` (37).
+
+   *Still open:* voice notes ([go-live 1.11](go-live-checklist.md)) — a message type, not a
+   separate feature — and Realtime as an upgrade once it has been reviewed on its own.
 2. **Nutrition** — search or scan a food, see its macros, watch them come off a per-client
    daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
    barcodes. MyFitnessPal researched 2026-09-09 and ruled out as a starting point (private

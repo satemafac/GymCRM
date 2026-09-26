@@ -171,6 +171,35 @@ export async function sendBookingCreatedEmail(opts: {
   return { sent: true }
 }
 
+// A new message from their trainer. The BODY IS NOT INCLUDED, on purpose.
+//
+// Email lands in notification previews, gets forwarded, and sits in a mailbox the app does
+// not control. A coaching conversation carries weights, injuries and bad weeks, and none of
+// that belongs in a preview pane. The client taps through to read it behind their own login.
+export async function sendMessageEmail(opts: {
+  to: string
+  tenantName: string
+  /** Set when the thread belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const about = opts.forName ? ` about ${opts.forName}` : ''
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: `New message from ${opts.tenantName}`,
+    html: wrap(
+      `<h2 style="margin:0 0 8px">You have a new message</h2>
+       <p>${opts.tenantName} sent you a message${about}.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard/messages`, 'Read it')}</p>
+       <p style="color:#6b7280;font-size:13px">For your privacy, messages are only shown inside the app.</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
 export async function sendCheckInReminderEmail(opts: {
   to: string
   tenantName: string

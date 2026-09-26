@@ -102,6 +102,17 @@ export const brandingSchema = z.object({
     .or(z.literal('')),
 })
 
+// A message in the client <-> trainer conversation. The table's check constraint bounds it
+// too (20260926000001); this is the half that says so in a sentence.
+export const messageSchema = z.object({
+  clientId: z.string().uuid('Missing conversation'),
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write something first')
+    .max(4000, 'That is a long one — split it into a couple of messages'),
+})
+
 export const emailSchema = z.object({
   email: z.string().email('Enter a valid email'),
 })
@@ -270,6 +281,7 @@ export type ExerciseMusclesInput = z.infer<typeof exerciseMusclesSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type BulkInviteInput = z.infer<typeof bulkInviteSchema>
 export type BrandingInput = z.infer<typeof brandingSchema>
+export type MessageInput = z.infer<typeof messageSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>
 export type AvailabilityBlockInput = z.infer<typeof availabilityBlockSchema>

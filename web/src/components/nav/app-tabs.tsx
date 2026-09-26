@@ -7,10 +7,11 @@ import {
   BellIcon,
   BoltIcon,
   CalendarDaysIcon,
-  UsersIcon,
-  Cog6ToothIcon,
+  ChatBubbleLeftRightIcon,
   ClipboardDocumentListIcon,
+  Cog6ToothIcon,
   RectangleStackIcon,
+  UsersIcon,
 } from '@heroicons/react/24/outline'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +23,7 @@ export type TabKey =
   | 'checkins'
   | 'workouts'
   | 'alerts'
+  | 'messages'
 
 const ICONS = {
   today: CalendarDaysIcon,
@@ -31,6 +33,7 @@ const ICONS = {
   library: RectangleStackIcon,
   checkins: ClipboardDocumentListIcon,
   alerts: BellIcon,
+  messages: ChatBubbleLeftRightIcon,
 } as const
 
 export type Tab = {

@@ -417,8 +417,10 @@ role *inside* his tenant, never a back door around RLS.
 
    *Still open:* voice notes ([go-live 1.11](go-live-checklist.md)) — a message type, not a
    separate feature — and Realtime as an upgrade once it has been reviewed on its own.
-2. **Nutrition** — search or scan a food, see its macros, watch them come off a per-client
-   daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
+2. ⏸ **Nutrition — deferred to post-launch, 2026-09-26.** Terrence asked for it before launch;
+   launching without it is a conscious trade, recorded here so it is a decision and not a gap.
+   Design below is unchanged and ready. Search or scan a food, see its macros, watch them come
+   off a per-client daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
    barcodes. MyFitnessPal researched 2026-09-09 and ruled out as a starting point (private
    partner API, closed to new applicants). **Decided 2026-09-09: we are not applying** — the
    programme is shut to new applicants, so an application is a letter into a drawer, and the

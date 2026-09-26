@@ -249,9 +249,12 @@ Two were already in Phase 3.6 — the exercise map/video polish (§4.4) and the 
 1. **In-app messaging** (§4.6b) — his first-listed item, framed as streamlining "communication
    and client check-ins". Notifications and push are already wired for both roles, so this is
    a surface and a table rather than new infrastructure.
-2. **Nutrition tracking** (§4.9) — search or scan a food, see its macros, watch them come off a
-   per-client daily target. Built on open data (USDA FoodData Central + Open Food Facts);
-   MyFitnessPal investigated 2026-09-09 and ruled out as a starting point.
+2. ~~**Nutrition tracking**~~ — **deferred back to post-launch on 2026-09-26** (Stalanic's call).
+   Recorded as a decision rather than left to fall off: Terrence named it one of his "final two
+   pieces of the puzzle" and asked for it before launch on 2026-09-09, so launching without it
+   is a conscious trade he should hear about, not a surprise. The research stands — open data
+   (USDA FoodData Central + Open Food Facts), MyFitnessPal ruled out — and is ready whenever it
+   is picked up. See §4.9.
 3. **A better body render + in-app video playback** (§4.4) — he bundles these as one item.
 4. **The client agreement** — one document carrying expiry *and* cancellation, titled
    `{tenant name} Client Membership Agreement`. **Derived from the tenant, never hardcoded to

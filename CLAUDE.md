@@ -74,9 +74,10 @@ pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
 pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
 pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order
+pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 ```
 
-All suites are expected green (**683 assertions across 34 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**700 assertions across 35 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -114,8 +115,11 @@ Found by uploading a file, not by reading the policy back (20260923000001).
 expression and then wraps onto the next line loses the space after `}` — `Times are {tz} time`
 rendered as "New Yorktime", and `{n} in-person {noun} not listed` as "client isnot listed".
 Both shipped past typecheck, lint, a green suite and a clean build on 2026-09-09, and both
-were caught by reading `textContent` in the browser. This has now bitten four times in this
-repo. Use `{' '}` at the wrap point, and check the rendered text — not the source — whenever
+were caught by reading `textContent` in the browser. This has now bitten five times in this
+repo. The fifth (2026-09-26) followed a closing TAG, not an expression —
+`<span>“{q}”</span> isn&rsquo;t in your` rendered "“Landmine press”isn’t" — while the same shape
+in the same file (`</strong> in every`) kept its space, so the source cannot tell you which line
+will break. Use `{' '}` at the wrap point, and check the rendered text — not the source — whenever
 copy interpolates a value.
 
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a

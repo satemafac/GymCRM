@@ -220,6 +220,25 @@ export const templateItemSchema = z.object({
   notes: z.string().trim().max(300).optional(),
 })
 
+// Editing a row already in a workout — the fix for "there's no functions for me to just edit
+// block one, I would have to delete block one and then redo block one" (Terrence, 2026-09).
+// Derived from templateItemSchema rather than written again, so adding a row and editing one
+// cannot drift into accepting different things. `exerciseId` is included: swapping the
+// movement while keeping the prescription is part of editing a row.
+export const updateTemplateItemSchema = templateItemSchema
+  .omit({ templateId: true })
+  .extend({ id: z.string().uuid('Missing exercise row') })
+
+// Renaming, recategorising or re-linking an exercise from inside the builder. This edits the
+// exercise EVERYWHERE — every workout that uses it and every client's history — which the UI
+// says in words, because it is not what "edit" means on the row beside it.
+export const updateExerciseSchema = z.object({
+  exerciseId: z.string().uuid('Missing exercise'),
+  name: z.string().trim().min(1, 'Give the exercise a name').max(120),
+  category: z.string().trim().min(1, 'Pick a category').max(60),
+  videoUrl: z.string().trim().max(500).optional(),
+})
+
 export const assignWorkoutSchema = z.object({
   templateId: z.string().uuid('Pick a workout'),
   clientId: z.string().uuid('Pick a client'),
@@ -282,6 +301,8 @@ export type InviteInput = z.infer<typeof inviteSchema>
 export type BulkInviteInput = z.infer<typeof bulkInviteSchema>
 export type BrandingInput = z.infer<typeof brandingSchema>
 export type MessageInput = z.infer<typeof messageSchema>
+export type UpdateTemplateItemInput = z.infer<typeof updateTemplateItemSchema>
+export type UpdateExerciseInput = z.infer<typeof updateExerciseSchema>
 export type LocationInput = z.infer<typeof locationSchema>
 export type AvailabilityRuleInput = z.infer<typeof availabilityRuleSchema>
 export type AvailabilityBlockInput = z.infer<typeof availabilityBlockSchema>

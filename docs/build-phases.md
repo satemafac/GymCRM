@@ -482,6 +482,48 @@ role *inside* his tenant, never a back door around RLS.
    roster"), because "18 sent" would leave him comparing two lists by eye.
    `verify:parse-emails` (22) covers the parsing; `verify:invites` (10) the boundary.
 
+### His builder feedback (email + voice note, 2026-09-26) — ✅ built 2026-09-26, not yet deployed
+
+> "there's no functions for me to just edit block one, I would have to delete block one and then
+> redo block one instead of being able to edit the sets, the reps"
+
+The builder could add, remove and reorder a row — nothing else. Clarified with Stalanic before
+building: "editing exercises while adding them" means **editing an existing exercise inline**;
+"expanding the library" means **making it easier to add his own**, not importing a catalogue;
+his self-filmed demos live on **his own YouTube, as Unlisted**; and he has **not yet seen** the
+body map and muscle editor that went live on the 17th — show him before building more there.
+
+1. **Edit a row in place.** Tap the row (a pencil makes that visible — "I can't find a way to
+   edit it" *was* the complaint) → sets, reps, weight, rest, group, note, and **swap the
+   exercise**, from a picker grouped by category. The row keeps its id and position, so it
+   stays where he put it and logged sets still point at it.
+2. **Edit the exercise itself from inside the workout** — name, category, demo video, muscle
+   map — behind a warning that it changes every workout using it, because on the row "edit"
+   means *this* workout and here it means all of them.
+3. **Add a new exercise from a failed search.** "No match" used to be a dead end back out to
+   the library; now it offers "Add to library and workout" with a category, carrying the sets
+   and reps he already typed.
+4. **His videos:** the demo-video field says to set them **Unlisted, not Private** — private
+   ones will not play for his clients, and that is the mistake he would otherwise make.
+
+**A hole found by building the swap** (`20260926000002`): nothing tied a row's `exercise_id` to
+its tenant — the policy checks the *caller* is staff of the row's workspace, and the action
+wrote whatever id the form sent. A crafted POST could point a row at another workspace's
+exercise. Not a leak (`exercises_select` hides it, so the row just renders broken) but an
+integrity hole, and the swap would have been a second door into it. One trigger closes both at
+the boundary; it ignores `position`, so reordering is not re-checked. Mutation-tested: dropping
+it turns the three guard assertions red, plus a fourth that depended on the refused swap.
+
+**Found by walking it at 375px, after typecheck, lint, a green suite and a clean build:** the
+create panel read "“Landmine press”isn’t in your library yet" (the JSX-space trap — see
+CLAUDE.md); a missing category was refused by the server *after* wiping the sets he had typed
+(now `required`, so the phone stops him first); an **archived** exercise sent him to "search
+for it instead" when search hides archived ones (now: "is archived — restore it from your
+Exercise library"); and the exercise name got **71px** beside ↑ ↓ Remove, cutting even "Goblet
+squat". On a phone, Remove now lives in the edit panel as "Remove from workout" — the name gets
+129px and wraps to two lines, reordering stays one tap, and the destructive action sits one
+level deeper. `verify:builder-edit` (17).
+
 ### Support access — nearly free, and already the right shape
 
 `app_role` is already `('owner','trainer','client','admin')`, `inviteSchema` already accepts

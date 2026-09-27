@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 import { isSafeExternalUrl } from '@/lib/utils'
-import { exerciseMusclesSchema } from '@/lib/validators'
+import { exerciseMusclesSchema, updateExerciseSchema } from '@/lib/validators'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -152,6 +152,61 @@ export async function setExerciseMuscles(
   refresh()
   revalidatePath(`/dashboard/exercises/${exerciseId}`)
   return { ok: 'Muscle map saved.' }
+}
+
+/**
+ * Rename, recategorise or re-link an exercise — from inside the workout builder.
+ *
+ * Terrence asked to edit exercises "directly while adding them to workouts" rather than
+ * leaving for the library. This changes the exercise EVERYWHERE: every workout that uses it
+ * and every client's history, which reads the name through the same row. The builder says so
+ * next to the Save button, because on the row beside it "edit" means only this workout.
+ *
+ * The video link is where his own filmed demos will go — he is recording one per exercise and
+ * hosting them as unlisted YouTube videos, which the in-app player already embeds.
+ */
+export async function updateExercise(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can manage the library.' }
+
+  const parsed = updateExerciseSchema.safeParse({
+    exerciseId: formData.get('exerciseId'),
+    name: formData.get('name'),
+    category: formData.get('category'),
+    videoUrl: formData.get('videoUrl') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { exerciseId, name, category, videoUrl } = parsed.data
+
+  // Checked on write AND on render (isSafeExternalUrl, lib/utils): a demo link is trainer-
+  // authored and shown to his clients, so a `javascript:` URL here is a stored-XSS sink.
+  if (videoUrl && !isSafeExternalUrl(videoUrl)) {
+    return { error: 'Give a full http(s) link to the video.' }
+  }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('exercises')
+    .update({ name, category, video_url: videoUrl || null })
+    .eq('id', exerciseId)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .select('id')
+  if (error) {
+    return {
+      error: /duplicate|unique/i.test(error.message)
+        ? `There is already a "${name}" in ${category}.`
+        : error.message,
+    }
+  }
+  if (!data || data.length === 0) return { error: 'That exercise is no longer in your library.' }
+
+  refresh()
+  revalidatePath('/dashboard/workouts')
+  revalidatePath(`/dashboard/exercises/${exerciseId}`)
+  return { ok: 'Exercise updated everywhere it is used.' }
 }
 
 export async function setExerciseActive(

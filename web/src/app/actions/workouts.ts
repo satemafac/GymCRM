@@ -6,6 +6,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import {
   assignWorkoutSchema,
   templateItemSchema,
+  updateTemplateItemSchema,
   workoutTemplateSchema,
 } from '@/lib/validators'
 import { isTenantClient } from '@/lib/check-in-data'
@@ -119,6 +120,128 @@ export async function addTemplateItem(
 
   refresh()
   return { ok: 'Exercise added.' }
+}
+
+/**
+ * Edit a row already in a workout — its sets, reps, weight, rest, group, notes, or the
+ * exercise itself.
+ *
+ * Terrence, 2026-09: "there's no functions for me to just edit block one, I would have to
+ * delete block one and then redo block one instead of being able to edit the sets the reps."
+ * He was right. The builder could add, remove and reorder a row, and nothing else — changing
+ * 3x10 to 4x8 meant deleting the exercise and adding it back, losing its place in the order.
+ *
+ * Editing keeps the row's id and position, so a client's already-logged sets still point at
+ * it and the workout keeps its shape. Swapping the exercise is allowed and is guarded in the
+ * database: a trigger (20260926000002) refuses an exercise from another workspace.
+ */
+export async function updateTemplateItem(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
+
+  const parsed = updateTemplateItemSchema.safeParse({
+    id: formData.get('id'),
+    exerciseId: formData.get('exerciseId'),
+    sets: formData.get('sets') ?? 3,
+    reps: formData.get('reps') || undefined,
+    weight: formData.get('weight') || undefined,
+    restSeconds: formData.get('restSeconds') || undefined,
+    groupLabel: formData.get('groupLabel') || undefined,
+    notes: formData.get('notes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { id, exerciseId, sets, reps, weight, restSeconds, groupLabel, notes } = parsed.data
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('workout_template_items')
+    .update({
+      exercise_id: exerciseId,
+      sets,
+      // Blank means "clear it", not "leave it": a trainer who deletes the weight from a row
+      // wants the weight gone. Same free-text rules as adding a row.
+      reps: reps || null,
+      weight: weight || null,
+      rest_seconds: restSeconds ?? null,
+      group_label: groupLabel || null,
+      notes: notes || null,
+    })
+    .eq('id', id)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .select('id')
+  if (error) {
+    if (/not in this workspace/i.test(error.message)) return { error: 'Pick an exercise from your library.' }
+    return { error: error.message }
+  }
+  if (!data || data.length === 0) return { error: 'That exercise is no longer in this workout.' }
+
+  refresh()
+  return { ok: 'Saved.' }
+}
+
+/**
+ * Create a brand-new exercise AND put it in this workout, in one step.
+ *
+ * Replaces the builder's old dead end. Searching for something not in the library used to
+ * show "No match — clear the search", and the only way forward was to leave the workout, add
+ * the exercise in the library, and come back to find the row again. Terrence asked for
+ * adding his own to be easier; this is the place it was hardest.
+ *
+ * One action rather than two: the sets and reps he has already typed come along, and there is
+ * no moment where the exercise exists but the row does not.
+ */
+export async function addNewExerciseToTemplate(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
+
+  const name = String(formData.get('newName') ?? '').trim()
+  const category = String(formData.get('newCategory') ?? '').trim()
+  if (!name) return { error: 'Give the new exercise a name.' }
+  if (name.length > 120) return { error: 'That name is too long.' }
+  if (!category) return { error: 'Pick a category for it.' }
+
+  const supabase = await createClient()
+  const { data: created, error: createErr } = await supabase
+    .from('exercises')
+    .insert({ tenant_id: ctx.active.tenant_id, name, category })
+    .select('id')
+    .single()
+  if (createErr) {
+    if (!/duplicate|unique/i.test(createErr.message)) return { error: createErr.message }
+    // (tenant, name, category) is unique — the guard against a second "Goblet squat". But the
+    // builder's search hides ARCHIVED exercises, so an archived one is exactly the case that
+    // reaches here, and "search for it instead" would send him to a search that cannot find
+    // it. Say where it actually is; un-archiving it behind his back would undo his own choice.
+    const { data: existing } = await supabase
+      .from('exercises')
+      .select('is_active')
+      .eq('tenant_id', ctx.active.tenant_id)
+      .eq('name', name)
+      .eq('category', category)
+      .maybeSingle()
+    return {
+      error:
+        existing && !existing.is_active
+          ? `"${name}" is archived — restore it from your Exercise library to use it.`
+          : `"${name}" is already in ${category} — search for it instead.`,
+    }
+  }
+
+  // Reuse the ordinary add path, so a row created this way is identical to any other.
+  const fd = new FormData()
+  for (const [k, v] of formData.entries()) fd.set(k, v)
+  fd.set('exerciseId', created.id as string)
+  const added = await addTemplateItem(undefined, fd)
+  if (added?.error) return added
+
+  revalidatePath('/dashboard/library')
+  return { ok: `${name} added to your library and this workout.` }
 }
 
 export async function removeTemplateItem(

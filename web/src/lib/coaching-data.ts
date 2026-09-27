@@ -1,6 +1,8 @@
 import type { createClient } from '@/lib/supabase/server'
+import { toMuscles, type Muscle } from '@/lib/muscles'
 
 type DB = Awaited<ReturnType<typeof createClient>>
+
 
 export type ExerciseRow = {
   id: string
@@ -10,6 +12,9 @@ export type ExerciseRow = {
   notes: string | null
   isSeeded: boolean
   isActive: boolean
+  /** Our 20-muscle vocabulary. Carried here so the builder can edit a map in place. */
+  primaryMuscles: Muscle[]
+  secondaryMuscles: Muscle[]
 }
 
 // The tenant's library. RLS already scopes reads to members, so the tenant filter here is
@@ -17,7 +22,7 @@ export type ExerciseRow = {
 export async function getExercises(db: DB, tenantId: string): Promise<ExerciseRow[]> {
   const { data } = await db
     .from('exercises')
-    .select('id, name, category, video_url, notes, is_seeded, is_active')
+    .select('id, name, category, video_url, notes, is_seeded, is_active, primary_muscles, secondary_muscles')
     .eq('tenant_id', tenantId)
     .order('category', { ascending: true })
     .order('name', { ascending: true })
@@ -30,6 +35,8 @@ export async function getExercises(db: DB, tenantId: string): Promise<ExerciseRo
     notes: (e.notes ?? null) as string | null,
     isSeeded: !!e.is_seeded,
     isActive: !!e.is_active,
+    primaryMuscles: toMuscles(e.primary_muscles as string[] | null),
+    secondaryMuscles: toMuscles(e.secondary_muscles as string[] | null),
   }))
 }
 

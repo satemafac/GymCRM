@@ -52,14 +52,19 @@ export function SubmitButton({ children }: { children: React.ReactNode }) {
 export function MiniSubmit({
   children,
   className,
+  formAction,
 }: {
   children: React.ReactNode
   className?: string
+  /** Route THIS button to a different action than its form's — e.g. the workout builder's
+   *  "Add to library and workout", which submits the same sets and reps to a create path. */
+  formAction?: (formData: FormData) => void
 }) {
   const { pending } = useFormStatus()
   return (
     <button
       type="submit"
+      formAction={formAction}
       disabled={pending}
       className={cn(
         'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium',

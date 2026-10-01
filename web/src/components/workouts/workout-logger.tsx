@@ -408,6 +408,9 @@ export function WorkoutLogger({
                     {cell.setType === 'working' ? n : SET_TYPE_SHORT[cell.setType]}
                   </button>
 
+                  {/* flex-1, never w-full: this row wraps so the RPE line can drop below it,
+                      and in a wrapping row a w-full input claims a whole line of its own. That
+                      stacked every set four lines tall from 2026-08-14 to 2026-10-01. */}
                   <label className="sr-only" htmlFor={`${key}-reps`}>
                     {item.exerciseName} set {n} reps
                   </label>
@@ -420,7 +423,7 @@ export function WorkoutLogger({
                     onChange={(e) => patch(key, { reps: e.target.value })}
                     onBlur={() => patchAndResend(item, n)}
                     placeholder="reps"
-                    className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
                   />
 
                   <label className="sr-only" htmlFor={`${key}-weight`}>
@@ -435,7 +438,7 @@ export function WorkoutLogger({
                     onChange={(e) => patch(key, { weightLb: e.target.value })}
                     onBlur={() => patchAndResend(item, n)}
                     placeholder="lb"
-                    className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-border bg-elevated px-3 text-base tabular-nums text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
                   />
 
                   <button

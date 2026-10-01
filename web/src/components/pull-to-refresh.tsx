@@ -1,8 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { ArrowPathIcon } from '@heroicons/react/24/outline'
+import { createAutoRefresh, type AutoRefresh } from '@/lib/refresh-policy'
 import { cn } from '@/lib/utils'
 
 const THRESHOLD = 64 // px of *resisted* travel before a release refreshes
@@ -22,10 +23,55 @@ function project(velocity: number, decelerationRate = 0.998) {
   return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate)
 }
 
+// Input that means someone is at the page. Captured on window so a scroll inside any container
+// counts too; each handler only stamps a time.
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll']
+
+// The silent background refresh: every 30s while someone is using the page, every 5 minutes
+// once it has sat untouched for 2, never while hidden, and at once on coming back to it. The
+// rules and why they exist are in lib/refresh-policy.ts — an unconditional 30s poll here cost
+// 11 requests a tick on an idle trainer tab.
+function useAutoRefresh(activePollMs: number) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const scheduler = useRef<AutoRefresh | null>(null)
+
+  useEffect(() => {
+    const s = createAutoRefresh({
+      refresh: () => router.refresh(),
+      isVisible: () => document.visibilityState === 'visible',
+      activePollMs,
+    })
+    scheduler.current = s
+    const onActivity = () => s.activity()
+    const onReturn = () => s.returned()
+    const opts = { capture: true, passive: true }
+    ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, opts))
+    document.addEventListener('visibilitychange', onReturn)
+    window.addEventListener('focus', onReturn)
+    const id = setInterval(() => s.tick(), activePollMs)
+    return () => {
+      clearInterval(id)
+      ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity, opts))
+      document.removeEventListener('visibilitychange', onReturn)
+      window.removeEventListener('focus', onReturn)
+      scheduler.current = null
+    }
+  }, [router, activePollMs])
+
+  // A navigation renders fresh data, so it restarts the clock instead of being refreshed again
+  // seconds after it lands.
+  useEffect(() => {
+    scheduler.current?.fresh()
+  }, [pathname])
+
+  return scheduler
+}
+
 // Pull-to-refresh.
 //
 // Touch only: there is no mouse equivalent, and desktop keeps browser reload plus the
-// silent poll below. Engages only at scroll top and once the drag is clearly vertical, so
+// silent refresh above. Engages only at scroll top and once the drag is clearly vertical, so
 // it never hijacks a horizontal swipe.
 export function PullToRefresh({
   children,
@@ -35,6 +81,7 @@ export function PullToRefresh({
   intervalMs?: number
 }) {
   const router = useRouter()
+  const autoRefresh = useAutoRefresh(intervalMs)
   const [pull, setPull] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -44,19 +91,13 @@ export function PullToRefresh({
   // two points, which are noisy at 120Hz.
   const history = useRef<{ y: number; t: number }[]>([])
 
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh()
-    }, intervalMs)
-    return () => clearInterval(id)
-  }, [router, intervalMs])
-
   const finish = useCallback(() => {
     setRefreshing(true)
     setPull(0)
+    autoRefresh.current?.fresh()
     router.refresh()
     window.setTimeout(() => setRefreshing(false), 550)
-  }, [router])
+  }, [router, autoRefresh])
 
   useEffect(() => {
     const onStart = (e: TouchEvent) => {

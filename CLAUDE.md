@@ -62,6 +62,7 @@ pnpm verify:tags        # client tags: staff-only segmentation, tenant isolation
 pnpm verify:mass-email  # unsubscribe tokens, opt-outs a trainer cannot undo
 pnpm verify:programs    # public storefront: published-only, replay-safe purchases
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
+pnpm verify:refresh     # dashboard auto-refresh timing: active/idle/hidden/return — pure unit tests
 pnpm verify:waiver      # waiver: versioned re-prompt, append-only server-authored acceptances
 pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
@@ -77,7 +78,7 @@ pnpm verify:messages    # in-app messaging: private threads, forgery, read recei
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 ```
 
-All suites are expected green (**700 assertions across 35 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**719 assertions across 36 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -104,6 +105,17 @@ policy) and pauses when the tab is hidden. **A send fetches unconditionally** �
 routed it through the same visibility gate, so a message was written, the box cleared, and the
 bubble never appeared. Message TEXT never goes to push or email: lock screens and inbox previews
 are no place for weights and injuries.
+
+**The dashboard's silent refresh is the most expensive idle code path in the app.**
+`PullToRefresh` wraps every dashboard page, and in Next 16 a `router.refresh()` both re-renders
+the page on the server and invalidates the client prefetch cache, so every `<Link>` in the
+viewport is re-prefetched too. Measured on prod 2026-09-27, an idle trainer tab made 11 requests
+(22 function invocations, 27 Supabase calls) every 30s for as long as it sat on screen. It now
+refreshes every 30s only while someone has touched the page in the last 2 minutes, every 5
+minutes after that, never while hidden, and at once when the tab comes back
+(`lib/refresh-policy.ts`, `verify:refresh`). `staleTimes` cannot fix a burst like this — a
+refresh invalidates the cache by version, not by age. Any new interval that calls
+`router.refresh()` needs the same gating.
 
 **A public storage bucket still needs a SELECT policy.** `public` governs the anonymous HTTP
 read path; it does not switch off RLS on the `storage.objects` TABLE. An upsert looks before

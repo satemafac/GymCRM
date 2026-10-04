@@ -69,7 +69,7 @@ pnpm verify:gating      # client type: trainer-only, in-person sees zero templat
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
 pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
-pnpm verify:video       # YouTube link parsing + the embed allowlist — pure unit tests
+pnpm verify:video       # YouTube link parsing, the embed allowlist + the iframe sandbox — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
@@ -78,7 +78,7 @@ pnpm verify:messages    # in-app messaging: private threads, forgery, read recei
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 ```
 
-All suites are expected green (**753 assertions across 36 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**758 assertions across 36 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -116,6 +116,14 @@ minutes after that, never while hidden, and at once when the tab comes back
 (`lib/refresh-policy.ts`, `verify:refresh`). `staleTimes` cannot fix a burst like this — a
 refresh invalidates the cache by version, not by age. Any new interval that calls
 `router.refresh()` needs the same gating.
+
+**A sandboxed YouTube iframe needs `allow-same-origin`, and nothing but a real browser will
+tell you.** The in-app demo player shipped on 2026-09-17 sandboxed without it, so the frame ran
+with an opaque origin and every video stayed black for 17 days, past typecheck, lint, a green
+suite and a clean build, until Stalanic tried to play one while preparing a demo. It is safe because the frame is
+always `youtube-nocookie.com` (the allowlist guarantees it): the token lets YouTube keep its own
+origin and grants it nothing of ours. `EMBED_SANDBOX` in `lib/video.ts` holds the string and
+`verify:video` asserts it; anything that plays media still has to be watched playing.
 
 **The client agreement is rendered on read — in two languages.** `tenants.waiver_text` stores
 the trainer's wording WITH its placeholders (`{{business}}`, `{{cancelWindow}}`, `{{validity}}`);

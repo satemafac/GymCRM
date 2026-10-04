@@ -22,6 +22,23 @@ export type VideoEmbed = {
   portrait: boolean
 }
 
+/**
+ * The sandbox for the embed iframe — what YouTube's player may do inside the app.
+ *
+ * `allow-same-origin` is REQUIRED, and it was missing until 2026-10-04: without it the frame
+ * runs with an opaque "null" origin, YouTube's player cannot start, and every demo video was
+ * a black box that never played. It shipped that way on 2026-09-17 because the token reads as
+ * dangerous. It is dangerous only for a frame from OUR origin, which could then reach into the
+ * page and lift its own sandbox. This frame is always youtube-nocookie.com (youtubeEmbed below
+ * returns nothing else), so the token lets YouTube keep YouTube's origin and grants it nothing
+ * of ours: not our cookies, our storage or our DOM.
+ *
+ * Still absent, deliberately: `allow-top-navigation` (the player must never navigate a client
+ * away from their workout) and `allow-forms`. `verify:video` holds all of this.
+ */
+export const EMBED_SANDBOX =
+  'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox'
+
 /** Video ids are exactly this alphabet; anything else came from a URL we misread. */
 const ID = /^[A-Za-z0-9_-]{11}$/
 

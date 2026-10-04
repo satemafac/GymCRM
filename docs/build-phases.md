@@ -336,6 +336,14 @@ idea of ours — every one traces to something he said while watching the screen
   off every exercise view, and it stops Google learning which exercises each of his clients
   looked at. **Shorts are portrait** — half his library's links are Shorts, and a 9:16 clip in
   a 16:9 box is a sliver of video in a sea of black.
+
+  **Fixed 2026-10-04: no video had ever played.** The iframe was sandboxed without
+  `allow-same-origin`, so YouTube's player ran with an opaque origin and the frame stayed
+  black. Reported by Stalanic preparing the October demo and reproduced side by side: the
+  same two videos (his Rocky sit-ups Short and the cable delt fly) played the moment the
+  token was added. Safe because the frame is always youtube-nocookie.com: it keeps YouTube's
+  origin and gets nothing of ours, and `allow-top-navigation` stays off. `EMBED_SANDBOX`
+  in `lib/video.ts`; `verify:video` 27 → 32.
 - ✅ **A better body render** (¶103, "it looks like a stick figure"). He was right: the
   silhouette was six rounded rectangles and two ellipses. Rewritten as tapered paths — wide at
   the delts, narrow at the waist, out at the hips, a pinch at each joint. Every muscle path is

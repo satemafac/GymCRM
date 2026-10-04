@@ -5,7 +5,7 @@
 // does not recognise as YouTube must come back null and be rendered as a plain link instead.
 // `isSafeExternalUrl` only rules out `javascript:`; it would pass https://anything.example
 // straight into a frame on our own origin.
-import { youtubeEmbed } from '../src/lib/video'
+import { youtubeEmbed, EMBED_SANDBOX } from '../src/lib/video'
 
 let pass = 0,
   fail = 0
@@ -47,6 +47,27 @@ ok('embeds via the no-cookie host', e.embedUrl.startsWith('https://www.youtube-n
 ok('related videos are restricted', e.embedUrl.includes('rel=0'))
 ok('plays inline rather than hijacking fullscreen on iOS', e.embedUrl.includes('playsinline=1'))
 ok('the id is in the path, not a query param we could be tricked on', e.embedUrl.includes('/embed/hWrcGjjd9VU?'))
+
+// ---- the iframe sandbox -------------------------------------------------------
+// Shipped 2026-09-17 without allow-same-origin, so the player ran with an opaque origin and
+// every demo video stayed black — reported 2026-10-04, reproduced side by side in a browser
+// (the same two videos played the moment the token was added). Typecheck, lint, a green
+// suite and a clean build all passed over it; a parse test cannot see a frame that never
+// starts, so the attribute itself is asserted here.
+const sandbox = new Set(EMBED_SANDBOX.split(/\s+/))
+ok("the player may run its scripts", sandbox.has('allow-scripts'))
+ok("the player keeps YouTube's own origin (without it the frame stays black)", sandbox.has('allow-same-origin'))
+ok(
+  'the player can never navigate the client away from their workout',
+  ![...sandbox].some((t) => t.startsWith('allow-top-navigation')),
+)
+ok('the player cannot submit forms', !sandbox.has('allow-forms'))
+// allow-same-origin is safe ONLY because the frame is never our own origin: it lets YouTube
+// keep YouTube's origin and grants it nothing of ours. Pin the host that makes that true.
+ok(
+  "the frame is always YouTube's no-cookie host, never this app's origin",
+  new URL(e.embedUrl).hostname === 'www.youtube-nocookie.com',
+)
 
 // ---- everything it must REFUSE ---------------------------------------------
 const refuses = [

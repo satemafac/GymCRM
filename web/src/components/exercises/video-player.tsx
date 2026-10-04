@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { PlayCircleIcon } from '@heroicons/react/24/solid'
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
-import type { VideoEmbed } from '@/lib/video'
+import { EMBED_SANDBOX, type VideoEmbed } from '@/lib/video'
 import { cn } from '@/lib/utils'
 
 /**
@@ -46,10 +46,10 @@ export function VideoPlayer({ video, href }: { video: VideoEmbed; href: string }
             src={`${video.embedUrl}&autoplay=1`}
             title="Exercise demo"
             allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
-            // No allow-same-origin, no allow-top-navigation: the frame may run its player and
-            // go fullscreen, and nothing else. It must not be able to navigate the client
-            // away from their workout.
-            sandbox="allow-scripts allow-presentation allow-popups allow-popups-to-escape-sandbox"
+            // The player may run, keep YouTube's own origin and go fullscreen — and must not be
+            // able to navigate the client away from their workout. Why allow-same-origin is
+            // required and safe here (its absence kept every video black): see EMBED_SANDBOX.
+            sandbox={EMBED_SANDBOX}
             referrerPolicy="strict-origin-when-cross-origin"
             allowFullScreen
             className="absolute inset-0 h-full w-full"

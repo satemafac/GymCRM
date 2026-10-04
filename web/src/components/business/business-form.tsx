@@ -3,12 +3,15 @@
 import { useActionState, useState } from 'react'
 import { updateBusiness, type ActionState } from '@/app/actions/tenant'
 import { Input, Label, FieldError, SubmitButton } from '@/components/ui/form'
+import { agreementQuotes, renderAgreement } from '@/lib/waiver-template'
+import type { TenantPolicies } from '@/lib/policies'
 
 export function BusinessForm({
   name,
   bio,
   waiverText,
   waiverDraft,
+  policies,
   agreementTitle,
   waiverVersion,
   acceptedCount,
@@ -17,8 +20,11 @@ export function BusinessForm({
   name: string
   bio: string | null
   waiverText: string | null
-  /** Offered when no agreement exists yet, so the trainer edits a draft rather than a blank box. */
+  /** Offered when no agreement exists yet, so the trainer edits a draft rather than a blank
+   *  box. Carries its placeholders: they are filled in when a client reads it, not here. */
   waiverDraft: string
+  /** The numbers in force, for the preview. The same ones /waiver fills in. */
+  policies: TenantPolicies
   /** "<Business> Client Membership Agreement" — derived from the tenant, never hardcoded. */
   agreementTitle: string
   waiverVersion: number
@@ -27,12 +33,19 @@ export function BusinessForm({
 }) {
   const [state, action] = useActionState<ActionState, FormData>(updateBusiness, undefined)
   const [waiver, setWaiver] = useState(waiverText ?? '')
+  // Keyed off the SAVED text: the hint is about what saving the name would do today.
+  const quotesName = agreementQuotes(waiverText).business
 
   return (
     <form action={action} className="space-y-5">
       <div>
         <Label htmlFor="name">Business name</Label>
         <Input id="name" name="name" defaultValue={name} required maxLength={120} />
+        {quotesName && (
+          <p className="mt-1 text-xs text-subtle">
+            Your agreement uses this name, so changing it asks every client to agree again.
+          </p>
+        )}
       </div>
 
       <div>
@@ -86,10 +99,29 @@ export function BusinessForm({
           is deliberate, so amended terms are actually agreed to. The draft is a starting point,
           not legal advice; have it reviewed before you rely on it.
         </p>
+        {/* The braces are written as string expressions because JSX would otherwise read them
+            as code. Every wrap point after an expression carries an explicit {' '}: this
+            repo has lost a space that way five times (CLAUDE.md). */}
         <p className="mt-1 text-xs text-subtle">
-          The draft fills in your own cancellation window and session expiry from Policies
-          below, so the agreement and the app say the same thing.
+          Words in double braces fill themselves in for each client:{' '}
+          <code className="font-mono text-muted">{'{{cancelWindow}}'}</code>{' '}
+          and{' '}
+          <code className="font-mono text-muted">{'{{validity}}'}</code>{' '}
+          from Policies below, and{' '}
+          <code className="font-mono text-muted">{'{{business}}'}</code>{' '}
+          from your business name. So the agreement always says what the app does, and changing
+          one of those asks every client to agree again.
         </p>
+        {waiver.trim() !== '' && (
+          <details className="mt-3 rounded-lg border border-border bg-elevated">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm text-muted transition-colors hover:text-fg">
+              See it as your clients do
+            </summary>
+            <div className="max-h-80 overflow-y-auto border-t border-border px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap text-fg">
+              {renderAgreement(waiver, { businessName: name, ...policies })}
+            </div>
+          </details>
+        )}
       </div>
 
       <FieldError message={state?.error} />

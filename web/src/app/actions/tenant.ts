@@ -28,9 +28,10 @@ export async function updateBusiness(_prev: ActionState, formData: FormData): Pr
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 
   const supabase = await createClient()
-  // waiver_version is deliberately absent: a DB trigger derives it from whether the text
-  // changed, and the column-scoped grant doesn't include it. Editing the waiver therefore
-  // always re-prompts every client, and cannot be made not to.
+  // waiver_version is deliberately absent: a DB trigger derives it from whether the agreement
+  // AS A CLIENT READS IT changed (20261004000001), and the column-scoped grant doesn't include
+  // it. Editing the wording — or renaming a business the agreement quotes — therefore always
+  // re-prompts every client, and cannot be made not to.
   const { data, error } = await supabase
     .from('tenants')
     .update({
@@ -39,13 +40,29 @@ export async function updateBusiness(_prev: ActionState, formData: FormData): Pr
       waiver_text: parsed.data.waiverText ?? null,
     })
     .eq('id', ctx.active.tenant_id)
-    .select('id')
+    .select('id, waiver_version, waiver_text')
   if (error) return { error: error.message }
   if (!data || data.length === 0) return { error: 'Only an owner can edit the business.' }
 
   revalidatePath('/dashboard/business')
   revalidatePath('/dashboard')
-  return { ok: 'Saved.' }
+  return { ok: savedMessage(ctx.active.tenants?.waiver_version, data[0]) }
+}
+
+/**
+ * "Saved." — plus, when the save changed what clients read, that they will all be asked again.
+ * The trigger decides; this only reports it, comparing the version before the save (from the
+ * session) with the one the database returned.
+ */
+function savedMessage(
+  before: number | undefined,
+  after: { waiver_version: number | null; waiver_text: string | null } | undefined,
+): string {
+  const bumped =
+    before !== undefined && after?.waiver_version != null && after.waiver_version > before
+  return bumped && after?.waiver_text?.trim()
+    ? 'Saved. Your agreement changed, so every client will be asked to agree again.'
+    : 'Saved.'
 }
 
 // The two policy numbers that drive money: how late a client can cancel without losing the
@@ -70,9 +87,16 @@ export async function updatePolicies(_prev: ActionState, formData: FormData): Pr
   })
   if (error) return { error: error.message }
 
+  // The agreement quotes these numbers, so this save may have re-asked every client. Say so.
+  const { data: after } = await supabase
+    .from('tenants')
+    .select('waiver_version, waiver_text')
+    .eq('id', ctx.active.tenant_id)
+    .maybeSingle()
+
   revalidatePath('/dashboard/business')
   revalidatePath('/dashboard/scheduling')
-  return { ok: 'Saved.' }
+  return { ok: savedMessage(ctx.active.tenants?.waiver_version, after ?? undefined) }
 }
 
 // First-login fallback: a trainer who has no workspace yet names their business and

@@ -12,8 +12,11 @@ export type Membership = {
     branding: Record<string, unknown>
     /** The client waiver, if the trainer has written one. Empty/null = no waiver gate. */
     waiver_text: string | null
-    /** Bumped by a DB trigger whenever the text changes, so an edit re-prompts everyone. */
+    /** Bumped by a DB trigger whenever the agreement AS READ changes — its wording, or a
+     *  policy number or business name it quotes — so a change re-prompts everyone. */
     waiver_version: number
+    /** Raw policy blob; read it with readPolicies(). The agreement quotes two of its numbers. */
+    policies: Record<string, unknown> | null
   } | null
 }
 
@@ -69,7 +72,7 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
     .from('tenant_members')
     // The waiver columns ride along on the join the layout already needs, so gating on it
     // costs no extra round trip — this function is on the critical path of every page.
-    .select('tenant_id, role, status, tenants(name, slug, branding, waiver_text, waiver_version)')
+    .select('tenant_id, role, status, tenants(name, slug, branding, waiver_text, waiver_version, policies)')
     .eq('user_id', profileId)
     .eq('status', 'active')
 

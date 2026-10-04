@@ -63,12 +63,12 @@ pnpm verify:mass-email  # unsubscribe tokens, opt-outs a trainer cannot undo
 pnpm verify:programs    # public storefront: published-only, replay-safe purchases
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 pnpm verify:refresh     # dashboard auto-refresh timing: active/idle/hidden/return — pure unit tests
-pnpm verify:waiver      # waiver: versioned re-prompt, append-only server-authored acceptances
+pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy numbers), append-only acceptances
 pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
-pnpm verify:agreement   # client agreement: tenant-derived title, policy numbers interpolated — pure unit tests
+pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
 pnpm verify:video       # YouTube link parsing + the embed allowlist — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
@@ -78,7 +78,7 @@ pnpm verify:messages    # in-app messaging: private threads, forgery, read recei
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 ```
 
-All suites are expected green (**719 assertions across 36 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**753 assertions across 36 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -116,6 +116,17 @@ minutes after that, never while hidden, and at once when the tab comes back
 (`lib/refresh-policy.ts`, `verify:refresh`). `staleTimes` cannot fix a burst like this — a
 refresh invalidates the cache by version, not by age. Any new interval that calls
 `router.refresh()` needs the same gating.
+
+**The client agreement is rendered on read — in two languages.** `tenants.waiver_text` stores
+the trainer's wording WITH its placeholders (`{{business}}`, `{{cancelWindow}}`, `{{validity}}`);
+`renderAgreement` (`lib/waiver-template.ts`) fills them in on `/waiver` and in the editor preview,
+and the version trigger re-asks every client whenever the agreement *as read* changes, which it
+works out with `public._agreement_as_read` in SQL (20261004000001). The two renderers must agree
+token for token — `verify:agreement` reads the migration and holds them together. Until
+2026-10-04 the draft's numbers were filled in once, when it was offered, and saved as literal
+text: change Policies and the app enforced the new number while every agreement still quoted the
+old one, and nobody was re-asked. It was then misdiagnosed the other way round (as a silent
+change to what clients read) until `/waiver` itself was read. Read the renderer, not the comment.
 
 **A public storage bucket still needs a SELECT policy.** `public` governs the anonymous HTTP
 read path; it does not switch off RLS on the `storage.objects` TABLE. An upsert looks before

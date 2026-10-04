@@ -10,7 +10,7 @@ import { SalesList } from '@/components/programs/sales-list'
 import { getOrigin } from '@/lib/origin'
 import { PoliciesForm } from '@/components/business/policies-form'
 import { getActiveClientCount, getWaiverAcceptanceCount } from '@/lib/waiver-data'
-import { waiverDraft, agreementTitle } from '@/lib/waiver-template'
+import { WAIVER_TEMPLATE, agreementTitle, agreementQuotes } from '@/lib/waiver-template'
 import { readBranding } from '@/lib/branding'
 import { BrandingForm } from '@/components/business/branding-form'
 import { readPolicies } from '@/lib/policies'
@@ -72,7 +72,10 @@ export default async function BusinessPage() {
           name={tenant?.name ?? ''}
           bio={(tenant?.bio as string | null) ?? null}
           waiverText={(tenant?.waiver_text as string | null) ?? null}
-          waiverDraft={waiverDraft((tenant?.name as string) ?? '', policies)}
+          // Offered WITH its placeholders, so a saved draft keeps following Policies. Filling
+          // them in here is what froze "24 hours" into every agreement before 2026-10-04.
+          waiverDraft={WAIVER_TEMPLATE}
+          policies={policies}
           agreementTitle={agreementTitle((tenant?.name as string) ?? '')}
           waiverVersion={waiverVersion}
           acceptedCount={acceptedCount}
@@ -93,6 +96,11 @@ export default async function BusinessPage() {
         <PoliciesForm
           cancellationWindowHours={policies.cancellationWindowHours}
           creditValidityDays={policies.creditValidityDays}
+          agreement={
+            ((tenant?.waiver_text as string | null) ?? '').trim()
+              ? agreementQuotes(tenant?.waiver_text as string)
+              : null
+          }
         />
       </div>
 

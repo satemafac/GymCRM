@@ -7,7 +7,7 @@
 // one the trainer specifically asked for after a client came back ten months later expecting
 // sessions bought in October to still be live.
 //
-// Substitutions, all resolved when the draft is offered:
+// Substitutions, resolved every time the agreement is READ (renderAgreement, below):
 //   {{business}}     the tenant's name
 //   {{cancelWindow}} the cancellation window from Policies, in words ("24 hours")
 //   {{validity}}     the credit validity from Policies, in words ("90 days")
@@ -16,6 +16,12 @@
 // settings the trainer owns (go-live 1.3 and 1.3c), and a document that says "90 days" while
 // Policies says 120 is worse than one that says nothing — it is a term the client agreed to
 // that the app does not honour.
+//
+// Until 2026-10-04 they were filled in ONCE, when the draft was dropped into the editor, and
+// saved as literal text — so changing Policies afterwards produced exactly that mismatch, and
+// re-asked nobody. The agreement is now stored with its placeholders and rendered on read, and
+// the version trigger (20261004000001) compares the agreement as a client reads it, so a
+// change to a quoted number re-asks every client just as a wording change does.
 //
 // Each paragraph is ONE line on purpose. /waiver renders this with `whitespace-pre-wrap`, so
 // every newline here becomes a line break on the page — source wrapped at ~90 characters for
@@ -66,11 +72,41 @@ export function agreementTitle(businessName: string): string {
   return name ? `${name} Client Membership Agreement` : 'Client Membership Agreement'
 }
 
-export function waiverDraft(
-  businessName: string,
-  policies: { cancellationWindowHours: number; creditValidityDays: number },
-): string {
-  return WAIVER_TEMPLATE.replaceAll('{{business}}', businessName || 'the business')
-    .replaceAll('{{cancelWindow}}', hoursInWords(policies.cancellationWindowHours))
-    .replaceAll('{{validity}}', daysInWords(policies.creditValidityDays))
+export type AgreementValues = {
+  businessName: string
+  cancellationWindowHours: number
+  creditValidityDays: number
+}
+
+/**
+ * The agreement as a client reads it: the trainer's text with today's values filled in.
+ *
+ * MUST stay in step with public._agreement_as_read (20261004000001), which the database uses
+ * to decide whether a save changed what clients read — and so whether to re-ask them. Same
+ * tokens, same order, same wording, same "the business" fallback. `verify:agreement` reads
+ * that migration and fails if the two drift.
+ */
+export function renderAgreement(text: string, values: AgreementValues): string {
+  const name = values.businessName?.trim()
+  return text
+    .replaceAll('{{business}}', name || 'the business')
+    .replaceAll('{{cancelWindow}}', hoursInWords(values.cancellationWindowHours))
+    .replaceAll('{{validity}}', daysInWords(values.creditValidityDays))
+}
+
+/**
+ * Which live values an agreement quotes. A number the text doesn't quote can change without
+ * re-asking anyone — and without the agreement following it, which the Policies screen says.
+ */
+export function agreementQuotes(text: string | null | undefined): {
+  business: boolean
+  cancelWindow: boolean
+  validity: boolean
+} {
+  const t = text ?? ''
+  return {
+    business: t.includes('{{business}}'),
+    cancelWindow: t.includes('{{cancelWindow}}'),
+    validity: t.includes('{{validity}}'),
+  }
 }

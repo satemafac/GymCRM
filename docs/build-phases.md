@@ -436,6 +436,28 @@ role *inside* his tenant, never a back door around RLS.
    `waiver_text`/`waiver_version` columns stay. Wording and both policy numbers are **his**,
    interpolated the way `{{business}}` already is — nothing hardcoded in a template we author.
 
+   ✅ **Corrected 2026-10-04: the numbers now follow Policies after the agreement is saved.**
+   The 2026-09-09 build filled the draft's numbers in *once*, when it was offered, and saved
+   them as literal text. So changing the cancellation window or session expiry afterwards left
+   every agreement quoting the old number while the app enforced the new one, and re-asked
+   nobody: a term clients agreed to that the app did not honour. Found preparing the October
+   demo. It was first reported the other way round (as a silent change to what clients read)
+   and corrected on reading `/waiver`. Now:
+   - the agreement is stored **with** its placeholders and rendered on read, on `/waiver` and
+     in a "See it as your clients do" preview under the editor;
+   - the version trigger compares the agreement **as a client reads it**
+     (`_agreement_as_read`, 20261004000001). Changing a quoted number or a quoted business
+     name re-asks everyone. A number the wording doesn't quote, or an unrelated save (bio,
+     branding), doesn't, and neither does spelling out a number that matches;
+   - the migration linked existing drafts back to their placeholders **only where the literal
+     equalled today's value**, so nothing anyone reads changed and nobody was re-asked;
+   - the Policies form says under each number whether the agreement follows it, and a save
+     that changed the agreement says every client will be asked again.
+
+   `verify:waiver` 24 → 39 (mutation-tested: the old trigger fails 7) and `verify:agreement`
+   19 → 38, including a check that reads the migration and holds the SQL renderer to
+   `renderAgreement`.
+
 ### The four self-serve gaps (audited in code 2026-09-09)
 
 5. **Stripe Connect.** `lib/stripe.ts` reads one platform `STRIPE_SECRET_KEY`; there is a

@@ -3,7 +3,8 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
 import { acceptWaiver } from '@/app/actions/waiver'
-import { agreementTitle } from '@/lib/waiver-template'
+import { agreementTitle, renderAgreement } from '@/lib/waiver-template'
+import { readPolicies } from '@/lib/policies'
 import { SubmitButton } from '@/components/ui/form'
 
 export default async function WaiverPage() {
@@ -20,6 +21,13 @@ export default async function WaiverPage() {
   }
 
   const business = ctx.active.tenants?.name ?? 'your coach'
+  // Rendered here, on read, with the numbers in force today — never the ones that were current
+  // when the trainer saved the text. The version this client signs is bumped whenever this
+  // rendering changes, so what they agree to is exactly what they are shown.
+  const agreement = renderAgreement(ctx.active.tenants!.waiver_text ?? '', {
+    businessName: ctx.active.tenants?.name ?? '',
+    ...readPolicies(ctx.active.tenants?.policies),
+  })
 
   return (
     <>
@@ -37,7 +45,7 @@ export default async function WaiverPage() {
           on a 375px screen no matter how long the trainer's text runs. */}
       <div className="mt-6 max-h-[55dvh] overflow-y-auto rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="whitespace-pre-wrap text-sm leading-relaxed text-fg">
-          {ctx.active.tenants!.waiver_text}
+          {agreement}
         </div>
       </div>
 

@@ -7,6 +7,9 @@
 //   - the version cannot be written by app code, even by an owner naming the column
 //   - a client cannot record an acceptance for someone else
 //   - a client can read their own acceptance and their trainer's tenant waiver
+//   - (2026-10-04) the version follows the agreement AS A CLIENT READS IT: changing a policy
+//     number or business name the agreement quotes re-asks everyone; changing one it does not
+//     quote, or an unrelated save (bio, branding), does not
 //
 // Asserted as the ROLE THE CODE ACTUALLY RUNS AS (the trainer's / client's own JWT), not the
 // service role. A previous suite in this repo passed by reading back with admin over a
@@ -68,9 +71,11 @@ async function run() {
   await client.auth.signInWithPassword({ email: 'client@untapped.dev', password: 'devpassword123' })
   await trainer.auth.signInWithPassword({ email: 'trainer@untapped.dev', password: 'devpassword123' })
 
+  // name, bio, policies and branding are captured so the agreement section below can change
+  // them through the real paths and put every one back.
   const { data: t } = await admin
     .from('tenants')
-    .select('id, waiver_version')
+    .select('id, waiver_version, name, bio, policies, branding')
     .eq('slug', 'untapped-potential')
     .single()
   const tenantId = t.id
@@ -209,9 +214,106 @@ async function run() {
   const { data: anonSeen } = await anon.from('tenants').select('waiver_text').eq('id', tenantId)
   ok('anon cannot read the tenant waiver', (anonSeen?.length ?? 0) === 0)
 
+  // --- the agreement tracks Policies (20261004000001) ----------------------------
+  // Before 2026-10-04 the draft's numbers were filled in when it was offered and saved as
+  // literal text, so changing Policies afterwards re-asked nobody and left every agreement
+  // quoting the old number. Now the agreement is stored with placeholders, rendered on read,
+  // and the version follows the agreement AS A CLIENT READS IT. Every change below goes
+  // through the path the app uses — the trainer's own update, set_tenant_policies,
+  // set_tenant_branding — and every re-ask is checked with the client's own gate query.
+  const readVersion = async () =>
+    (await admin.from('tenants').select('waiver_version').eq('id', tenantId).single()).data.waiver_version
+  const isCurrent = async () => {
+    const { data } = await client
+      .from('waiver_acceptances')
+      .select('waiver_version')
+      .eq('tenant_id', tenantId)
+      .eq('client_id', cp.id)
+      .gte('waiver_version', await readVersion())
+      .limit(1)
+    return (data?.length ?? 0) > 0
+  }
+  const setPolicies = (h, d) =>
+    trainer.rpc('set_tenant_policies', {
+      _tenant: tenantId,
+      _cancellation_window_hours: h,
+      _credit_validity_days: d,
+    })
+  const LINKED =
+    'Cancel more than {{cancelWindow}} before a session. Sessions expire {{validity}} after purchase. I release {{business}} from liability.'
+
+  await setPolicies(24, 90)
+  await trainer.from('tenants').update({ waiver_text: LINKED }).eq('id', tenantId)
+  await client.rpc('accept_waiver', { _tenant: tenantId })
+  ok('the client has agreed to an agreement that quotes Policies', await isCurrent())
+
+  let v = await readVersion()
+  const { error: polErr } = await setPolicies(12, 90)
+  ok('the trainer can change the cancellation window', !polErr)
+  ok('changing a QUOTED cancellation window is a new version', (await readVersion()) === v + 1)
+  ok('…and the client is asked to agree again', !(await isCurrent()))
+
+  await client.rpc('accept_waiver', { _tenant: tenantId })
+  v = await readVersion()
+  await setPolicies(12, 90)
+  ok('re-saving the same numbers does NOT re-ask anyone', (await readVersion()) === v)
+
+  await setPolicies(12, 60)
+  ok('changing a QUOTED session expiry is a new version', (await readVersion()) === v + 1)
+  ok('…and the client is asked to agree again', !(await isCurrent()))
+
+  v = await readVersion()
+  await trainer.from('tenants').update({ name: `${t.name} Performance` }).eq('id', tenantId)
+  ok('renaming a business the agreement quotes is a new version', (await readVersion()) === v + 1)
+  await trainer.from('tenants').update({ name: t.name }).eq('id', tenantId)
+
+  v = await readVersion()
+  await trainer.from('tenants').update({ bio: 'A bio written by verify:waiver.' }).eq('id', tenantId)
+  ok('an unrelated save (bio) does NOT re-ask anyone', (await readVersion()) === v)
+
+  const { error: brandErr } = await trainer.rpc('set_tenant_branding', {
+    _tenant: tenantId,
+    _logo_url: null,
+    _accent_color: '#22C55E',
+  })
+  ok('the trainer can save branding', !brandErr)
+  ok('a branding save does NOT re-ask anyone', (await readVersion()) === v)
+
+  // Writing a number out in full while it equals the value in force: same reading, so no
+  // one's terms changed. This is also what the migration's linking step relies on.
+  await trainer
+    .from('tenants')
+    .update({ waiver_text: LINKED.replace('{{cancelWindow}}', '12 hours') })
+    .eq('id', tenantId)
+  ok('spelling out a quoted number that matches does NOT re-ask anyone', (await readVersion()) === v)
+
+  // The window is now literal text, so it no longer follows Policies — and changing it must not
+  // re-ask anyone over an agreement that reads exactly as before.
+  await setPolicies(48, 60)
+  ok('changing a number the agreement does NOT quote does not re-ask anyone', (await readVersion()) === v)
+
+  // A missing key and its default read the same. Without this, the first save of the Policies
+  // form on an old tenant (blob without the key) would re-ask the whole roster for nothing.
+  await trainer.from('tenants').update({ waiver_text: LINKED }).eq('id', tenantId)
+  await admin.from('tenants').update({ policies: {} }).eq('id', tenantId)
+  v = await readVersion()
+  await setPolicies(24, 90)
+  ok('saving the defaults over a blank policy blob does NOT re-ask anyone', (await readVersion()) === v)
+
+  // The helper is internal: only the trigger may call it.
+  const { error: helperErr } = await trainer.rpc('_agreement_as_read', {
+    _text: '{{validity}}',
+    _name: 'x',
+    _policies: {},
+  })
+  ok('the renderer the trigger uses is not callable by app users', !!helperErr)
+
   // Leave the tenant as we found it.
   await admin.from('waiver_acceptances').delete().eq('tenant_id', tenantId)
-  await admin.from('tenants').update({ waiver_text: null }).eq('id', tenantId)
+  await admin
+    .from('tenants')
+    .update({ waiver_text: null, name: t.name, bio: t.bio, policies: t.policies, branding: t.branding })
+    .eq('id', tenantId)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)

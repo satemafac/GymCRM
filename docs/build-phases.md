@@ -594,8 +594,10 @@ Stalanic's to do:
    either on a phone. Stalanic said so on the call.
 4. **Clear the demo data** ([go-live §4](go-live-checklist.md)).
 
-**Three small asks of his, before launch** — ✅ **all three built 2026-10-12** (with O11's
-sidebar and O12's tasks brought forward, below), not yet deployed. Built foundations-first, so
+**Three small asks of his, before launch** — ✅ **all three built, deployed and verified on
+production 2026-10-12** (`3e06f05`, with O11's sidebar and O12's tasks brought forward, below):
+migrations confirmed in the live schema, then walked on prod — rename, duplicate, a task through
+add/tick/delete with the due badge, the picker, the library merged into Core/Stability. Built foundations-first, so
 each piece is reused by the next: the copy primitive is what Programs builds on, the category
 list is what the 500-exercise import files into, the nav registry is where every later screen
 plugs in, and the roster picker serves messages, tasks and programme assignment alike.
@@ -657,8 +659,8 @@ conversation from the inbox.
    (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
    meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals
    update as they log.
-4. ✅ **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — *built 2026-10-12,
-   brought forward because O10 needed a place in the nav.* `lib/nav.ts` is one list per role,
+4. ✅ **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — *built and deployed
+   2026-10-12, brought forward because O10 needed a place in the nav.* `lib/nav.ts` is one list per role,
    rendered as the phone bar (six, order unchanged) and as a Main/Manage sidebar under the business
    name (`verify:nav`). Tasks: a line of text, an optional due date and an optional client from the
    roster; staff-only in the database; late ones in red; the due count on the sidebar and on Today

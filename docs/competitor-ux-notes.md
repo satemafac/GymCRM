@@ -1,6 +1,7 @@
 <!-- Sections 1-5: generated 2026-07-06 from a 10-agent vision workflow over 49 client-provided
 screenshots (My PT Hub client + trainer views, Vagaro) plus quick Vagaro market research.
 Section 6: added 2026-07-06 from a live logged-in walkthrough of the trainer's My PT Hub account.
+Section 8: added 2026-10-07 from a read-only walkthrough of a HubFit trial (sample data) after his 2026-10-04 screen-share.
 Raw captures: /Volumes/Developing/GymCRM Competitor Captures/ -->
 
 # Competitor UX Notes
@@ -177,3 +178,263 @@ Captured the client experience the trainer login can't show — including his re
 8. **Milestone/automated messages:** he never enabled MPH's — because he didn't find them, or because he doesn't want automated messages in his voice? Determines whether ours ship pre-enabled.
 9. **What happens at zero credits:** should clients be blocked from requesting sessions, allowed with a warning, or auto-prompted to buy a package mid-booking?
 10. **Which quick actions belong on his clients' home grid** — MPH shows Metrics/Nutrition/Photos/Chat; ours presumably Workout/Check-In/Book/Message. Confirm the four.
+---
+
+## 8. HubFit — live walkthrough (2026-10-07, deepened 2026-10-11)
+
+**What was captured.** Terrence screen-shared his HubFit trial on the 2026-10-04 call and named
+what he likes; he then invited Stalanic as an admin. The walkthrough below was done in our own
+HubFit trial login, on HubFit's sample content and its fictional demo client — read-only, nothing
+created or changed. His workspace invitation was accepted afterwards (2026-10-07); it holds his real
+clients, so the walkthrough deliberately stays on the sample data. Eleven
+screenshots: `/Volumes/Developing/GymCRM Competitor Captures/HubFit 2026-10-07/`. His
+requirements from the same call: [meeting-2026-10-04.md](meeting-2026-10-04.md).
+
+A second, deeper pass on **2026-10-11** went through every area he named and every screen that
+bears on his asks — [§8a below](#8a-the-2026-10-11-pass-by-requirement), 61 screenshots in
+`/Volumes/Developing/GymCRM Competitor Captures/HubFit 2026-10-11/`, cited as `#13`. Same rules:
+our trial, its sample content and its demo client. One throwaway macros plan was created and
+deleted again; every other form was opened and cancelled; nothing was sent, and Stripe was not
+connected. It corrects two readings of the first pass (the Periodise Planner and the macro
+targets, marked below).
+
+**Navigation — the part he liked most.** A left sidebar grouped under the business name:
+
+| Group | Items | His view |
+|---|---|---|
+| Main | Clients, Check Ins, Tasks, Messages | Likes all four |
+| Manage | Packages, Community, Challenges, Teams | Packages yes; Challenges yes (his meaning, below); community and teams no |
+| Library | Training, Nutrition, Forms, Habits, Metrics, Resources | Training, Nutrition, Forms yes |
+| On-demand | Resource Collections, Recipe Books, Workout Studio | No |
+| Automations | Autoflow, Onboarding Flow | Not raised |
+
+In his words: a main section with clients, check-ins, tasks and messaging, then packages,
+training, nutrition and forms — "the clean sleek look".
+
+**Training** has four tabs: Programs, Workouts, Sections, Exercises.
+
+- **Programs come in two types.** *Fixed* is a bundle of workouts with no dates (a modal editor
+  with one tab per workout). *Calendar* lays workouts out on a grid of weeks × days, paged by
+  month ("Month 1 of 3"), with a Week/Month toggle and "Add Week". The sample "3 Month Beginner
+  Program" puts Chest & Shoulder, Back and Arms on days 1, 2 and 4 of every week — exactly the
+  structure he asked for.
+- **"Periodise Planner"** on a calendar programme: pick the same workout across weeks, confirm,
+  and you get a side-by-side grid to type each week's numbers into. *Corrected 2026-10-11:* the
+  first pass stopped at the selection step and guessed that a progression is applied — **nothing
+  is computed** (#07–08).
+- **The workout editor**: a description per workout, named sections inside it (e.g. "Warmup"),
+  a free-text note per exercise, a set table whose columns are chosen per exercise (sets, time,
+  reps, weight…), a link icon to superset neighbours, and in-place renaming of everything.
+
+**Nutrition** has Plans, Meals, Foods, a Smart Meal Planner and "Add Plan"; each plan shows a
+calorie ring. Per client: assigned "Meal Plans" (training-day and rest-day samples) and a
+"Nutrition Logger". Coach targets: carbs, protein, fat and calories. *Corrected 2026-10-11:* the
+first pass, going by HubFit's help pages, listed a per-weekday target; the Macros Target dialog
+itself offers two modes — one set for every day, or that plus a rest-day set on the weekdays ticked
+as rest days (#27–28). **He wants only the logging and the macro goals**; the meal plans, meal
+slots, planner and recipes are exactly what he said no to.
+
+**Messages**: one inbox with search and a compose button to start a thread with any client;
+rows show the last message, time and read ticks.
+
+**Tasks**: a coach to-do list with due dates, upcoming vs overdue, and "Add Task".
+
+**Packages**: Packages and Coupons tabs, "Connect to Stripe" (the coach's own account — what
+our Stripe Connect plan does) and a public "Packages Page".
+
+**Challenges**: competitions or milestone badges for groups of existing clients, auto-tracked
+leaderboards (per HubFit's blog). **Not sold.** His "challenges" are something else: public,
+one-off programmes bought from a link, which is our programme storefront.
+
+**Client profile**: tabs for Overview, Check Ins, Training, Nutrition, Habits, Autoflow, Photos
+and Metrics.
+
+### 8a. The 2026-10-11 pass, by requirement
+
+**Programmes (O4, O6) — #03–11, #20–21.**
+- *Add Program* asks Calendar or Fixed (#03). A calendar programme is a weeks × 7-day grid paged by
+  month, with "Add week after" on any week (#04, #10).
+- A day's workout comes from **New** (name, description, cover image), the **Workout Library**,
+  or **HubFit AI**, which writes one from a description or pasted text on a paid tier (#05–06).
+- **Every day holds its own copy of its workout.** A day card's menu is Save To Library, Copy,
+  Delete (#11): editing week 3's Monday changes that day only — not the library workout, not the
+  other weeks. That is what lets week 3 carry different numbers from week 1.
+- Programme settings: how far ahead the client sees workouts (current week, 2 weeks, 4 weeks,
+  all), and whether the client may move a workout to another date (#09).
+- On a client, **Import Calendar** is a programme plus a start date (#21); the result is the
+  client's dated calendar, completed days ticked green (#20).
+
+**Periodization (O9) — #07–08.** The Periodise Planner selects one workout across weeks and opens
+a grid: a dated column per week, a row per exercise, each cell that week's set table. Every week
+starts identical and **nothing is calculated** — the coach types each week's progression by hand.
+
+**Workouts and exercises (O1–O3) — #12–18.** A workouts library with Duplicate and Delete (#12).
+The editor puts a 5,710-exercise stock library beside the workout (list or grid, search, filters,
+New), with named sections that carry their own note, a note per exercise, a superset link between
+neighbours, and a set table whose columns are picked per exercise — reps, weight, time, rest,
+tempo, RPE, RPM, RIR and more (#13–14). An exercise has muscles (one starred as primary),
+equipment, level and a **type: Cardio, Plyometrics, Strength or Stretching** (#15–17) — his
+"Performance" is HubFit's Plyometrics — plus a YouTube link or an uploaded video, shown as an
+animated demo (#18).
+
+**Nutrition (O7) — #24–28.**
+- A client's *Add plan* offers a Meal Plan or a Macros Plan (#24). A macros plan takes grams of
+  carbs, fat and protein and computes calories and the percentage split (2,150 kcal from
+  200/70/180 g), with a Total Macros / Macros by Meal switch (#25).
+- The **Nutrition Logger** is the part he wants: a chart of the week by day (calories, or another
+  nutrient), a Weekly Log ring per day ("0/7 days logged"), a Food Journal of meal photos, and a
+  micronutrient table — fibre, sugar, sodium, potassium, saturated fat… (#26).
+- **Macros Target**, set from the logger: *Daily* is carbs, protein, fat and calories; *Rest Days*
+  adds a second set of the four and Mon–Sun boxes for which days are rest days; "Unset Macros"
+  clears it (#27–28). That is the shape behind meeting open question 4.
+
+**Selling (O8) — #29–33, #58–60.**
+- *Setup A New Package* is three steps (#29–32). **Setup**: name, description, currency, plan
+  type (One-Time, Weekly, Monthly), "for how long", price, a free trial (not on one-time), an
+  initial fee, instant access on purchase, and a running "Total payout". **Automations**: an
+  onboarding flow to run on purchase. **Benefits**: bullet points for the pricing page.
+- **Coupons**: name, code, percentage or fixed amount, once or for several months, an optional
+  redemption cap and expiry date (#33) — Stripe's own coupon model, one for one.
+- The **public Packages page** is one page per coach (`app.hubfit.com/plans/<id>`), not one per
+  package: a brand-colour backdrop, the logo, "Select a package to get started", then a card per
+  package — name, plan type, price per period, description, the benefits as a checklist, and
+  Purchase (#58), which opens Stripe Checkout in the brand colour (#60). Our trial's page is empty
+  (no Stripe, no packages); the layout comes from the Branding preview. Nothing sells until the
+  coach connects his own Stripe.
+
+**Messages (O10) — #34–37.**
+- Three panes: threads (search and compose), the conversation, and a toggled **Client Info** panel
+  — tags, body, last check-in, last active, programme week ("Week 6 of 14"), notes, activity log,
+  View Profile (#34–35). The coaching context sits beside the thread.
+- Compose offers **New Chat**, a searchable list of every client (#36–37), plus New Group and
+  Broadcast, both upsells to HubFit's top tier ("Upgrade to Ultimate").
+- In a thread: date dividers, read ticks, attach a File or a Poll, emoji, voice notes; the thread
+  menu is Mute, Open Profile, Delete Chat.
+
+**Navigation (O11) — #01–02.** As on 2026-10-07, plus a count badge on Tasks, a "Getting started
+1/6" checklist pinned at the foot, a collapse toggle, and a **workspace switcher** under the
+business name: our one login lists his "Untapped Potential" and our "HubFit" trial (#02). The
+clients list shows tag, last check-in, last active and programme week (#01).
+
+**Tasks (O12) — #38–39.** A list with search, a filter, an *Upcoming* group and overdue dates in
+red; the sidebar shows the open count. *Add Task* is a text box and an optional due date — no
+client, priority or assignee (#39). The sample task names its client in the text.
+
+**Check-ins (his main group; ours since Phase 2) — #40–50, #52–53.**
+- A **Check Ins** inbox across all clients: client, form, submitted, status, grouped under
+  Pending (#40).
+- Review: the client's submissions down the left (reviewed ones badged), the answers rendered by
+  type, then **Review Check-In** — a written review and Submit Review (#41–42).
+- **Compare**: any two submissions side by side, and progress photos front/side/back between two
+  dates (#43–44).
+- Per client, *Assigned* lists each form with its schedule ("Weekly on Sun", "Daily") and next due
+  date; *Add Check-In* starts from new, the library, or four templates — Daily, Weekly, Bi-Weekly,
+  Monthly (#45–46).
+- The form editor: each question's type and required flag, Reposition, a Schedule of Daily,
+  Weekly, Biweekly or Monthly with a weekday and a time, and a preview as the client sees it
+  (#47–48, #50).
+- **Question types**: Text, Number, Multiple Choice, Scale 1–10, Yes/No, Media (one image or video
+  — the sample asks for a "video of workout you'd like reviewed"), Date, Star Rating 1–5,
+  Signature, and two *synced* types: Progress Photos (front/back/side into the photo gallery) and
+  **Metric**, whose answer is written into the client's metrics — "your weight this week" becomes
+  a point on the weight graph (#42, #49).
+- **Assigning copies the form**: the library's Weekly Check-In has 12 questions, the demo
+  client's 13 (#52) — the same copy-on-assign as programme days.
+- *Questionnaires* are the one-off kind. The sample intake (goals, days a week, injuries yes/no
+  then an optional explanation, fitness 1–10, exercises enjoyed, current and target weight,
+  preferred time, a physique photo, confidence stars) has **no branching**: "if yes, explain" is
+  simply the next, optional question (#53).
+- The *Metrics* library: custom (name and unit) or presets — weight, body fat %, BMI, lean mass,
+  fat mass, muscle mass; hip, waist, shoulders, and left and right bicep, thigh and calf (#51).
+
+**The client's side.** HubFit's client app is **native only**: "Try as this client" hands out a
+username and code for the HubFit phone app — there is no web view to look at (not captured: it is
+a login). Invited clients sign in the same way, from a branded email carrying a username and a
+unique code, no password (#59). The Branding preview shows the client's home: the brand-colour
+header, "Hello <name>", and **today as a task list** — the day's workout, check-in and habit,
+each with its status (#57).
+
+**Client profile — #19, #22–23.** Overview cards: profile (tags, body, last check-in and active,
+programme week), notes (the goal; injuries marked private), metric averages with % change, the
+training week ("1/7 trained") and last workout, the nutrition average, habits today, an activity
+log, progress photos, payments (#19). Training has Calendar, Statistics, Sessions and Exercise
+History. **Sessions** lists each workout with the client's own word for it (Fun, Great, Good) and
+its highlights (6 PRs, a note) (#22); **Statistics** has a front/back muscle heat map by share of
+sets, sets per muscle group, PR cards (estimated 1RM, max weight, max volume, each with % change)
+and a trained-days calendar (#23) — the ground our training balance, PRs and consistency cover.
+
+**Everything else.**
+- *Autoflow*: a per-client calendar of scheduled events — add a programme, add resources, and
+  (premium) an automated message, in-app notification or note (#55). Drip automation; not asked.
+- *Habits*: per-client habits with a frequency, streaks and a completion rate (#56). Unwanted ("they
+  ain't got time for that").
+- *Challenges*: 28 templates of leaderboards and badge boards on steps, workouts, volume, reps,
+  days logged, or days on calorie/protein target (#54). Not his meaning of "challenge".
+- *Coach notifications*: one row per event — questionnaire, check-in, progress photos, workout
+  completed (with the client's comment), metric, habit, integration, payment, messages — each with
+  an Email switch and a Push switch (#61).
+- *Branding*: an icon, a name of up to 25 characters and one brand colour, previewed on the client
+  app, the invite email, the Packages page and Stripe Checkout (#57–60). **Light only** — no theme
+  setting in Branding or the account menu (O14).
+- *No appointment booking* anywhere in the coach app, so recurring sessions (O5) are our own
+  design rather than a copy.
+
+### Design directives from HubFit
+
+1. **[copy — HubFit sidebar groups]** On desktop, the trainer nav becomes a grouped sidebar under
+   the business name: a main group (Today, Clients, Check-ins, Messages) and a manage group
+   (Schedule, Training, Nutrition, Forms, Business). It also lifts the six-item ceiling that has
+   kept Messages out of the trainer nav. The phone keeps its bottom tabs.
+2. **[copy — Calendar programmes]** A programme is weeks × days of our existing workout templates.
+   Assigning it with a start date writes ordinary dated `workout_assignments` (they already carry
+   `scheduled_on` and `program_id`), so the player, logging, rest timer and PRs work unchanged —
+   and "recurring workouts" is a programme that repeats. **Supersedes directive 2 ("No Programs
+   module in v1").**
+3. **[improve-on — Periodise Planner]** Progression as explicit rules first — e.g. +5% load or +1
+   rep per week, double progression — applied to a programme's weeks and shown before it is
+   saved. Deterministic, free to run, and checkable by him; AI for free-form instructions comes
+   later (Phase 5). *2026-10-11:* HubFit's planner is a manual grid (#08), so this is the
+   difference, not a catch-up: show the same grid — weeks as columns, exercises as rows — already
+   filled in by the rule he picks, so he corrects cells instead of typing every one.
+4. **[improve-on — HubFit nutrition]** Totals against coach-set goals, nothing else: no meal
+   slots, plans or recipes.
+5. **[copy — HubFit messages]** The trainer inbox gets a compose button that starts a thread with
+   any client on the roster.
+6. **[avoid — HubFit on-demand / community / teams / resources]** None of it, per him.
+7. **[keep ours — dark]** He runs everything in dark mode and counts HubFit's light theme against
+   it. Whether clients may switch is still open.
+
+From the 2026-10-11 pass:
+
+8. **[copy — copy-on-assign]** A programme's days are copies, not references (#11), and so are a
+   client's check-in forms (#52). Ours are references: `workout_assignments` read sets, reps and
+   weight live from `workout_template_items` through `template_id` (`lib/coaching-data.ts`), so
+   editing a template changes every client's upcoming workout, and a programme cannot give week 3
+   different numbers from week 1 — which periodisation (O9) is entirely about. **Decide before
+   building Programs:** a programme owns copies of its workouts (HubFit's way), or holds per-week
+   overrides on a shared template.
+9. **[copy — Macros Target]** One per-client goal of carbs, protein and fat with calories derived
+   (HubFit's plan dialog derives them, #25), optionally a rest-day set on chosen weekdays (#28).
+   The log shows each day's totals against it and a seven-day "logged" ring (#26). Not asked, so
+   not in v1: meal plans, the food-photo journal, micronutrients.
+10. **[copy — storefront benefits and coupons]** Each programme on sale gets a benefits checklist,
+    and codes come from Stripe promotion codes on Checkout (#32–33). Keep a link per programme for
+    his Instagram "challenges", and add one page listing everything he sells (#58).
+11. **[copy — start a conversation]** The trainer's "New message" opens a searchable list of every
+    client and opens or creates that thread (#37) — O10. Later, a client-context side panel
+    (programme week, last check-in, notes; #35). Not groups, broadcast (mass email covers it),
+    polls or voice notes.
+12. **[copy, plus one field — Tasks]** Text, an optional due date, overdue in red, a count on the
+    nav item (#38–39) — O12. Our addition: an optional client, since his to-dos are about clients
+    and HubFit makes you write the name into the text.
+13. **[improve-on — check-ins, after launch]** Cheap wins on what we already have (ours: text,
+    number, scale, yes/no, photo on weekday schedules): a *metric* question that writes the
+    client's weight onto their chart (#42), multiple choice (#49), and comparing two check-ins or
+    two photo sets side by side (#43–44). Fortnightly and monthly schedules only if he asks.
+14. **[copy — a notification matrix for the trainer]** For Phase 4's notification polish: one row
+    per event, an email switch and a push switch each (#61). (Message *text* still never goes to
+    push or email.)
+15. **[keep ours — the client is a web app]** HubFit's client is native-only with a username and
+    code (#59); ours installs from a link and signs in by email, which is what lets a stranger buy
+    a programme from Instagram and be training minutes later. Worth borrowing for our client home:
+    "today" as a short task list — the workout, the check-in — each with its status (#57).

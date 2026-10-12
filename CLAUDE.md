@@ -10,6 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/market-research.md` — verified competitive analysis (My PT Hub, Acuity, Trainerize, TrueCoach, Everfit, PT Distinction + landscape)
 - `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
 - `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
+- `docs/exercise-library-v2.json` — his expanded 500-exercise library (received 2026-10-07): proposed categories, no muscle maps, not seeded yet
 - `docs/data-model.md` — Postgres/Supabase data model (v2.3, 2026-08-14)
 - `docs/go-live-checklist.md` — everything deferred to launch: content Terrence owes, infra config, device-only checks, demo data to strip, and roadmap items deliberately not built
 

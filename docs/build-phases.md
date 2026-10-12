@@ -425,7 +425,7 @@ role *inside* his tenant, never a back door around RLS.
 
    *Still open:* voice notes ([go-live 1.11](go-live-checklist.md)) — a message type, not a
    separate feature — and Realtime as an upgrade once it has been reviewed on its own.
-2. ⏸ **Nutrition — deferred to post-launch, 2026-09-26.** Terrence asked for it before launch;
+2. ⏸ **Nutrition — deferred to post-launch, 2026-09-26; scope cut 2026-10-04 to tracking + coach macro goals (Phase 4 #3).** Terrence asked for it before launch;
    launching without it is a conscious trade, recorded here so it is a decision and not a gap.
    Design below is unchanged and ready. Search or scan a food, see its macros, watch them come
    off a per-client daily target. On open data: USDA FoodData Central for the nutrient core, Open Food Facts for
@@ -575,11 +575,86 @@ arrives from his own name; uploads his logo and sees it on a client's screen; pa
 one action; messages a client and gets a reply; logs a banana by barcode against a macro target
 — and none of it required us.
 
-## Phase 4 — Later / post-launch
+## Phase 3.8 — November soft launch — **planned 2026-10-04**
 
-- Nutrition: meal plans + macro auto-lookup (USDA/Nutritionix), food logging in check-ins
-- Multi-tenant GA: self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing ($39–49/mo flat benchmark; branded-PWA tier $79–99/mo), tenant admin
-- Whatever the first month of real usage demands
+Third monthly check-in. Requirements and citations: [meeting-2026-10-04.md](meeting-2026-10-04.md);
+his HubFit trial, which several asks are modelled on: [competitor-ux-notes.md §8](competitor-ux-notes.md)
+(screen-by-screen for each ask in §8a, captured 2026-10-11; directives 8–15 come from it).
+
+**The gate is ours, not his.** November is a beta soft launch, and what it waits on is
+Stalanic's to do:
+
+1. **Stripe live on his existing account** — the one we used for the sandbox ([go-live 1.9 /
+   2.4](go-live-checklist.md)). Platform keys vs Stripe Connect is still the open call from
+   Phase 3.7 §5.
+2. **The sending domain** ([go-live 2.3](go-live-checklist.md)) — the launch blocker since
+   2026-09-26.
+3. **Booking a client in reaches the client (O13).** The notification fires in code
+   (`notifyBookingCreated`) and an iCal feed exists (`/api/ical/[token]`), but nobody has walked
+   either on a phone. Stalanic said so on the call.
+4. **Clear the demo data** ([go-live §4](go-live-checklist.md)).
+
+**Three small asks of his, before launch:**
+
+5. **Rename a workout (O1).** There is no update action for a template — only create and delete.
+   Assignments already copy the title "so the client's history still reads correctly after a
+   template is renamed", so a rename leaves past workouts alone; decide whether upcoming,
+   not-yet-started assignments follow it.
+6. **Core/Stability and Performance (O2).** The category list is hard-coded twice
+   (`library/page.tsx` `DEFAULT_CATEGORIES`, `template-builder.tsx` `LIBRARY_CATEGORIES`) and lives
+   on every exercise row. Merging is a data migration per workspace, and `exercises` is unique on
+   (tenant, name, category): an exercise filed under both Core and Stability collides and needs
+   its workout rows re-pointed before one copy goes. Only Mobility drives the "Target area"
+   wording, so the muscle map is unaffected.
+7. **Messages for the trainer (O10).** `getInbox` lists only clients who already have a thread,
+   so the inbox needs a compose step (pick a client → thread), and Messages needs a place in the
+   trainer nav, which O11's sidebar provides on desktop.
+
+**Exit:** a real card payment lands in his Stripe; an invite arrives from his domain, not spam;
+a client booked in by him gets the notification and sees the session in their calendar; he
+renames a workout, files exercises under Core/Stability and Performance, and starts a
+conversation from the inbox.
+
+## Phase 4 — After launch, in order (re-planned 2026-10-04)
+
+1. **Programs (O4), recurring workouts (O6) and selling them (O8) — one model.** A programme is
+   weeks × days of existing workout templates (HubFit's "Calendar" programme). Assigning it with
+   a start date writes ordinary dated `workout_assignments` — they already carry `scheduled_on`
+   and `program_id` — so the player, offline logging, rest timer and PRs need nothing new, and a
+   recurring workout is a programme that repeats. The same programme, published, is what he
+   sells from a link ("challenges"), and its management moves from Business profile into the
+   workouts area. *Today's `programs` table is the product (price, slug, Stripe price), and
+   `program_templates` is an ordered list with no week or day, keyed on (programme, workout), so a workout can appear only once — and a calendar repeats the same workout every week. The schedule, and that key, are the new part.*
+   **And decide copy vs reference first** ([competitor-ux-notes §8, directive 8](competitor-ux-notes.md)):
+   an assignment reads its sets, reps and weight live from the template, so a programme cannot
+   give week 3 different numbers from week 1 — the whole point of item 5. HubFit gives every
+   programme day its own copy of the workout; the alternative is per-week overrides on a shared
+   template.
+   Ask first: PDFs as well (meeting §5.1)?
+2. **Recurring sessions (O5).** A weekly slot booked as a series through the trainer's
+   `create_booking` path, one credit per session as now, stopping at an end date, a count, or
+   when credits run out (his call, meeting §5.3) — and each occurrence still passes the
+   double-book guard.
+3. **Nutrition, tracking only (O7).** The design is the [Nutrition Tracking Proposal's Phase 1](https://claude.ai/artifact/Le8W5SWvCPjGZcDfow1TVj)
+   (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
+   meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals
+   update as they log.
+4. **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — HubFit's main/manage
+   groups, which also ends the six-item nav ceiling.
+5. **Periodization (O9).** Rules first — +5% load or +1 rep a week, double progression — applied
+   across a programme's weeks and previewed before saving, so it is deterministic, free to run and
+   checkable. His own write-ups of each model come first; free-form "do this as triphasic" is the
+   AI part, in Phase 5. HubFit's "Periodise Planner" turned out to be a hand-typed grid of weeks ×
+   exercises (2026-10-11), so a pre-filled version of that grid is the edge, not a catch-up.
+6. **His 500-exercise library as the starter library for new workspaces (O3).** Received
+   2026-10-07 as [exercise-library-v2.json](exercise-library-v2.json), with our first-pass
+   categories (55 flagged for him). The real work is muscle maps for ~400 exercises we have never
+   mapped: carry over his reviewed maps where an exercise already exists under a new name, propose
+   the rest, and let him correct them in the app (he can since 2026-09-17). It replaces the seed
+   only for NEW workspaces — his own is his, and he is filling it by hand. Decide first whether
+   the old exercises his list leaves out stay (meeting §5.7).
+7. Multi-tenant GA: self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing ($39–49/mo flat benchmark; branded-PWA tier $79–99/mo), tenant admin
+8. Whatever the first month of real usage demands
 
 ## Phase 5 — AI assistant ("Coach Copilot") · post-launch → *the future-proofing bet* — **planned 2026-07-20, deferred to post-MVP**
 

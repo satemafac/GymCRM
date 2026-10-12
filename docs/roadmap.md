@@ -76,6 +76,7 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
   - **Credit timing, stated precisely** because we described it wrongly in the meeting: the credit comes off at **request** time, atomically with the insert, not on approval and not on completion. Decline and timely cancel restore it; a late cancel forfeits it as a zero-amount ledger marker. There is no "held/locked" intermediate state. Trainer-created bookings must deduct at creation for the same reason.
 - Client sees upcoming + past appointments and **sessions remaining**.
 - **Google Calendar** visibility via a per-trainer iCal feed (Acuity-style); two-way API sync is P2.
+- **Asked 2026-10-04: recurring sessions** — book a client into the same weekly slot as a series, stopping when their credits run out (meeting O5, build-phases Phase 4 #2). Also: walk a trainer-booked session through to the client's phone and calendar before launch (O13).
 - **Edge:** approval-gated booking + multi-location links exist in no competitor coaching app.
 
 ### 4.3 Packages, credits & payments (P0)
@@ -96,6 +97,7 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
   - **In-app video playback.** Keep YouTube as the host (he accepted the storage-cost argument); embed the player so "Watch the demo" doesn't eject the client from the app mid-workout.
   - **A better body render** — his verdict on the current SVG was "it looks like a stick figure."
   - **Persist the library search.** Editing an exercise returns you to an unfiltered list; the query and category live in component state, so nothing survives navigation.
+- **Asked 2026-10-04** ([meeting](meeting-2026-10-04.md)): rename a workout after creating it (O1); Core + Stability merged into **Core/Stability** and a new **Performance** category (O2); his expanded library as the default for new workspaces (O3); **Programs** — workouts laid out across weeks and days and assigned as one programme, after HubFit's "Calendar" programmes (O4, O6); and **periodization** — write week one, let the app progress it (O9). Programs reverse the July call that v1 needed no Programs module.
 - **Edge:** TrueCoach's loved builder ergonomics + a curated library + reorderable supersets + reliable offline logging — no single competitor has all four.
 
 ### 4.5 Progress tracking & check-ins — the accountability engine (P0, his #1)
@@ -120,12 +122,14 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - His framing: "everybody has my number anyway" — the point isn't privacy, it's that the coaching conversation should live where the work does. Notifications and push are already wired for both roles, so this is a surface plus a table, not new infrastructure.
 - **Edge:** Trainerize and TrueCoach both have in-app chat; the sub-$100 schedulers have none. This closes the last gap where a client has to leave the app.
 
+- **Asked 2026-10-04:** a Messages entry in the trainer's nav and a way to *start* a conversation from the inbox — today he can only start one from a client's page, and the inbox lists only existing threads (meeting O10, build-phases Phase 3.8 #7).
 ### 4.7 Program & content sales (P1) — ✅ **shipped 2026-08-16, proven with a real payment**
 - One-off "cookie-cutter" programs behind a Stripe paywall: public product page → Checkout → auto-provisioned account + program. Draft by default; publishing is its own deliberate act.
   - `/p/<tenant>/<program>` is the app's **first anon-readable surface**. Drafts, wrong slugs and unknown tenants all 404 identically, so the URL space can't be probed.
   - The buyer's email comes from Stripe, which collects but does not verify it — so possession is never assumed. The sign-in link goes to that inbox and is never returned to the payer's screen. Provisioning is idempotent on the Stripe session id, so a retry cannot create a second account.
   - **Repairs for a mistyped checkout email** (built after the first real purchase went to the wrong address): remove access — which deletes the login, killing any link already sent, plus the membership and empty profile — and re-send to a corrected address.
 - **Edge:** self-serve public checkout for digital products, feeding the same payment history — a gap in TrueCoach and PT Distinction.
+- **Asked 2026-10-04:** these are what he calls "challenges" — low-cost, one-off programmes sold from an Instagram link, not in-app leaderboards. Management moves from Business profile into the workouts area, and with Programs (§4.4) a sold programme becomes weeks × days rather than a flat list. Open: does he also want to sell **PDFs** (O8)?
 
 ### 4.8 Trainer dashboard & business ops (P0→P1)
 - Today's schedule, booking-request inbox, check-in compliance, and a **"running low" radar** (clients at ≤2 credits or packages expiring in 7/14 days → one-tap renewal nudge).
@@ -133,6 +137,7 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 - **Edge:** the renewal radar turns retention from memory into a worklist.
 
 ### 4.9 Nutrition (P1 — promoted 2026-09-07)
+- **Scope set 2026-10-04: tracking plus coach-set macro goals, and nothing else.** The client logs what they eat and sees calories, protein, carbs and fat against goals he sets per client, updating as they log. No meal slots, meal plans, smart planner or recipes; the proposal's phases 2–3 are dropped (meeting O7).
 - Meal plans with food-database macro auto-lookup, targets on the profile, food logging folded into check-ins.
 - **Promoted from P2.** He named nutrition and in-app messaging as "the next and probably final two pieces of the puzzle" (meeting ¶550–579) — the ambiguity flagged in §10 is now resolved: it is wanted, after the MVP, not "later, maybe."
 - **What he actually described** (¶596–602): log a food by name or **barcode scan**, see its calories/protein/carbs/fat, and have it deduct from a target he sets per client — "you have this many calories left for the day, this much protein left for the day." That is the whole feature. Meal *plans* were not what he asked for.

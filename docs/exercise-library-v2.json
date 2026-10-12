@@ -1,0 +1,2262 @@
+{
+  "source": "Terrence's 'Exercise Library.pdf' (13 pages), received 2026-10-07 by text, with the note: incorporate it as the library for future workspaces; he is adding it to his own workspace by hand.",
+  "status": "PROPOSAL — categories are our first pass for his sign-off; no muscle maps yet. Not seeded anywhere.",
+  "categories": [
+    "Upper Body",
+    "Lower Body",
+    "Core/Stability",
+    "Cardio",
+    "Mobility",
+    "Performance"
+  ],
+  "counts": {
+    "entries_in_pdf": 500,
+    "unique": 499,
+    "duplicates_dropped": [
+      "Barbell Hang Power Clean (repeated under Conditioning, Plyometrics, Carries & Mobility)"
+    ]
+  },
+  "gaps_vs_current_library": [
+    "Calf raise (and Calf raise iso)",
+    "Bike",
+    "Stairmaster",
+    "Treadmill (only 'Curved Treadmill Sprints')",
+    "Rocky sit-ups (carries his own demo video)",
+    "KB stability series",
+    "a plain Broad Jump (only 'Burpee Broad Jump')"
+  ],
+  "sections": [
+    {
+      "name": "Chest & Horizontal Push",
+      "subsections": [
+        {
+          "name": "Barbell & Smith Machine",
+          "exercises": [
+            {
+              "name": "Barbell Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Incline Bench Press (30°)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Incline Bench Press (45°)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Decline Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Wide-Grip Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Close-Grip Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Floor Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Pause Bench Press (2-Sec Stop)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Spoto Press (Stop 2\" Above Chest)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Pin Press (Concentric Only)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Smith Machine Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Smith Machine Incline Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Smith Machine Decline Bench Press",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Dumbbell & Kettlebell",
+          "exercises": [
+            {
+              "name": "Dumbbell Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Incline Bench Press (30°)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Incline Bench Press (45°)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Decline Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Incline Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Offset Dumbbell Bench Press (One Hip off Bench)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Alternating Dumbbell Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Neutral-Grip Flat Bench Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Floor Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Hex Press (Flat)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Hex Press (Incline)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Hex Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Kettlebell Flat Floor Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Kettlebell Incline Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Bottoms-Up Bench Press",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Cable & Machine",
+          "exercises": [
+            {
+              "name": "Cable Standing Flat Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Incline Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Decline Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Chest Press (Seated)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Incline Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Decline Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Plate-Loaded Converging Chest Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Flat Chest Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Incline Chest Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Standing Chest Fly (Mid Pulley)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Low-to-High Chest Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable High-to-Low Chest Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Pec Deck Fly",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Bodyweight & Stability Ball",
+          "exercises": [
+            {
+              "name": "Standard Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Incline Push-Up (Hands Elevated)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Decline Push-Up (Feet Elevated)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Diamond Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Deficit Push-Up (Hands on Blocks)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Band-Resisted Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Clapping / Plyometric Push-Up",
+              "category": "Performance",
+              "review": "moved from Upper Body"
+            },
+            {
+              "name": "Spiderman Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Archer Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Hands-on-Stability Ball Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Feet-on-Stability Ball Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Leg Stability Ball Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Ring / TRX Suspension Push-Up",
+              "category": "Upper Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Back & Horizontal/Vertical Pull",
+      "subsections": [
+        {
+          "name": "Vertical Pulling",
+          "exercises": [
+            {
+              "name": "Bodyweight Pull-Up (Overhand Wide Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Bodyweight Chin-Up (Underhand Close Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Neutral-Grip Pull-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Weighted Pull-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Weighted Chin-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Eccentric-Only Slow Pull-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Band-Assisted Pull-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "L-Sit Pull-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Lat Pulldown (Wide Pronated Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Lat Pulldown (Close Neutral Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Lat Pulldown (Reverse Supinated Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Cable Lat Pulldown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Half-Kneeling Cable Lat Pulldown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Straight-Arm Cable Pulldown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Resistance Band Lat Pulldown",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Horizontal Rows",
+          "exercises": [
+            {
+              "name": "Barbell Bent-Over Row (Overhand)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Bent-Over Row (Underhand / Yates Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Pendlay Row (Dead Stop)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell T-Bar Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Row (Bench Supported)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Single-Arm Tripod Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Kroc Row (High Volume / Momentum)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Meadows Row (Landmine Angle)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Dumbbell Bent-Over Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Chest-Supported Incline Bench Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Seal Row (Flat Bench)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Kettlebell Gorilla Row (Alternating from Floor)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Cable Row (V-Bar Close Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Cable Row (Wide Neutral Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Seated Cable Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Half-Kneeling Single-Arm Cable Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Anti-Rotation Single-Arm Cable Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Plate-Loaded Machine Iso-Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Chest-Supported Machine Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Inverted Bodyweight Row (Barbell)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Inverted Row (Feet Elevated)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Leg Inverted Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "TRX / Ring Inverted Row",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Complex & Core-Integrated Back",
+          "exercises": [
+            {
+              "name": "Dumbbell Renegade Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Kettlebell Renegade Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Renegade Row with Push-Up",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Elevated-Feet Renegade Row",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell High Pull",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Kettlebell High Pull",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell High Pull",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Sumo Deadlift High Pull",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Pullover (Across Bench)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Pullover",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Rope Facepull",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Facepull to Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Banded Facepull with External Rotation",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Prone Bench Y-T-W-A Raises",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Band ITYAs",
+              "category": "Upper Body"
+            },
+            {
+              "name": "TRX Suspension Y-Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Shrug",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Shrug (Standing)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Trap Bar Shrug",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Incline Bench Dumbbell Shrug",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Overhead Barbell Shrug",
+              "category": "Upper Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shoulders & Overhead Pressing",
+      "subsections": [
+        {
+          "name": "Overhead Pressing",
+          "exercises": [
+            {
+              "name": "Barbell Overhead Press (Standing OHP)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Push Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Behind-the-Neck Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Barbell Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Dumbbell Shoulder Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Dumbbell Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Arnold Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Bottoms-Up Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Kettlebell Double Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Half-Kneeling Landmine Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Dual Landmine Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Overhead Press",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Smith Machine Shoulder Press",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Lateral Delts",
+          "exercises": [
+            {
+              "name": "Dumbbell Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Seated Dumbbell Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Leaning Cable Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Cable Cuffed Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Kettlebell Lateral Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Resistance Band Lateral Raise",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Front Delts",
+          "exercises": [
+            {
+              "name": "Dumbbell Front Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Alternating Dumbbell Front Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Rope Front Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Cable Front Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Front Raise",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Weight Plate Front Raise",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Rear Delts & Rotators",
+          "exercises": [
+            {
+              "name": "Dumbbell Bent-Over Rear Delt Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Incline Bench Prone Rear Delt Fly",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Cable Rear Delt Fly (Cross-Over)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Reverse Pec Deck Fly (Machine)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Lying Dumbbell External Shoulder Rotation",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Cable External Shoulder Rotation",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Half-Kneeling Kettlebell Halo",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Kettlebell Around-the-World",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Half-Kneeling Kettlebell Windmill",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Kettlebell Windmill",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Double Kettlebell Windmill",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Bottoms-Up Waiter Walk",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Wall Slides (Bodyweight)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Banded W-Slides",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Handstand Hold against Wall",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Wall-Walk to Handstand",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Handstand Push-Up (Deficit / Standard)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Pike Push-Up (Feet Elevated)",
+              "category": "Upper Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Arms: Biceps, Triceps & Forearms",
+      "subsections": [
+        {
+          "name": "Biceps & Brachialis",
+          "exercises": [
+            {
+              "name": "Barbell Standing Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "EZ-Bar Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Alternating Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Incline Bench Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Hammer Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Cross-Body Hammer Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Zottman Curl (Twisting Eccentric)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Concentrated Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "EZ-Bar Preacher Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Preacher Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Preacher Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Standing Low Cable Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "High Cable Drag Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Biceps Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Reverse-Grip Barbell Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Curl",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Triceps",
+          "exercises": [
+            {
+              "name": "Barbell Lying Triceps Extension (Skullcrusher)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "EZ-Bar Skullcrusher",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Incline Dumbbell Skullcrusher",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Declining Dumbbell Skullcrusher",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Overhead Triceps Extension",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dual Dumbbell Standing Overhead Triceps Extension",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Rope Triceps Pushdown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Straight-Bar Triceps Pushdown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Reverse-Grip Cable Pushdown",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Overhead Cable Triceps Rope Extension",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cross-Body Dual Cable Triceps Extension",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Triceps Kickback",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Cable Triceps Kickback",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Parallel Bar Dips (Chest/Triceps Emphasis)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Weighted Parallel Bar Dips",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Bench Dips (Bodyweight / Weighted)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Bodyweight Triceps Extension (TRX / Barbell)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Machine Overhead Triceps Extension",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Smith Machine Skullcrusher",
+              "category": "Upper Body"
+            }
+          ]
+        },
+        {
+          "name": "Forearms & Grip",
+          "exercises": [
+            {
+              "name": "Barbell Wrist Curl (Over Knees)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Barbell Reverse Wrist Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Wrist Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Farmer's Wrist Roller",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Plate Pinch Hold (Isometric)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Pull-Up Bar Dead Hang (Timed Grip)",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Towel Hangs",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Fat Gripz Barbell Curl",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Single-Arm Dumbbell Pinch Hold",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Kettlebell Bottoms-Up Static Hold",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Ankle/Wrist Extension Isometrics",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Reverse Wrist Roller Cable Attachment",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Radial Deviation Raises",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Dumbbell Ulnar Deviation Raises",
+              "category": "Upper Body"
+            },
+            {
+              "name": "Rice Bucket Grip Rotary Circuit",
+              "category": "Upper Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Quads & Knee-Dominant Lower Body",
+      "subsections": [
+        {
+          "name": "Bilateral Squat Variations",
+          "exercises": [
+            {
+              "name": "Barbell Back Squat (High Bar)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Back Squat (Low Bar)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Front Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Box Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Pause Squat (3-Second Stop)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Tempo Squat (4-1-1-0)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Safety Squat Bar Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Zercher Squat (Bar in Elbow Crease)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Overhead Barbell Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Smith Machine Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Smith Machine Front Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Hack Squat (Machine)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Pendulum Squat (Machine)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Belt Squat (Machine / Dip Belt)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Goblet Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Heels-Elevated Goblet Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dual Kettlebell Front Rack Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Goblet Pulse Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Stability Ball Wall Squat (With Dumbbells)",
+              "category": "Lower Body"
+            }
+          ]
+        },
+        {
+          "name": "Split Stance & Lunges",
+          "exercises": [
+            {
+              "name": "Barbell Static Split Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Bulgarian Split Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Bulgarian Split Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Deficit Bulgarian Split Squat (Front Foot Elevated)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Bulgarian Split Squat Iso-Hold + Jump Complex",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Bulgarian Split Squat 1.5 Reps (Full Down, Half Up, Down, Full Up)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Forward Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Forward Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Reverse Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Reverse Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Rack Reverse Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Walking Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Walking Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Overhead Dumbbell Walking Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Alternating Dumbbell Pendulum Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Landmine Pendulum Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Step-Up (Flat Box)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Step-Up with Knee Drive",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Explosive Step-Up Jump (Bodyweight)",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Step-Up to Reverse Lunge Continuous Flow",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Lateral Step-Up (Box Side-Facing)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Crossover Step-Up",
+              "category": "Lower Body"
+            }
+          ]
+        },
+        {
+          "name": "Unilateral & Single-Leg Quadriceps",
+          "exercises": [
+            {
+              "name": "Bodyweight Pistol Squat (Full Depth)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "TRX Assisted Pistol Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Bench Single-Leg Box Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Skater Squat (Rear Knee Touch)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Airborne Stride Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Stability Ball Wall Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Split Stance Iso-Hold (90/90 Angle)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Split Stance Iso with Below-Leg Kettlebell Pass",
+              "category": "Lower Body"
+            }
+          ]
+        },
+        {
+          "name": "Machines & Isolation",
+          "exercises": [
+            {
+              "name": "Seated Leg Extension",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Extension",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Iso-Hold Leg Extension (Top Lockout)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Sissy Squat (Bodyweight / Plate-Weighted)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "45-Degree Leg Press (Wide / Close Stance)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg 45-Degree Leg Press",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Horizontal Cable Leg Extension",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Weighted Wall Sit (Plate on Lap)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Wall Sit Hold",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Wall Sit with Adductor Squeeze Block",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Squat Jump",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Barbell Jump Squat",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Depth Jump to Squat Jump",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Sled Push (Heavy Drive)",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Backward Sled Drag (Quad Burnout)",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Forward Sled Sprint",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Posterior Chain: Hinge, Hamstrings & Glutes",
+      "subsections": [
+        {
+          "name": "Deadlifts & Hinges",
+          "exercises": [
+            {
+              "name": "Conventional Barbell Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Sumo Barbell Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Trap Bar Deadlift (High Handles)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Trap Bar Deadlift (Low Handles)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Deficit Deadlift (1-2\" Block)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Rack Pull (Below / Above Knee)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Snatch-Grip Barbell Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dual Kettlebell Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Straight-Leg Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Jefferson Curl (Segmented Spine Hinge)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Dumbbell Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Kettlebell Romanian Deadlift (Contralateral Loading)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Kettlebell Romanian Deadlift (Ipsilateral Loading)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "B-Stance Dumbbell Romanian Deadlift (Kickstand)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "B-Stance Barbell Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Landmine Romanian Deadlift",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Barbell Good Morning",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Safety Squat Bar Good Morning",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Seated Barbell Good Morning",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Standing Banded Good Morning",
+              "category": "Lower Body"
+            }
+          ]
+        },
+        {
+          "name": "Glute & Hip Thrust Variations",
+          "exercises": [
+            {
+              "name": "Barbell Hip Thrust",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Barbell Hip Thrust",
+              "category": "Lower Body"
+            },
+            {
+              "name": "B-Stance Barbell Hip Thrust",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Band-Resisted Barbell Hip Thrust",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Pause Barbell Hip Thrust (3-Sec Peak Hold)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Smith Machine Hip Thrust",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Bodyweight Glute Bridge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Glute Bridge (Bench Elevated)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Feet-Elevated Glute Bridge on Stability Ball",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Banded Monster Walks (Lateral Glute)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Standing Cable Glute Kickback",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Machine Standing Glute Kickback",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Machine Seated Hip Abduction",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Cable Hip Abduction",
+              "category": "Lower Body"
+            }
+          ]
+        },
+        {
+          "name": "Hamstring Isolation & Curvature",
+          "exercises": [
+            {
+              "name": "Nordic Hamstring Curl (Bodyweight Assist)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Band-Assisted Nordic Hamstring Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Eccentric-Only Nordic Hamstring Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Stability Ball Hamstring Curl (Bilateral)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Stability Ball Hamstring Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Stability Ball Bridge to Hamstring Curl Flow",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Lying Machine Leg Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Seated Machine Leg Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Machine Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Hamstring Curl (1,1,2 Tempo Method)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Standing Single-Leg Cable Hamstring Curl",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Dumbbell Lying Leg Curl (Squeezed Between Feet)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Glute-Bridge Hamstring Walkouts",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg Hamstring Walkout",
+              "category": "Lower Body"
+            },
+            {
+              "name": "GHD Reverse Hyperextension",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Bench Reverse Hyperextension (Weighted)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Band-Resisted Reverse Hyper",
+              "category": "Lower Body"
+            },
+            {
+              "name": "45-Degree Hyperextension (Glute/Ham Emphasis)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Single-Leg 45-Degree Hyperextension",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Swing (Russian - Eye Level)",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Kettlebell Swing (American - Overhead)",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Single-Arm Kettlebell Swing",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Dual Kettlebell Clean",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Barbell Hang Power Clean",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lateral, Adductor & Rotational Mechanics",
+      "subsections": [
+        {
+          "name": "(no subgroup)",
+          "exercises": [
+            {
+              "name": "Dumbbell Lateral Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Goblet Lateral Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Landmine Lateral Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Slide-Board Lateral Lunge",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Bodyweight Cossack Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Kettlebell Front-Rack Cossack Squat",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Weighted Cossack Squat (Barbell)",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Half-Kneeling Adductor Rockback",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Adductor Rockback with Thoracic Spine Reach",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Weighted Adductor Rockback",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Machine Seated Hip Adduction",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Cable Standing Hip Adduction",
+              "category": "Lower Body"
+            },
+            {
+              "name": "Copenhagen Plank Iso Hold (Bent Knee)",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Copenhagen Plank Iso Hold (Straight Leg)",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Dynamic Copenhagen Hip Raise",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Standing Lateral Leg Swings",
+              "category": "Mobility",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Dynamic Bent-Over Lateral Swings",
+              "category": "Mobility",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Standing Cable Pallof Press",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Tall-Kneeling Cable Pallof Press",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Half-Kneeling Cable Pallof Press",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Pallof Press with Overhead Extension",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Standing Cable Pallof Press with Rotation",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "High-to-Low Cable Horizontal Woodchop",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Low-to-High Cable Woodchop",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Standing Dumbbell Rotational Woodchop",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Half-Kneeling Cable Woodchop",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Floor Windshield Wipers (Bent Knee)",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Floor Windshield Wipers (Straight Leg)",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Hanging Windshield Wipers (Pull-Up Bar)",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Standing Rotational Medball Wall Slam",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Rotational Landmine Full-Twist",
+              "category": "Core/Stability",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Sled Lateral Drag",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Sled Crossover Walk",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Side-Shuffle Reactive Drills",
+              "category": "Performance",
+              "review": "moved from Lower Body"
+            },
+            {
+              "name": "Curtsy Lunge (Dumbbell Loaded)",
+              "category": "Lower Body"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Core, Abs & Anti-Extension / Anti-Rotation",
+      "subsections": [
+        {
+          "name": "Anti-Extension & Deadbug Variations",
+          "exercises": [
+            {
+              "name": "Bodyweight Deadbug (Standard)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Deadbug with Kettlebell Overhead Pullover",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Stability Ball Squeeze Deadbug",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Band-Resisted Deadbug",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Contralateral Deadbug Iso-Hold (Wall Supported)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Ab Wheel Rollout (Kneeling)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Ab Wheel Rollout (Standing Full)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Stability Ball Rollout",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "TRX / Ring Rollout",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Barbell Rollout",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Forearm Plank Hold",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "High Plank Position (Push-Up Position)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Plank Shoulder Tap",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Anti-Rotation Plank Shoulder Tap (Narrow Feet)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Elevated-Feet Plank Shoulder Tap",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "High-to-Low Plank (Plank Up-Downs)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Plank Jack",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Stability Ball Stir-the-Pot (Plank Forearms on Ball)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Stability Ball Plank with Single-Leg Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Saw Plank on Slider / Gliders",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "RKC Plank (Maximum Tension Hold)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Side Plank (Forearm)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Side Plank with Top Leg Abduction",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Dumbbell Side Plank Thread-Through",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Single-Leg Dumbbell Side Bridge",
+              "category": "Core/Stability"
+            }
+          ]
+        },
+        {
+          "name": "Dynamic Trunk Flexion & Rotational Core",
+          "exercises": [
+            {
+              "name": "Weighted Stability Ball Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Stability Ball Cable Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "High Cable Kneeling Ab Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Hanging Straight Leg Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Hanging Knee Tuck Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Captain’s Chair Leg Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Lying Floor Leg Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Lie-Down 6-Inch Static Leg Hold",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Leg Raises Over Kettlebell (Lateral Hurdles)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Incline Bench Reverse Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Hanging Reverse Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Slow Tempo Bicycle Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Band-Resisted Bicycle Crunch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Seated Russian Twist (Bodyweight)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Weighted Kettlebell Russian Twist",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Medicine Ball Russian Twist",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Weighted Frog Sit-Up",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Butterfly Sit-Up (Anchors Free)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Jackknife Sit-Up",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Dumbbell Standing Side Bend",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Cable Standing Side Bend",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "45-Degree Hyperextension Side Bend",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Flutter Kicks (Low Amplitude)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Scissor Kicks (Horizontal Cross)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Hollow Body Hold",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Hollow Body Rock",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Superman Static Hold",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Superman Alternating Raise",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Dynamic Superman Swimmer",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bird Dog (Standard)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bird Dog with Single-Arm Dumbbell Row",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bird Dog Iso-Hold (Extended)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bird Dog Elbow-to-Knee Touch",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bench-Supported Bird Dog (Narrow Base)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Plank Kettlebell Drag-Through",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Bear Crawl Kettlebell Drag",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Standing Diaphragmatic Bracing (Timed)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Heavy Farmer Carry Brace",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Wall-Supported Anti-Extension Bracing",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Standing Kettlebell Suitcase Hold (Isometric)",
+              "category": "Core/Stability"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Conditioning, Plyometrics, Carries & Mobility",
+      "subsections": [
+        {
+          "name": "Carries & Locomotion",
+          "exercises": [
+            {
+              "name": "Trap Bar Farmer's Carry",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Dual Heavy Dumbbell Farmer's Carry",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Single-Arm Dumbbell Suitcase Carry",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Single-Arm Kettlebell Waiter's Walk (Overhead)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Mixed Carry (One Overhead, One Suitcase)",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Single-Arm Kettlebell Farmer's March",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Overhead Dual Kettlebell Waiter March",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Dual Kettlebell Front Rack Carry",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Barbell Zercher Carry",
+              "category": "Core/Stability"
+            },
+            {
+              "name": "Sandbag / Medicine Ball Hug Carry",
+              "category": "Core/Stability"
+            }
+          ]
+        },
+        {
+          "name": "Full-Body Explosive & Conditioning",
+          "exercises": [
+            {
+              "name": "Single-Arm Dumbbell Hang Clean",
+              "category": "Performance"
+            },
+            {
+              "name": "Single-Arm Kettlebell Hang Clean",
+              "category": "Performance"
+            },
+            {
+              "name": "Dual Kettlebell Thruster (Squat to Overhead)",
+              "category": "Performance"
+            },
+            {
+              "name": "Barbell Thruster",
+              "category": "Performance"
+            },
+            {
+              "name": "Standard Burpee",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Burpee with Push-Up",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Kettlebell Burpee to Deadlift",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Pull-Up Bar Burpee",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Lateral Bar-Facing Burpee",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Burpee Broad Jump",
+              "category": "Performance"
+            },
+            {
+              "name": "Standing Medball Chest Pass to Wall",
+              "category": "Performance"
+            },
+            {
+              "name": "Overhead Medball Slam",
+              "category": "Performance"
+            },
+            {
+              "name": "Decline Medball Overhead Toss",
+              "category": "Performance"
+            },
+            {
+              "name": "Battle Rope Alternating Waves",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Battle Rope Double Arm Slams",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Battle Rope Jumping Jacks",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Single-Unders Jump Rope",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Double-Unders Jump Rope",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Boxer Skip Jump Rope",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "High-Knee Jump Rope",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Hill Sprints",
+              "category": "Performance"
+            },
+            {
+              "name": "Resisted Sled Sprints",
+              "category": "Performance"
+            },
+            {
+              "name": "Curved Treadmill Sprints",
+              "category": "Performance"
+            },
+            {
+              "name": "40-Yard Dash Repeats",
+              "category": "Performance"
+            },
+            {
+              "name": "Aerobic Threshold Tempo Runs (70% Effort)",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Interval Shuttle Runs (5-10-15 Yards)",
+              "category": "Performance"
+            },
+            {
+              "name": "Reactive Red Light / Green Light Change-of-Direction Drills",
+              "category": "Performance"
+            },
+            {
+              "name": "Mountain Climbers (Standard Fast)",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Cross-Body Mountain Climbers",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            },
+            {
+              "name": "Slider Glider Mountain Climbers",
+              "category": "Cardio",
+              "review": "moved from Performance"
+            }
+          ]
+        },
+        {
+          "name": "Mobility, Recovery & Balance",
+          "exercises": [
+            {
+              "name": "World's Greatest Stretch with Thoracic Reach",
+              "category": "Mobility"
+            },
+            {
+              "name": "Dynamic World's Greatest Lunge Flow",
+              "category": "Mobility"
+            },
+            {
+              "name": "Elevated-Hand World's Greatest Stretch",
+              "category": "Mobility"
+            },
+            {
+              "name": "90/90 Hip Switch (Dynamic)",
+              "category": "Mobility"
+            },
+            {
+              "name": "90/90 Hip Lift / Extension",
+              "category": "Mobility"
+            },
+            {
+              "name": "90/90 PAILs / RAILs Isometric Holds",
+              "category": "Mobility"
+            },
+            {
+              "name": "Seated Windshield-Wiper Knee Drops",
+              "category": "Mobility"
+            },
+            {
+              "name": "Tandem Gait Heel-to-Toe Walking",
+              "category": "Core/Stability",
+              "review": "moved from Mobility"
+            },
+            {
+              "name": "Backward Heel-to-Toe Balance Walk",
+              "category": "Core/Stability",
+              "review": "moved from Mobility"
+            },
+            {
+              "name": "Eyes-Closed Tandem Balance Walk",
+              "category": "Core/Stability",
+              "review": "moved from Mobility"
+            },
+            {
+              "name": "Banded Ankle Distraction Stretch",
+              "category": "Mobility"
+            },
+            {
+              "name": "Standing Ankle Mobility Wall Drives",
+              "category": "Mobility"
+            },
+            {
+              "name": "Seated Ankle Circles & Rotations",
+              "category": "Mobility"
+            },
+            {
+              "name": "Single-Leg Toe Touch Reach",
+              "category": "Mobility"
+            },
+            {
+              "name": "Quadruped Segmented Cat-Cow",
+              "category": "Mobility"
+            },
+            {
+              "name": "Bench-Supported Thoracic Cat-Cow",
+              "category": "Mobility"
+            },
+            {
+              "name": "Dynamic Sun Salutation (Downward Dog to Cobra)",
+              "category": "Mobility"
+            },
+            {
+              "name": "Downward Dog to Hindu Push-Up Transition",
+              "category": "Mobility"
+            },
+            {
+              "name": "Dynamic Pigeon Stretch",
+              "category": "Mobility"
+            },
+            {
+              "name": "Elevated Box Pigeon Stretch",
+              "category": "Mobility"
+            },
+            {
+              "name": "Seated Figure-4 Glute Stretch",
+              "category": "Mobility"
+            },
+            {
+              "name": "Quadruped Thread-the-Needle Reach",
+              "category": "Mobility"
+            },
+            {
+              "name": "Deep Goblet Squat Ankle/Hip Pry",
+              "category": "Mobility"
+            },
+            {
+              "name": "Side-Lying Open Book Thoracic Rotation",
+              "category": "Mobility"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "category_rules": "Each exercise starts from its section in his PDF (chest, back, shoulders, arms -> Upper Body; quads, posterior chain, lateral/adductor -> Lower Body; core -> Core/Stability; carries -> Core/Stability; explosive & conditioning -> Performance; mobility, recovery & balance -> Mobility), then jumps, sprints, sleds, swings, cleans, slams and throws -> Performance; jump rope, battle ropes, burpees, mountain climbers and tempo runs -> Cardio; stretches and mobility drills -> Mobility; Pallof, woodchops, windshield wipers, Copenhagen and balance walks -> Core/Stability. Every exercise moved off its section default carries a 'review' note for his sign-off."
+}

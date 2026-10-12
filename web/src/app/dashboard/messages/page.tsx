@@ -5,6 +5,8 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { getInbox, getThread } from '@/lib/message-data'
 import { getManagedClients } from '@/lib/scheduling-data'
+import { getRosterOptions } from '@/lib/roster-data'
+import { NewMessage } from '@/components/messages/new-message'
 import { Thread } from '@/components/messages/thread'
 import { cn, formatDateTime } from '@/lib/utils'
 
@@ -17,8 +19,9 @@ import { cn, formatDateTime } from '@/lib/utils'
  * list instead.
  *
  * STAFF have one conversation per client, so the tab is an inbox: anything waiting on an
- * answer first, then most recent. The trainer's nav is at its six-tab ceiling, so this page
- * is reached from Today and from each client's page rather than from a tab of its own.
+ * answer first, then most recent, and "New message" to start one with anyone on the roster
+ * (O10). It has its own place in the trainer's nav now — the desktop sidebar, and the header's
+ * message icon on a phone, whose bottom bar is full (lib/nav.ts).
  */
 export default async function MessagesPage() {
   const ctx = await getSessionContext()
@@ -28,18 +31,22 @@ export default async function MessagesPage() {
   const tenantName = ctx.active.tenants?.name ?? 'Your trainer'
 
   if (ctx.isCoach) {
-    const inbox = await getInbox(supabase, tenantId)
+    const [inbox, roster] = await Promise.all([
+      getInbox(supabase, tenantId),
+      getRosterOptions(supabase, tenantId),
+    ])
     return (
       <>
         <h1 className="text-2xl font-semibold text-fg">Messages</h1>
-        <p className="mt-1 text-sm text-muted">
-          Conversations with your clients. Start one from any client&rsquo;s page.
-        </p>
+        <p className="mt-1 text-sm text-muted">Conversations with your clients.</p>
+        <div className="mt-4">
+          <NewMessage clients={roster} />
+        </div>
         <div className="mt-6 space-y-2">
           {inbox.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">
-              No messages yet. When a client writes to you it lands here, and you get a
-              notification.
+              No messages yet. Start one with New message, or wait for a client to write — it
+              lands here, and you get a notification.
             </p>
           ) : (
             inbox.map((t) => (

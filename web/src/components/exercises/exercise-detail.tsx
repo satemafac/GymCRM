@@ -17,6 +17,7 @@ import { MuscleMap } from '@/components/exercises/muscle-map'
 import { VideoPlayer } from '@/components/exercises/video-player'
 import { MuscleEditor } from '@/components/exercises/muscle-editor'
 import { ProgressChart, formatValue } from '@/components/exercises/progress-chart'
+import { primaryMuscleLabel } from '@/lib/exercise-categories'
 
 type Tab = 'summary' | 'history' | 'howto'
 type Range = '3m' | '1y' | 'all'
@@ -124,7 +125,7 @@ export function ExerciseDetail({
                 {/* On a stretch the highlighted muscle is the one being LENGTHENED, not
                     worked, so calling it "Primary" reads as a training claim it isn't.
                     Terrence's call on the muscle-map review: "Change it to target area."  */}
-                {category === 'Mobility' ? 'Target area' : 'Primary'}:{' '}
+                {primaryMuscleLabel(category)}:{' '}
                 <span className="text-fg">{muscleList(primaryMuscles)}</span>
               </>
             ) : (

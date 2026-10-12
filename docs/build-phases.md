@@ -594,19 +594,34 @@ Stalanic's to do:
    either on a phone. Stalanic said so on the call.
 4. **Clear the demo data** ([go-live §4](go-live-checklist.md)).
 
-**Three small asks of his, before launch:**
+**Three small asks of his, before launch** — ✅ **all three built 2026-10-12** (with O11's
+sidebar and O12's tasks brought forward, below), not yet deployed. Built foundations-first, so
+each piece is reused by the next: the copy primitive is what Programs builds on, the category
+list is what the 500-exercise import files into, the nav registry is where every later screen
+plugs in, and the roster picker serves messages, tasks and programme assignment alike.
 
-5. **Rename a workout (O1).** There is no update action for a template — only create and delete.
+5. ✅ **Rename a workout (O1)** — and Duplicate. A rename carries the new name onto workouts nobody
+   has started (a trigger, so a client switched to in-person cannot block it) and leaves started,
+   finished and skipped ones alone; `copy_workout_template` copies a workout and every row in one
+   transaction — the primitive Programs uses for its days (20261011000001, `verify:template-copy`).
+   *Was:* There is no update action for a template — only create and delete.
    Assignments already copy the title "so the client's history still reads correctly after a
    template is renamed", so a rename leaves past workouts alone; decide whether upcoming,
    not-yet-started assignments follow it.
-6. **Core/Stability and Performance (O2).** The category list is hard-coded twice
+6. ✅ **Core/Stability and Performance (O2).** One list now (`lib/exercise-categories.ts`, in step
+   with his v2 library), and `merge_exercise_categories` folds same-named duplicates into one row
+   first — keeping the one with history, carrying over a video or muscle map only the other had,
+   re-pointing workout rows and logged sets (20261011000002, `verify:categories`). New workspaces
+   are seeded straight into Core/Stability; which exercises move to Performance is still his call.
+   *Was:* The category list is hard-coded twice
    (`library/page.tsx` `DEFAULT_CATEGORIES`, `template-builder.tsx` `LIBRARY_CATEGORIES`) and lives
    on every exercise row. Merging is a data migration per workspace, and `exercises` is unique on
    (tenant, name, category): an exercise filed under both Core and Stability collides and needs
    its workout rows re-pointed before one copy goes. Only Mobility drives the "Target area"
    wording, so the muscle map is unaffected.
-7. **Messages for the trainer (O10).** `getInbox` lists only clients who already have a thread,
+7. ✅ **Messages for the trainer (O10).** "New message" on the inbox opens a searchable roster
+   picker (`components/clients/client-picker.tsx`); Messages has a sidebar entry on desktop and a
+   header icon with the unread count on a phone. *Was:* `getInbox` lists only clients who already have a thread,
    so the inbox needs a compose step (pick a client → thread), and Messages needs a place in the
    trainer nav, which O11's sidebar provides on desktop.
 
@@ -630,6 +645,9 @@ conversation from the inbox.
    give week 3 different numbers from week 1 — the whole point of item 5. HubFit gives every
    programme day its own copy of the workout; the alternative is per-week overrides on a shared
    template.
+   *2026-10-12:* the copy half of that decision is built — `copy_workout_template` makes a
+   programme day its own workout in one transaction, callable by the service role for
+   provisioning.
    Ask first: PDFs as well (meeting §5.1)?
 2. **Recurring sessions (O5).** A weekly slot booked as a series through the trainer's
    `create_booking` path, one credit per session as now, stopping at an end date, a count, or
@@ -639,8 +657,12 @@ conversation from the inbox.
    (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
    meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals
    update as they log.
-4. **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — HubFit's main/manage
-   groups, which also ends the six-item nav ceiling.
+4. ✅ **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — *built 2026-10-12,
+   brought forward because O10 needed a place in the nav.* `lib/nav.ts` is one list per role,
+   rendered as the phone bar (six, order unchanged) and as a Main/Manage sidebar under the business
+   name (`verify:nav`). Tasks: a line of text, an optional due date and an optional client from the
+   roster; staff-only in the database; late ones in red; the due count on the sidebar and on Today
+   (20261011000003, `verify:tasks`).
 5. **Periodization (O9).** Rules first — +5% load or +1 rep a week, double progression — applied
    across a programme's weeks and previewed before saving, so it is deterministic, free to run and
    checkable. His own write-ups of each model come first; free-form "do this as triphasic" is the

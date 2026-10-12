@@ -7,6 +7,7 @@ import { MiniSubmit } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
 import { MuscleMap } from '@/components/exercises/muscle-map'
+import { primaryMuscleLabel } from '@/lib/exercise-categories'
 
 type Role = 'primary' | 'secondary' | null
 
@@ -60,7 +61,7 @@ export function MuscleEditor({
 
   // On a stretch the highlighted muscle is the one being LENGTHENED, not worked — Terrence's
   // call on the round-2 review, and the same wording the read-only view uses.
-  const primaryWord = category === 'Mobility' ? 'Target area' : 'Primary'
+  const primaryWord = primaryMuscleLabel(category)
 
   if (!open) {
     return (

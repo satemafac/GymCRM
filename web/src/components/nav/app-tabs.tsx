@@ -6,79 +6,39 @@ import { usePathname } from 'next/navigation'
 import {
   BellIcon,
   BoltIcon,
+  BuildingStorefrontIcon,
   CalendarDaysIcon,
   ChatBubbleLeftRightIcon,
+  CheckCircleIcon,
   ClipboardDocumentListIcon,
   Cog6ToothIcon,
-  RectangleStackIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline'
 import { cn } from '@/lib/utils'
+import { resolveActive, type NavItem, type NavKey, type SidebarGroup } from '@/lib/nav'
 
-export type TabKey =
-  | 'today'
-  | 'clients'
-  | 'schedule'
-  | 'library'
-  | 'checkins'
-  | 'workouts'
-  | 'alerts'
-  | 'messages'
-
-const ICONS = {
+const ICONS: Record<NavKey, typeof CalendarDaysIcon> = {
   today: CalendarDaysIcon,
   workouts: BoltIcon,
   clients: UsersIcon,
   schedule: Cog6ToothIcon,
-  library: RectangleStackIcon,
   checkins: ClipboardDocumentListIcon,
+  tasks: CheckCircleIcon,
   alerts: BellIcon,
   messages: ChatBubbleLeftRightIcon,
-} as const
-
-export type Tab = {
-  key: TabKey
-  href: string
-  label: string
-  /** Unread count. Rendered as a badge and folded into the accessible name. */
-  badge?: number
-  /**
-   * Match this href exactly, never as a prefix. Set on index routes: `/dashboard` is a
-   * destination, not a section, and prefix-matching it made it claim every child route
-   * that wasn't itself a tab (`/dashboard/library` lit up "Today").
-   */
-  exact?: boolean
-  /**
-   * Extra path prefixes this tab owns. A screen reached FROM a tab should keep that tab
-   * lit — the exercise library hangs off Workouts, so standing in it you are still "in"
-   * Workouts. Answers "where am I?" the way the user actually got there.
-   */
-  owns?: string[]
+  business: BuildingStorefrontIcon,
 }
 
-function matches(tab: Tab, pathname: string): boolean {
-  if (pathname === tab.href) return true
-  if (!tab.exact && pathname.startsWith(tab.href + '/')) return true
-  return (tab.owns ?? []).some((p) => pathname === p || pathname.startsWith(p + '/'))
-}
-
-// Longest matching href wins, so /dashboard/clients doesn't also light up /dashboard.
-function resolveActive(tabs: Tab[], pathname: string): string | undefined {
-  return tabs
-    .filter((t) => matches(t, pathname))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href
-}
-
-// The active tab, lit optimistically on tap.
+// The active item, lit optimistically on tap.
 //
 // These routes are server-rendered per request, so committing a navigation takes a round
 // trip. Waiting for it to highlight makes every tab press feel broken for a few hundred
 // milliseconds — the press has to be acknowledged on touch, not on arrival. So the tapped
-// tab lights immediately and the URL catches up.
+// item lights immediately and the URL catches up.
 //
 // The optimistic pick is dropped the moment the path changes at all, so a cancelled,
-// redirected or failed navigation can never strand the highlight on the wrong tab.
-function useActiveHref(tabs: Tab[]): [string | undefined, (href: string) => void] {
+// redirected or failed navigation can never strand the highlight on the wrong item.
+function useActiveHref(items: NavItem[]): [string | undefined, (href: string) => void] {
   const pathname = usePathname()
   const [pending, setPending] = useState<{ href: string; from: string } | null>(null)
 
@@ -86,21 +46,21 @@ function useActiveHref(tabs: Tab[]): [string | undefined, (href: string) => void
 
   const optimistic = pending && pending.href !== pathname ? pending.href : undefined
   return [
-    optimistic ?? resolveActive(tabs, pathname),
+    optimistic ?? resolveActive(items, pathname),
     (href: string) => {
       if (href !== pathname) setPending({ href, from: pathname })
     },
   ]
 }
 
-// Phone: the fixed bottom bar.
+// Phone: the fixed bottom bar. Takes the phone's items only (`phoneItems`) — six at most.
 //
 // MUST be rendered outside any element carrying a transform. A transformed ancestor becomes
 // the containing block for position:fixed, so the bar stops being viewport-anchored and
 // rides along with it — which is exactly what pull-to-refresh did, dragging the bar into
 // the middle of the screen and leaving black beneath it.
-export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
-  const [activeHref, onNavigate] = useActiveHref(tabs)
+export function BottomTabBar({ items }: { items: NavItem[] }) {
+  const [activeHref, onNavigate] = useActiveHref(items)
 
   return (
     <>
@@ -123,7 +83,7 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
         }}
       >
         <ul className="flex">
-          {tabs.map((t) => {
+          {items.map((t) => {
             const Icon = ICONS[t.key]
             const active = t.href === activeHref
             return (
@@ -132,7 +92,7 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
                   href={t.href}
                   onClick={() => onNavigate(t.href)}
                   aria-current={active ? 'page' : undefined}
-                  aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
+                  aria-label={t.badge ? `${t.label}, ${t.badge} ${t.badgeNoun ?? 'unread'}` : undefined}
                   className={cn(
                     // 3rem row + the 34px home-indicator inset lands at 82px total, a hair
                     // under iOS's own 83pt tab bar. Still comfortably over the 44px minimum
@@ -165,47 +125,68 @@ export function BottomTabBar({ tabs }: { tabs: Tab[] }) {
   )
 }
 
-// Desktop: sidebar. Part of the normal layout flow, so a transformed ancestor is harmless.
-export function SideTabs({ tabs }: { tabs: Tab[] }) {
-  const [activeHref, onNavigate] = useActiveHref(tabs)
+// Desktop: the sidebar, grouped (O11). Part of the normal layout flow, so a transformed
+// ancestor is harmless. The business's mark sits on top — "under the business name" is how
+// he described HubFit's — and group headings show only when there is more than one group:
+// a client's five destinations need no "Main" over them.
+export function SideNav({
+  groups,
+  brand,
+}: {
+  groups: SidebarGroup[]
+  brand: React.ReactNode
+}) {
+  const [activeHref, onNavigate] = useActiveHref(groups.flatMap((g) => g.items))
+  const headed = groups.length > 1
 
   return (
-    <>
-      <nav
-        aria-label="Main"
-        className="hidden lg:sticky lg:top-6 lg:block lg:h-fit lg:w-52 lg:shrink-0"
-      >
-        <ul className="space-y-1">
-          {tabs.map((t) => {
-            const Icon = ICONS[t.key]
-            const active = t.href === activeHref
-            return (
-              <li key={t.key}>
-                <Link
-                  href={t.href}
-                  onClick={() => onNavigate(t.href)}
-                  aria-current={active ? 'page' : undefined}
-                  aria-label={t.badge ? `${t.label}, ${t.badge} unread` : undefined}
-                  className={cn(
-                    'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm transition-colors',
-                    active
-                      ? 'bg-brand/15 font-medium text-brand'
-                      : 'text-muted hover:bg-elevated hover:text-fg',
-                  )}
-                >
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden />
-                  <span className="flex-1">{t.label}</span>
-                  {!!t.badge && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold tabular-nums text-brand-foreground">
-                      {t.badge > 99 ? '99+' : t.badge}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
-    </>
+    <nav
+      aria-label="Main"
+      className="hidden lg:sticky lg:top-6 lg:block lg:h-fit lg:w-52 lg:shrink-0"
+    >
+      <div className="mb-6 flex min-h-11 items-center px-3">{brand}</div>
+      <div className="space-y-6">
+        {groups.map((g) => (
+          <div key={g.group}>
+            {headed && (
+              <p className="mb-1.5 px-3 text-xs font-medium uppercase tracking-wide text-subtle">
+                {g.label}
+              </p>
+            )}
+            <ul className="space-y-1">
+              {g.items.map((t) => {
+                const Icon = ICONS[t.key]
+                const active = t.href === activeHref
+                return (
+                  <li key={t.key}>
+                    <Link
+                      href={t.href}
+                      onClick={() => onNavigate(t.href)}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={t.badge ? `${t.label}, ${t.badge} ${t.badgeNoun ?? 'unread'}` : undefined}
+                      className={cn(
+                        'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm transition-colors',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50',
+                        active
+                          ? 'bg-brand/15 font-medium text-brand'
+                          : 'text-muted hover:bg-elevated hover:text-fg',
+                      )}
+                    >
+                      <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                      <span className="flex-1">{t.label}</span>
+                      {!!t.badge && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-semibold tabular-nums text-brand-foreground">
+                          {t.badge > 99 ? '99+' : t.badge}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </nav>
   )
 }

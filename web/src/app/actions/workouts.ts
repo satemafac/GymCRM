@@ -7,6 +7,7 @@ import {
   assignWorkoutSchema,
   templateItemSchema,
   updateTemplateItemSchema,
+  updateWorkoutTemplateSchema,
   workoutTemplateSchema,
 } from '@/lib/validators'
 import { isTenantClient } from '@/lib/check-in-data'
@@ -47,6 +48,106 @@ export async function createTemplate(_prev: ActionState, formData: FormData): Pr
 
   refresh()
   return { ok: `${name} created.` }
+}
+
+/**
+ * Rename a workout, or change its note for the client (O1).
+ *
+ * Terrence, 2026-10-04: he named one "At home workouts" and could not turn it into "day 1" of a
+ * series — workouts could only be created or deleted.
+ *
+ * What a rename does to workouts already handed out is decided in the database, not here: a
+ * trigger (20261011000001) carries the new name onto assignments nobody has started, which
+ * still read their sets live from this template, and leaves started, finished and skipped ones
+ * alone — those are history. The reply says how many followed, because "what happened to the
+ * ones I already gave out?" is the question a rename raises.
+ */
+export async function updateTemplate(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
+
+  const parsed = updateWorkoutTemplateSchema.safeParse({
+    id: formData.get('id'),
+    name: formData.get('name'),
+    notes: formData.get('notes') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const { id, name, notes } = parsed.data
+
+  const supabase = await createClient()
+  const { data: before } = await supabase
+    .from('workout_templates')
+    .select('name')
+    .eq('id', id)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .maybeSingle()
+  if (!before) return { error: 'That workout no longer exists.' }
+
+  const { error } = await supabase
+    .from('workout_templates')
+    .update({
+      name,
+      // Blank means "clear it", as it does on a workout row.
+      notes: notes || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .eq('tenant_id', ctx.active.tenant_id)
+  if (error) return { error: error.message }
+
+  refresh()
+  if (before.name === name) return { ok: 'Saved.' }
+
+  const { count } = await supabase
+    .from('workout_assignments')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', ctx.active.tenant_id)
+    .eq('template_id', id)
+    .eq('status', 'assigned')
+  const n = count ?? 0
+  return {
+    ok:
+      n === 0
+        ? `Renamed to ${name}.`
+        : `Renamed to ${name}. ${n} upcoming ${n === 1 ? 'workout shows' : 'workouts show'} the new name; finished ones keep the old one.`,
+  }
+}
+
+/**
+ * Copy a workout — its note and every row, prescription and all — under a new name.
+ *
+ * Build Day 2 from Day 1 instead of from nothing. The copy is made by `copy_workout_template`
+ * (20261011000001) in one transaction, so it can never stop halfway and leave an empty workout
+ * that looks like a real one; Programs will use the same function for its days.
+ */
+export async function duplicateTemplate(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can build workouts.' }
+  const id = String(formData.get('id') ?? '')
+  if (!id) return { error: 'Missing workout.' }
+
+  const supabase = await createClient()
+  // The function copies whatever the caller may read. A trainer in two workspaces could reach a
+  // workout of the other one, so hold it to the workspace this screen is showing.
+  const { data: source } = await supabase
+    .from('workout_templates')
+    .select('id')
+    .eq('id', id)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .maybeSingle()
+  if (!source) return { error: 'That workout no longer exists.' }
+
+  const { data: copyId, error } = await supabase.rpc('copy_workout_template', { _template: id })
+  if (error) return { error: error.message }
+
+  const { data: copy } = await supabase
+    .from('workout_templates')
+    .select('name')
+    .eq('id', copyId as string)
+    .maybeSingle()
+
+  refresh()
+  return { ok: `Copied as ${copy?.name ?? 'a new workout'}.` }
 }
 
 export async function deleteTemplate(_prev: ActionState, formData: FormData): Promise<ActionState> {

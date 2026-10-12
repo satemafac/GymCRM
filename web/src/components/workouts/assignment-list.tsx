@@ -58,7 +58,7 @@ export function AssignmentList({
               <span className="block text-xs tabular-nums text-muted">
                 {a.scheduledOn ? formatDay(a.scheduledOn) : 'No date'}
                 {showClient && a.clientName ? ` · ${a.clientName}` : ''}
-                {a.itemCount ? ` · ${a.itemCount} exercises` : ''}
+                {a.itemCount ? ` · ${a.itemCount} ${a.itemCount === 1 ? 'exercise' : 'exercises'}` : ''}
               </span>
             </span>
             <span

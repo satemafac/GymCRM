@@ -899,3 +899,27 @@ export const waiverAcceptances = pgTable(
 )
 
 export type WaiverAcceptance = typeof waiverAcceptances.$inferSelect
+
+// --- Phase 3.8: the trainer's to-do list (O12) -------------------------------------------
+// Staff-only, like tags — a to-do that names a client is exactly what that client must never
+// read. The optional client is held to the roster by a trigger; see 20261011000003_tasks.sql.
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    dueOn: date('due_on'),
+    clientId: uuid('client_id').references(() => profiles.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('tasks_tenant_open_idx').on(t.tenantId, t.doneAt, t.dueOn)],
+)
+
+export type Task = typeof tasks.$inferSelect

@@ -3,62 +3,21 @@ import { redirect } from 'next/navigation'
 import {
   ArrowRightStartOnRectangleIcon,
   BuildingStorefrontIcon,
+  ChatBubbleLeftRightIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
 import { readBranding, brandingCss } from '@/lib/branding'
-import { clientUnreadCount } from '@/lib/message-data'
+import { clientUnreadCount, staffUnreadCount } from '@/lib/message-data'
+import { clientNav, phoneItems, sidebarGroups, trainerNav } from '@/lib/nav'
+import { dueTaskCount } from '@/lib/task-data'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
 import { hasAcceptedWaiver, waiverIsConfigured } from '@/lib/waiver-data'
 import { signOut } from '@/app/actions/auth'
 import { InstallPrompt } from '@/components/install-prompt'
 import { PullToRefresh } from '@/components/pull-to-refresh'
-import { BottomTabBar, SideTabs, type Tab } from '@/components/nav/app-tabs'
-
-// Six is the hard ceiling on a 375px phone — at 11px labels that leaves ~54px of text
-// room per tab, which "Check-ins" only just fits. Do not add a seventh.
-//
-// Workouts holds the slot Library used to: the builder is where the trainer actually
-// works, and the exercise library is the raw material for it, reached from that screen.
-// A library is a resource for programming, not a peer destination. Check-ins earns its own
-// slot instead — it is the client's ranked #1 want, and burying the trainer's half of it
-// behind a link would be the wrong side of that trade.
-function trainerTabs(unread: number): Tab[] {
-  return [
-    // exact: /dashboard is the index. Without this it prefix-matches every child route,
-    // so standing in the exercise library lit up "Today".
-    { key: 'today', href: '/dashboard', label: 'Today', exact: true },
-    { key: 'clients', href: '/dashboard/clients', label: 'Clients' },
-    // The library is reached from Workouts and feeds it, so it keeps Workouts lit rather
-    // than leaving no tab active — you are still inside programming.
-    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', owns: ['/dashboard/library'] },
-    { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
-    { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
-    { key: 'schedule', href: '/dashboard/scheduling', label: 'Schedule' },
-  ]
-}
-
-// An in-person client loses Workouts entirely — they book sessions and check in, and the
-// programming is sold separately. Check-ins stay: they are the trainer's #1 feature and have
-// nothing to do with whether someone trains online.
-//
-// Hiding the tab is the cosmetic half. The real gate is RLS (20260822000003), which returns
-// zero template rows to the same client — a tab you can reach by typing the URL is not
-// something you can charge for.
-function clientTabs(unread: number, hasProgramming: boolean, messages: number): Tab[] {
-  return [
-    { key: 'today', href: '/dashboard', label: 'Sessions', exact: true },
-    ...(hasProgramming
-      ? [{ key: 'workouts', href: '/dashboard/workouts', label: 'Workouts' } as Tab]
-      : []),
-    { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins' },
-    // A client has exactly one conversation, so this is a tab rather than something buried
-    // in Activity. The badge is replies from their trainer they haven't opened yet.
-    { key: 'messages', href: '/dashboard/messages', label: 'Messages', badge: messages },
-    { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', badge: unread },
-  ]
-}
+import { BottomTabBar, SideNav } from '@/components/nav/app-tabs'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getSessionContext()
@@ -96,12 +55,34 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ? supabase.storage.from('branding').getPublicUrl(branding.logoUrl).data.publicUrl
     : null
   const accentCss = brandingCss(branding.accentColor)
-  // The trainer's nav is at its six-tab ceiling, so his unread messages surface on Today
-  // instead of a tab; only the client's count is needed here.
-  const messageUnread = ctx.isCoach ? 0 : await clientUnreadCount(supabase, ctx.active.tenant_id)
-  const tabs = ctx.isCoach
-    ? trainerTabs(unread)
-    : clientTabs(unread, ctx.hasProgramming, messageUnread)
+  // Both roles carry a message badge now. The trainer's phone bar is still full, so on a phone
+  // his lives on the header's message icon; on a desktop, beside Clients in the sidebar.
+  const messageUnread = ctx.isCoach
+    ? await staffUnreadCount(supabase, ctx.active.tenant_id)
+    : await clientUnreadCount(supabase, ctx.active.tenant_id)
+  // Where everything lives is lib/nav.ts — one list, rendered as the phone's bottom bar and
+  // as the desktop's grouped sidebar.
+  const nav = ctx.isCoach
+    ? trainerNav({
+        activity: unread,
+        messages: messageUnread,
+        tasks: await dueTaskCount(supabase, ctx.active.tenant_id),
+      })
+    : clientNav({ activity: unread, messages: messageUnread, hasProgramming: ctx.hasProgramming })
+
+  // His mark, if he has set one — this is the thing that makes it HIS app on a client's phone
+  // rather than ours with his name typed in. Falls back to the name, which is what every
+  // tenant has on day one. Shown once: in the header on a phone, atop the sidebar on desktop.
+  const brand = logoSrc ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={logoSrc}
+      alt={ctx.active.tenants?.name ?? ''}
+      className="h-7 w-auto max-w-[9rem] object-contain"
+    />
+  ) : (
+    <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
+  )
 
   return (
     <>
@@ -114,34 +95,52 @@ export default async function DashboardLayout({ children }: { children: React.Re
           can do is make one colour ugly rather than make the app unreadable. */}
       {accentCss && <style>{accentCss}</style>}
 
-      <BottomTabBar tabs={tabs} />
+      <BottomTabBar items={phoneItems(nav)} />
 
       <PullToRefresh>
         {/* 7rem clears the fixed bar (48px row + 20px padding + border) with room to spare.
             A constant for the same reason the bar uses one: sizing this from
             env(safe-area-inset-bottom) misbehaved on the real device in both directions. */}
         <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:flex lg:gap-8 lg:pb-12 lg:pt-10">
-          <SideTabs tabs={tabs} />
+          <SideNav
+            groups={sidebarGroups(nav)}
+            brand={
+              // Same mark, but the name may take two lines here: the sidebar is narrow, and
+              // "Untapped Potential Performance" truncated to "…Perform…" is not his name.
+              logoSrc ? brand : (
+                <p className="line-clamp-2 text-sm font-medium leading-snug text-fg">
+                  {ctx.active.tenants?.name}
+                </p>
+              )
+            }
+          />
 
           <div className="min-w-0 flex-1 space-y-4 sm:space-y-6">
-            <header className="flex items-center justify-between gap-3">
-              {/* His mark, if he has set one — this is the thing that makes it HIS app on a
-                  client's phone rather than ours with his name typed in. Falls back to the
-                  name, which is what every tenant has on day one. */}
-              <div className="flex min-w-0 items-center gap-2">
-                {logoSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoSrc}
-                    alt={ctx.active.tenants?.name ?? ''}
-                    className="h-7 w-auto max-w-[9rem] object-contain"
-                  />
-                ) : (
-                  <p className="truncate text-sm text-muted">{ctx.active.tenants?.name}</p>
-                )}
-              </div>
+            <header className="flex items-center justify-between gap-3 lg:justify-end">
+              <div className="flex min-w-0 items-center gap-2 lg:hidden">{brand}</div>
               <div className="flex shrink-0 items-center gap-2">
                 <InstallPrompt />
+                {/* The trainer's Messages, on a phone. His bottom bar is at its six-slot
+                    ceiling (lib/nav.ts), so it lives where most messaging apps keep it. The
+                    desktop sidebar has its own entry, so this hides there. */}
+                {ctx.isCoach && (
+                  <Link
+                    href="/dashboard/messages"
+                    aria-label={messageUnread ? `Messages, ${messageUnread} unread` : 'Messages'}
+                    title="Messages"
+                    className="relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition-colors hover:border-border-strong hover:text-fg lg:hidden"
+                  >
+                    <ChatBubbleLeftRightIcon className="h-5 w-5" aria-hidden />
+                    {messageUnread > 0 && (
+                      <span
+                        className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold tabular-nums text-brand-foreground"
+                        aria-hidden
+                      >
+                        {messageUnread > 9 ? '9+' : messageUnread}
+                      </span>
+                    )}
+                  </Link>
+                )}
                 {/* Top-right is where account access lives. A client edits their intake; a
                     trainer edits the business identity clients see. */}
                 {ctx.isCoach ? (
@@ -149,7 +148,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                     href="/dashboard/business"
                     aria-label="Business profile"
                     title="Business profile"
-                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition-colors hover:border-border-strong hover:text-fg"
+                    className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition-colors hover:border-border-strong hover:text-fg lg:hidden"
                   >
                     <BuildingStorefrontIcon className="h-5 w-5" aria-hidden />
                   </Link>

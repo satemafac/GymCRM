@@ -77,9 +77,14 @@ pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) —
 pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
 pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
+pnpm verify:template-copy # renaming (upcoming follows, history doesn't) + the atomic copy Programs builds on
+pnpm verify:categories  # one category list (in step with his v2 library) + the Core/Stability merge
+pnpm verify:nav         # where everything lives: phone bar ≤6 and pinned, grouped sidebar, every link has a page — pure
+pnpm verify:roster      # finding a client in the picker (accents, word order) — pure unit tests
+pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound client link, due-today badge
 ```
 
-All suites are expected green (**758 assertions across 36 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**892 assertions across 43 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -98,6 +103,12 @@ screen started honouring that key, and every locally-seeded workspace turned dod
 production (which only ever writes `{theme:'dark'}`) stayed correct. So local testing was
 exercising a tenant production never contains. Dismissed once as a transient read before it was
 traced; `verify:branding` now asserts a tenant made by `create_tenant` has no accent.
+
+**Where everything lives is `lib/nav.ts`.** One list per role, rendered as the phone's bottom bar
+(six slots, order pinned — he has used it since July) and as the desktop's grouped sidebar (Main /
+Manage, O11). A new destination is one entry there with a group and a `phone` flag; it is not a
+layout edit, and `verify:nav` fails if its link has no page. A trainer destination that misses the
+phone bar needs another way in on a phone — Messages is the header icon, Tasks is a card on Today.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most
@@ -158,6 +169,15 @@ copy interpolates a value.
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it
 only passed on a fresh database. It now clears that window at both ends. A suite that passes only
 once is a suite that quietly stops being run.
+
+**A suite you have never seen fail proves nothing — break the code once and watch it.** On
+2026-10-12 the Core/Stability merge suite passed with a fixture where the exercise with the
+history was ALSO the oldest, so "keep the one with history" and "keep the oldest" picked the same
+row and the ranking was untested. Swapping the creation order fixed it; deleting `refs` from the
+ranking then failed six assertions, as it should. When a suite checks a choice, build the fixture
+so the wrong rule picks a different row; when it checks a guard, disable the guard locally
+(`alter table … disable trigger`, a weakened policy) and confirm the suite goes red before
+trusting it green.
 
 Note what they do *not* cover: they prove units and security boundaries, not that a capability is
 reachable end to end. Five shipped bugs were found only by driving the deployed app — most starkly a

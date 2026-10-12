@@ -33,6 +33,7 @@ import { BookingHistory } from '@/components/booking/booking-history'
 import { BookClientForm } from '@/components/booking/book-client-form'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
+import { dueTaskCount } from '@/lib/task-data'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -394,7 +395,7 @@ async function TrainerView({
   // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
   // from the same instant the rows were selected against — and never from the browser's.
   const nowIso = new Date().toISOString()
-  const [pending, confirmed, radar, clients, locations, formVideos, unreadMessages] =
+  const [pending, confirmed, radar, clients, locations, formVideos, unreadMessages, dueTasks] =
     await Promise.all([
       getPendingRequests(supabase, tenantId),
       getUpcomingConfirmed(supabase, tenantId),
@@ -403,6 +404,7 @@ async function TrainerView({
       getLocations(supabase, tenantId),
       getPendingFormVideos(supabase, tenantId),
       staffUnreadCount(supabase, tenantId),
+      dueTaskCount(supabase, tenantId),
     ])
 
   return (
@@ -442,10 +444,10 @@ async function TrainerView({
           pointer to it was on another tab is the failure this prevents. Shown only when
           there is something to see: Today earns its authority by never crying wolf. */}
       {/* A client waiting on a reply is the same kind of thing as a booking request or a
-          form check: someone on the other end. The trainer's nav has no room for a Messages
-          tab, so this card IS his way in — loud when something is waiting, quiet otherwise,
-          but always there, because an inbox you can only find when it is non-empty is the
-          form-check problem again. */}
+          form check: someone on the other end. Messages has its own way in now (the desktop
+          sidebar, the header icon on a phone — lib/nav.ts), and this card stays as the triage
+          signal: loud when something is waiting, quiet otherwise, but always there, because an
+          inbox you can only find when it is non-empty is the form-check problem again. */}
       <Link
         href="/dashboard/messages"
         className={
@@ -465,6 +467,29 @@ async function TrainerView({
           )}
         </span>
         <span className="shrink-0 text-xs text-accent">{unreadMessages > 0 ? 'Reply →' : 'Open →'}</span>
+      </Link>
+
+      {/* His to-do list (O12). On a phone this card is the way in — the bottom bar is full — so
+          it is always here, quiet until something is due today or late. */}
+      <Link
+        href="/dashboard/tasks"
+        className={
+          dueTasks > 0
+            ? 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card px-4 py-3 text-sm transition-colors hover:border-brand/60 sm:px-6'
+            : 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-border-strong sm:px-6'
+        }
+      >
+        <span className="text-fg">
+          {dueTasks > 0 ? (
+            <>
+              <span className="font-medium tabular-nums text-brand">{dueTasks}</span>{' '}
+              {dueTasks === 1 ? 'task' : 'tasks'} due
+            </>
+          ) : (
+            'Tasks'
+          )}
+        </span>
+        <span className="shrink-0 text-xs text-accent">Open →</span>
       </Link>
 
       {formVideos.length > 0 && (

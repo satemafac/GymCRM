@@ -207,6 +207,11 @@ export const workoutTemplateSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 })
 
+// Renaming in place (O1) — the same rules as creating, plus which workout.
+export const updateWorkoutTemplateSchema = workoutTemplateSchema.extend({
+  id: z.string().uuid('Missing workout'),
+})
+
 export const templateItemSchema = z.object({
   templateId: z.string().uuid('Missing workout'),
   exerciseId: z.string().uuid('Pick an exercise'),
@@ -441,3 +446,20 @@ export const programSchema = z.object({
   priceDollars: z.coerce.number().positive('Set a price above zero').max(10000),
 })
 export type ProgramInput = z.infer<typeof programSchema>
+
+// A trainer's to-do (O12). A date input posts YYYY-MM-DD or nothing; the client is optional and,
+// when present, must be one of his — the database refuses anyone else (20261011000003).
+export const taskSchema = z.object({
+  title: z.string().trim().min(1, 'Write the task first').max(300, 'Keep it under 300 characters'),
+  dueOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date')
+    .optional(),
+  clientId: z.string().uuid('Pick a client from the list').optional(),
+})
+
+export const updateTaskSchema = taskSchema.extend({
+  id: z.string().uuid('Missing task'),
+})
+
+export type TaskInput = z.infer<typeof taskSchema>

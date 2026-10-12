@@ -1,8 +1,19 @@
 'use client'
 
 import { useActionState, useState } from 'react'
-import { ChevronRightIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { createTemplate, deleteTemplate, type ActionState } from '@/app/actions/workouts'
+import {
+  ChevronRightIcon,
+  DocumentDuplicateIcon,
+  PencilSquareIcon,
+  PlusIcon,
+} from '@heroicons/react/24/outline'
+import {
+  createTemplate,
+  deleteTemplate,
+  duplicateTemplate,
+  updateTemplate,
+  type ActionState,
+} from '@/app/actions/workouts'
 import { Input, Label, MiniSubmit, SubmitButton } from '@/components/ui/form'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useActionRefresh } from '@/lib/use-action-refresh'
@@ -79,6 +90,125 @@ function DeleteTemplate({ id, name }: { id: string; name: string }) {
   )
 }
 
+const toolClass =
+  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 text-sm text-muted transition-[transform,color,border-color] duration-150 hover:border-border-strong hover:text-fg active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50'
+
+// Mounted only while renaming, so every rename starts from a fresh action state and its
+// success always closes the form.
+function RenameTemplate({
+  template,
+  onDone,
+}: {
+  template: TemplateRow
+  onDone: (message?: string) => void
+}) {
+  const [state, action] = useActionState<ActionState, FormData>(updateTemplate, undefined)
+  useActionRefresh(state)
+  useActionSuccess(state?.ok, () => onDone(state?.ok))
+
+  return (
+    <form action={action} className="space-y-3 rounded-xl border border-border bg-elevated p-4">
+      <input type="hidden" name="id" value={template.id} />
+      <div>
+        <Label htmlFor={`rename-${template.id}`}>Workout name</Label>
+        <Input
+          id={`rename-${template.id}`}
+          name="name"
+          defaultValue={template.name}
+          maxLength={120}
+          required
+          autoFocus
+        />
+      </div>
+      <div>
+        <Label htmlFor={`renote-${template.id}`}>Notes for the client (optional)</Label>
+        <Input
+          id={`renote-${template.id}`}
+          name="notes"
+          defaultValue={template.notes ?? ''}
+          maxLength={500}
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">Save</MiniSubmit>
+        <button
+          type="button"
+          onClick={() => onDone()}
+          className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm text-muted transition-colors hover:text-fg"
+        >
+          Cancel
+        </button>
+      </div>
+      {state?.error && <p className="text-sm text-danger">{state.error}</p>}
+    </form>
+  )
+}
+
+function DuplicateTemplate({
+  template,
+  onCopied,
+}: {
+  template: TemplateRow
+  onCopied: (message: string) => void
+}) {
+  const [state, action] = useActionState<ActionState, FormData>(duplicateTemplate, undefined)
+  useActionRefresh(state)
+  useActionSuccess(state?.ok, () => state?.ok && onCopied(state.ok))
+
+  return (
+    <form action={action}>
+      <input type="hidden" name="id" value={template.id} />
+      <MiniSubmit className="gap-1.5 border border-border font-normal text-muted hover:border-border-strong hover:text-fg">
+        <DocumentDuplicateIcon className="h-4 w-4" aria-hidden />
+        Duplicate<span className="sr-only">{` ${template.name}`}</span>
+      </MiniSubmit>
+      {state?.error && <p className="mt-1 text-xs text-danger">{state.error}</p>}
+    </form>
+  )
+}
+
+// Rename and Duplicate, at the top of an open workout. Inside the panel rather than on the
+// row: the row already carries the name and Delete, and at 375px a third control there
+// squeezes the name down to a few letters.
+function TemplateTools({ template }: { template: TemplateRow }) {
+  const [renaming, setRenaming] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  if (renaming) {
+    return (
+      <RenameTemplate
+        template={template}
+        onDone={(m) => {
+          setRenaming(false)
+          if (m) setMessage(m)
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setMessage(null)
+          setRenaming(true)
+        }}
+        className={toolClass}
+      >
+        <PencilSquareIcon className="h-4 w-4" aria-hidden />
+        Rename<span className="sr-only">{` ${template.name}`}</span>
+      </button>
+      <DuplicateTemplate template={template} onCopied={setMessage} />
+      {message && (
+        <p role="status" className="w-full text-sm text-muted">
+          {message}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function TemplateList({
   templates,
   exercises,
@@ -129,7 +259,8 @@ export function TemplateList({
                 </div>
 
                 {isOpen && (
-                  <div className="border-t border-border p-4">
+                  <div className="space-y-4 border-t border-border p-4">
+                    <TemplateTools template={t} />
                     <TemplateBuilder
                       templateId={t.id}
                       items={itemsByTemplate[t.id] ?? []}

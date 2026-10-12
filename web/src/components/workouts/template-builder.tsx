@@ -17,6 +17,7 @@ import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useActionSuccess } from '@/lib/use-action-success'
 import { cn } from '@/lib/utils'
 import type { ExerciseRow, TemplateItemRow } from '@/lib/coaching-data'
+import { categoryOptions } from '@/lib/exercise-categories'
 
 // A1/A2-style pairing, the way the trainer already writes supersets on paper. The SET is
 // identified by the letter, not the whole label: A1 and A2 are two exercises in one
@@ -82,16 +83,12 @@ function RemoveItem({
 }
 
 /**
- * Categories for the pickers: always all six of the library's own, then any custom ones in
- * use. The six are offered even when empty — a trainer filing his first Cardio exercise needs
- * "Cardio" to be a choice before anything lives there.
+ * Categories for the pickers: always the library's standard ones, then any custom ones in
+ * use. The standard ones are offered even when empty — a trainer filing his first Performance
+ * exercise needs "Performance" to be a choice before anything lives there.
  */
-const LIBRARY_CATEGORIES = ['Upper Body', 'Lower Body', 'Core', 'Cardio', 'Mobility', 'Stability']
 function categoriesOf(exercises: ExerciseRow[]): string[] {
-  const custom = [...new Set(exercises.map((e) => e.category))].filter(
-    (c) => !LIBRARY_CATEGORIES.includes(c),
-  )
-  return [...LIBRARY_CATEGORIES, ...custom]
+  return categoryOptions(exercises.map((e) => e.category))
 }
 
 /**

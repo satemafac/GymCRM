@@ -650,6 +650,26 @@ conversation from the inbox.
    *2026-10-12:* the copy half of that decision is built — `copy_workout_template` makes a
    programme day its own workout in one transaction, callable by the service role for
    provisioning.
+   ✅ **O4 and O6 built 2026-10-12** (not yet deployed): Workouts → Programs. A program is weeks
+   × days of its own workout copies (repeat a week, add or remove weeks, edit any day with the
+   ordinary builder); putting a client on it from a start date copies every day into their
+   calendar as dated workouts, so the program and the library can never change a client's
+   workouts afterwards, and one client's week can be adjusted alone ("Adjust for …" on any of
+   their not-yet-started program workouts). In-person clients are
+   refused, as for single workouts; stopping takes off only what was not started. The client's
+   Workouts list became a calendar (today, the next two weeks, the rest folded away), because a
+   date-sorted list put week 12 on top. 20261012000001, `verify:program-calendar` (85).
+   ✅ **O8 built 2026-10-14** (not yet deployed): "Sell this program" on the program page — price,
+   link, description, a "what you get" checklist, then a deliberate on/off sale. "Put on sale"
+   saves what is on screen and goes live in one step, so it can never sell an older price; and
+   nothing empty is ever for sale — a program emptied while on sale shows "not available" and the
+   buy action refuses it before Stripe (`program_buyable`). A purchase runs the same `assign_program` from the studio's today, marked
+   bought, so an in-person buyer still sees it; a program that cannot be delivered stays "not
+   delivered" in the sales list instead of looking fine. The storefront says how long it runs and
+   lists the checklist; a buyer's My programs card shows the week they are in and their next
+   workout. New programs are no longer created on the Business page, which keeps managing the
+   older ones and points to Programs. 20261014000001, `verify:program-sale` (26, driving the real
+   webhook code).
    Ask first: PDFs as well (meeting §5.1)?
 2. **Recurring sessions (O5).** A weekly slot booked as a series through the trainer's
    `create_booking` path, one credit per session as now, stopping at an end date, a count, or

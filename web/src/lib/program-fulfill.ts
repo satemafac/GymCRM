@@ -1,6 +1,7 @@
 import 'server-only'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import { sendProgramWelcomeEmail } from '@/lib/email'
+import { tenantToday } from '@/lib/check-in-data'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -64,7 +65,7 @@ export async function provisionProgramPurchase(
 
   const { data: program } = await admin
     .from('programs')
-    .select('title')
+    .select('title, kind')
     .eq('id', opts.programId)
     .maybeSingle()
   const { data: tenant } = await admin
@@ -125,55 +126,42 @@ export async function provisionProgramPurchase(
     { onConflict: 'tenant_id,user_id', ignoreDuplicates: true },
   )
 
-  // Hand over what they actually bought: every workout attached to the programme, assigned
-  // undated so they can work through it at their own pace. Ordinary workout_assignments, so
-  // the whole Phase 2 player — prescriptions, offline logging, rest timer, PRs — just works.
-  //
-  // Safe to run unguarded: this whole function is already behind the unique stripe_session_id
-  // insert above, so a Stripe retry never reaches here twice.
-  const { data: contents } = await admin
-    .from('program_templates')
-    .select('template_id, position, workout_templates(name)')
-    .eq('program_id', opts.programId)
-    .order('position', { ascending: true })
-
-  type NewAssignment = {
-    tenant_id: string
-    client_id: string
-    template_id: string
-    title: string
-    scheduled_on: null
-    program_id: string
-  }
-  const assignments: NewAssignment[] = []
-  for (const row of contents ?? []) {
-    const name = (row as unknown as { workout_templates?: { name?: string } }).workout_templates?.name
-    if (!name) continue
-    assignments.push({
-      tenant_id: opts.tenantId,
-      client_id: profile.id as string,
-      template_id: row.template_id as string,
-      title: name,
-      scheduled_on: null,
-      // Provenance, so the buyer's programme card can show its own workouts rather than
-      // pointing at an undifferentiated list.
-      program_id: opts.programId,
-    })
-  }
-
-  if (assignments.length > 0) {
-    await admin.from('workout_assignments').insert(assignments)
-  }
-
+  // Who bought it, recorded BEFORE delivery: a calendar program's delivery (assign_program)
+  // checks that the purchase is this client's, so the sale has to say so first.
   await admin
     .from('program_purchases')
     .update({
       client_id: profile.id,
-      provisioned_at: new Date().toISOString(),
       // Records whether this sale is what brought the account into existence — the only case
       // in which revoking it is safe. See 20260816000004.
       created_account: createdAccount,
     })
+    .eq('id', purchase.id)
+
+  // Safe to run unguarded: this whole function is already behind the unique stripe_session_id
+  // insert above, so a Stripe retry never reaches delivery twice.
+  if (program?.kind === 'calendar') {
+    // A calendar program (O8): put them on it from the day they buy — in the studio's date, not
+    // the server's — exactly as a trainer would, through the same function. The purchase marks
+    // every workout as bought, which is what lets an in-person buyer see what they paid for.
+    const { error: assignErr } = await admin.rpc('assign_program', {
+      _program: opts.programId,
+      _client: profile.id,
+      _start: await tenantToday(admin, opts.tenantId),
+      _purchase: purchase.id,
+    })
+    if (assignErr) {
+      // Left unprovisioned on purpose: the sale shows as not delivered in the trainer's sales
+      // list, where it can be re-sent, rather than looking fine with nothing in the calendar.
+      return { provisioned: false, reason: `could not start the program: ${assignErr.message}` }
+    }
+  } else {
+    await deliverFixedProgram(admin, opts.tenantId, opts.programId, profile.id as string)
+  }
+
+  await admin
+    .from('program_purchases')
+    .update({ provisioned_at: new Date().toISOString() })
     .eq('id', purchase.id)
 
   // The sign-in link. Generated server-side and sent to the address — never returned to the
@@ -199,4 +187,45 @@ export async function provisionProgramPurchase(
   })
 
   return { provisioned: true, buyerEmail: email, programTitle }
+}
+
+/**
+ * A program sold before calendar programs: every workout attached to it, assigned undated so the
+ * buyer works through it at their own pace. Ordinary workout_assignments, so the whole Phase 2
+ * player — prescriptions, offline logging, rest timer, PRs — just works.
+ */
+async function deliverFixedProgram(admin: Admin, tenantId: string, programId: string, clientId: string) {
+  const { data: contents } = await admin
+    .from('program_templates')
+    .select('template_id, position, workout_templates(name)')
+    .eq('program_id', programId)
+    .order('position', { ascending: true })
+
+  type NewAssignment = {
+    tenant_id: string
+    client_id: string
+    template_id: string
+    title: string
+    scheduled_on: null
+    program_id: string
+  }
+  const assignments: NewAssignment[] = []
+  for (const row of contents ?? []) {
+    const name = (row as unknown as { workout_templates?: { name?: string } }).workout_templates?.name
+    if (!name) continue
+    assignments.push({
+      tenant_id: tenantId,
+      client_id: clientId,
+      template_id: row.template_id as string,
+      title: name,
+      scheduled_on: null,
+      // Provenance, so the buyer's programme card can show its own workouts rather than
+      // pointing at an undifferentiated list.
+      program_id: programId,
+    })
+  }
+
+  if (assignments.length > 0) {
+    await admin.from('workout_assignments').insert(assignments)
+  }
 }

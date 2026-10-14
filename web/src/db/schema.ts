@@ -486,6 +486,9 @@ export const workoutTemplates = pgTable('workout_templates', {
   createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  // Whose workout: the library's, a program day's (with programId), or one client's copy.
+  scope: text('scope').notNull().default('library'),
+  programId: uuid('program_id').references(() => programs.id, { onDelete: 'cascade' }),
 })
 
 // reps/weight are text on purpose — real prescriptions read "8-10", "AMRAP", "bodyweight".
@@ -530,6 +533,8 @@ export const workoutAssignments = pgTable(
     // Set when the assignment came from a purchased program, so a buyer's workouts are
     // distinguishable from anything else their trainer assigned (20260816000007).
     programId: uuid('program_id').references(() => programs.id, { onDelete: 'set null' }),
+    // The program a client was put on that created this workout (bought or assigned).
+    clientProgramId: uuid('client_program_id').references(() => clientPrograms.id, { onDelete: 'set null' }),
     title: text('title').notNull(),
     scheduledOn: date('scheduled_on'),
     status: workoutStatus('status').notNull().default('assigned'),
@@ -844,11 +849,15 @@ export const programs = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
-    slug: text('slug').notNull(),
+    // Null on a program that is not for sale; publishing needs both (20261012000001).
+    slug: text('slug'),
     title: text('title').notNull(),
     summary: text('summary'),
     description: text('description'),
-    priceCents: integer('price_cents').notNull(),
+    priceCents: integer('price_cents'),
+    // 'fixed': an ordered list sold as one (program_templates). 'calendar': weeks × days.
+    kind: text('kind').notNull().default('fixed'),
+    weeks: integer('weeks').notNull().default(1),
     currency: text('currency').notNull().default('usd'),
     isPublished: boolean('is_published').notNull().default(false),
     stripePriceId: text('stripe_price_id'),
@@ -923,3 +932,46 @@ export const tasks = pgTable(
 )
 
 export type Task = typeof tasks.$inferSelect
+
+// --- Phase 4: calendar programs (O4) -------------------------------------------------------
+// Weeks × days of the program's own workout copies, and the clients put on one from a start
+// date. See 20261012000001_calendar_programs.sql for the copy model and the guards.
+
+export const programWorkouts = pgTable(
+  'program_workouts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    programId: uuid('program_id').notNull().references(() => programs.id, { onDelete: 'cascade' }),
+    week: integer('week').notNull(),
+    day: integer('day').notNull(),
+    position: integer('position').notNull().default(0),
+    templateId: uuid('template_id')
+      .notNull()
+      .unique()
+      .references(() => workoutTemplates.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('program_workouts_program_idx').on(t.programId, t.week, t.day, t.position)],
+)
+
+export const clientPrograms = pgTable(
+  'client_programs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    programId: uuid('program_id').references(() => programs.id, { onDelete: 'set null' }),
+    clientId: uuid('client_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    weeks: integer('weeks').notNull(),
+    startOn: date('start_on').notNull(),
+    purchaseId: uuid('purchase_id').references(() => programPurchases.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => profiles.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (t) => [index('client_programs_client_idx').on(t.tenantId, t.clientId, t.startOn)],
+)
+
+export type ProgramWorkoutRow = typeof programWorkouts.$inferSelect
+export type ClientProgram = typeof clientPrograms.$inferSelect

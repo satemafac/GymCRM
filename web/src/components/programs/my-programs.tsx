@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRightIcon } from '@heroicons/react/24/outline'
 import { formatDateTime, cn } from '@/lib/utils'
+import { formatProgramDate, programProgress } from '@/lib/program-calendar'
 import type { PurchasedProgram } from '@/lib/program-data'
 
 // What a buyer gets for their money, inside the app.
@@ -16,14 +17,14 @@ const STATUS_LABEL: Record<string, string> = {
   completed: 'Done',
 }
 
-export function MyPrograms({ programs }: { programs: PurchasedProgram[] }) {
+export function MyPrograms({ programs, today }: { programs: PurchasedProgram[]; today: string }) {
   if (programs.length === 0) return null
 
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
       <h2 className="text-lg font-medium text-fg">My programs</h2>
       <p className="mt-1 text-sm text-muted">
-        {programs.length === 1 ? 'The programme you bought.' : 'The programmes you bought.'} Yours
+        {programs.length === 1 ? 'The program you bought.' : 'The programs you bought.'} Yours
         to keep.
       </p>
 
@@ -47,7 +48,11 @@ export function MyPrograms({ programs }: { programs: PurchasedProgram[] }) {
                 </div>
               )}
 
-              {p.workouts.length > 0 ? (
+              {p.calendar && p.workouts.length > 0 ? (
+                // A calendar program is dated workouts — weeks of them. The Workouts screen lays
+                // them out by day; here is just where they are and what is next.
+                <CalendarProgress program={p} calendar={p.calendar} today={today} />
+              ) : p.workouts.length > 0 ? (
                 <ul className="mt-4 space-y-2">
                   {p.workouts.map((w) => (
                     <li key={w.id}>
@@ -85,5 +90,49 @@ export function MyPrograms({ programs }: { programs: PurchasedProgram[] }) {
         })}
       </ul>
     </section>
+  )
+}
+
+function CalendarProgress({
+  program,
+  calendar,
+  today,
+}: {
+  program: PurchasedProgram
+  calendar: { startOn: string; weeks: number }
+  today: string
+}) {
+  const progress = programProgress(calendar.startOn, today, calendar.weeks)
+  const next = program.workouts.find(
+    (w) => w.status !== 'completed' && w.status !== 'skipped' && (w.scheduledOn ?? '') >= today,
+  )
+  const where =
+    progress.state === 'running'
+      ? `Week ${progress.week} of ${calendar.weeks}`
+      : progress.state === 'upcoming'
+        ? `Starts ${formatProgramDate(calendar.startOn)}`
+        : 'Finished'
+
+  return (
+    <div className="mt-4 space-y-3">
+      <p className="text-sm tabular-nums text-brand">{where}</p>
+      {next && (
+        <Link
+          href={`/dashboard/workouts/${next.id}`}
+          className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 transition-colors hover:border-brand"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-subtle">
+              {next.scheduledOn === today ? 'Today' : `Next · ${formatProgramDate(next.scheduledOn ?? today)}`}
+            </span>
+            <span className="block truncate text-sm text-fg">{next.title}</span>
+          </span>
+          <ArrowRightIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
+        </Link>
+      )}
+      <Link href="/dashboard/workouts" className="inline-flex min-h-11 items-center text-sm text-accent transition-opacity hover:opacity-80">
+        Every workout, by day, is in Workouts →
+      </Link>
+    </div>
   )
 }

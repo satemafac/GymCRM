@@ -4,6 +4,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import { getRenewalRadar } from '@/lib/renewal-data'
 import { RenewalRadar } from '@/components/booking/renewal-radar'
 import { getPurchasedPrograms } from '@/lib/program-data'
+import { tenantToday } from '@/lib/check-in-data'
 import { MyPrograms } from '@/components/programs/my-programs'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { createClient } from '@/lib/supabase/server'
@@ -156,6 +157,8 @@ async function ClientView({
   // Programmes bought outright. Scoped to whoever is being viewed, so a guardian sees the
   // dependent's library rather than their own when switched.
   const purchased = await getPurchasedPrograms(supabase, activeId)
+  // Only a calendar program needs today (its week and its next workout); skip the read otherwise.
+  const purchaseToday = purchased.some((p) => p.calendar) ? await tenantToday(supabase, tenantId) : ''
 
   const assignedLocationId = await getAssignedLocationId(supabase, tenantId, activeId)
   const [
@@ -197,7 +200,7 @@ async function ClientView({
 
       {/* Above the scheduling furniture: someone who just paid for a programme should see it
           first, not hunt for it under family switching and credit balances. */}
-      <MyPrograms programs={purchased} />
+      <MyPrograms programs={purchased} today={purchaseToday} />
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

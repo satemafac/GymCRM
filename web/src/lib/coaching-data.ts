@@ -77,6 +77,9 @@ export async function getTemplates(db: DB, tenantId: string): Promise<TemplateRo
     .from('workout_templates')
     .select('id, name, notes, workout_template_items(count)')
     .eq('tenant_id', tenantId)
+    // The library only. A program day's workout and a client's copy of one are workouts too
+    // (20261012000001), but they belong to their program or client, not on this list.
+    .eq('scope', 'library')
     .order('name')
 
   return (data ?? []).map((t) => ({
@@ -228,6 +231,8 @@ export type AssignmentDetail = {
   clientId: string
   clientName: string | null
   templateId: string | null
+  /** Whose workout it points at: a shared library one, or this client's own copy (a program's). */
+  templateScope: 'library' | 'program' | 'client' | null
   title: string
   scheduledOn: string | null
   status: string
@@ -239,7 +244,7 @@ export async function getAssignment(db: DB, id: string): Promise<AssignmentDetai
   const { data } = await db
     .from('workout_assignments')
     .select(
-      'id, tenant_id, client_id, template_id, title, scheduled_on, status, client_note, trainer_note',
+      'id, tenant_id, client_id, template_id, title, scheduled_on, status, client_note, trainer_note, workout_templates(scope)',
     )
     .eq('id', id)
     .maybeSingle()
@@ -257,6 +262,11 @@ export async function getAssignment(db: DB, id: string): Promise<AssignmentDetai
     clientId: data.client_id as string,
     clientName: (profile?.full_name ?? profile?.email ?? null) as string | null,
     templateId: (data.template_id ?? null) as string | null,
+    templateScope:
+      ((Array.isArray(data.workout_templates) ? data.workout_templates[0] : data.workout_templates) as
+        | { scope: AssignmentDetail['templateScope'] }
+        | null
+        | undefined)?.scope ?? null,
     title: data.title as string,
     scheduledOn: (data.scheduled_on ?? null) as string | null,
     status: data.status as string,
@@ -312,7 +322,7 @@ export async function getTemplateItemsByTemplate(
 export async function getAssignments(
   db: DB,
   tenantId: string,
-  opts: { clientId?: string; limit?: number } = {},
+  opts: { clientId?: string; limit?: number; excludePrograms?: boolean } = {},
 ): Promise<AssignmentRow[]> {
   let q = db
     .from('workout_assignments')
@@ -321,6 +331,9 @@ export async function getAssignments(
     .order('scheduled_on', { ascending: false, nullsFirst: false })
     .limit(opts.limit ?? 50)
   if (opts.clientId) q = q.eq('client_id', opts.clientId)
+  // A program puts weeks of dated workouts in at once; a "recently assigned" list sorted by date
+  // would be nothing but its last weeks. Programs are listed on their own page instead.
+  if (opts.excludePrograms) q = q.is('client_program_id', null)
 
   const { data } = await q
   const rows = data ?? []

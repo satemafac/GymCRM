@@ -50,7 +50,7 @@ function TaskFields({
           id={`${idPrefix}-title`}
           name="title"
           defaultValue={task?.title}
-          placeholder="Send Marcus his new programme"
+          placeholder="Send Marcus his new program"
           maxLength={300}
           required
           // Opening either form means you are about to type the task.

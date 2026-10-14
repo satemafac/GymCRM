@@ -5,10 +5,12 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import {
   getAssignment,
+  getExercises,
   getLastSessions,
   getLoggedSets,
   getTemplateItems,
 } from '@/lib/coaching-data'
+import { TemplateBuilder } from '@/components/workouts/template-builder'
 import { getSessionMinutes } from '@/lib/training-load'
 import { WorkoutLogger } from '@/components/workouts/workout-logger'
 import { FinishWorkout } from '@/components/workouts/finish-workout'
@@ -44,6 +46,13 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
   // The trainer reviews; the person who owns the workout logs it.
   const canLog = !ctx.isCoach
   const done = assignment.status === 'completed'
+
+  // A workout from a program is this client's own copy (20261012000001), so the trainer can
+  // adjust it for them alone — before they start it. A workout that points at a shared library
+  // workout is not offered: editing that would change it for everyone it was given to.
+  const canAdjust =
+    ctx.isCoach && assignment.templateScope === 'client' && assignment.status === 'assigned' && !!assignment.templateId
+  const exercises = canAdjust ? await getExercises(supabase, assignment.tenantId) : []
 
   // How long the session actually took, from the first logged set to the last. Tells the
   // trainer who is rushing and who is resting half an hour between sets — neither of which
@@ -112,6 +121,19 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
               ),
             )}
           </div>
+        </section>
+      )}
+
+      {canAdjust && assignment.templateId && (
+        <section className="mt-8 space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted">
+            {`Adjust for ${assignment.clientName ?? 'this client'}`}
+          </h2>
+          <p className="text-sm text-muted">
+            Only this workout in their calendar changes — the program and your library stay as they
+            are. Once they start it, it is theirs to log.
+          </p>
+          <TemplateBuilder templateId={assignment.templateId} items={items} exercises={exercises} />
         </section>
       )}
 

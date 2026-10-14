@@ -40,7 +40,7 @@ export default async function TasksPage() {
 
       {groups.length === 0 ? (
         <p className="mt-6 rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted">
-          Nothing to do. Add a follow-up — a programme to send, a client to chase — and give it a
+          Nothing to do. Add a follow-up — a program to send, a client to chase — and give it a
           date to have it counted on Today.
         </p>
       ) : (

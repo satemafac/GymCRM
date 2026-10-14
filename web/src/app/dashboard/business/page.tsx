@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
@@ -7,7 +8,6 @@ import { RevenueReport } from '@/components/business/revenue-report'
 import { getPrograms, getRecentSales } from '@/lib/program-data'
 import { ProgramManager } from '@/components/programs/program-manager'
 import { SalesList } from '@/components/programs/sales-list'
-import { getOrigin } from '@/lib/origin'
 import { PoliciesForm } from '@/components/business/policies-form'
 import { getActiveClientCount, getWaiverAcceptanceCount } from '@/lib/waiver-data'
 import { WAIVER_TEMPLATE, agreementTitle, agreementQuotes } from '@/lib/waiver-template'
@@ -26,7 +26,7 @@ export default async function BusinessPage() {
   // One clock reading, taken here, so "is this booking in the past" and the month buckets are
   // judged against the same instant rather than drifting mid-render.
   const nowIso = new Date().toISOString()
-  const [{ data: tenant }, report, programs, origin, sales, { data: templates }] = await Promise.all([
+  const [{ data: tenant }, report, programs, sales, { data: templates }] = await Promise.all([
     supabase
       .from('tenants')
       .select('name, bio, slug, waiver_text, waiver_version, policies, branding, updated_at')
@@ -34,12 +34,13 @@ export default async function BusinessPage() {
       .maybeSingle(),
     getReport(supabase, ctx.active.tenant_id, nowIso),
     getPrograms(supabase, ctx.active.tenant_id),
-    getOrigin(),
     getRecentSales(supabase, ctx.active.tenant_id),
     supabase
       .from('workout_templates')
       .select('id, name')
       .eq('tenant_id', ctx.active.tenant_id)
+      // The library only (CLAUDE.md: a program's and a client's copies are workouts too).
+      .eq('scope', 'library')
       .order('name'),
   ])
 
@@ -104,13 +105,29 @@ export default async function BusinessPage() {
         />
       </div>
 
+      {/* Programs are built and sold from Workouts → Programs now (O8: "under the workouts
+          area"). Products sold before that stay manageable here; with none, this just points
+          the way. */}
       <div className="mt-6">
-        <ProgramManager
-          programs={programs}
-          tenantSlug={(tenant?.slug as string) ?? ''}
-          origin={origin}
-          templates={(templates ?? []).map((t) => ({ id: t.id as string, name: t.name as string }))}
-        />
+        {programs.length > 0 ? (
+          <ProgramManager
+            programs={programs}
+            tenantSlug={(tenant?.slug as string) ?? ''}
+            templates={(templates ?? []).map((t) => ({ id: t.id as string, name: t.name as string }))}
+          />
+        ) : (
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+            <h2 className="text-lg font-medium text-fg">Programs for sale</h2>
+            <p className="mt-1 text-sm text-muted">
+              Build a program in{' '}
+              <Link href="/dashboard/programs" className="text-accent transition-opacity hover:opacity-80">
+                Workouts → Programs
+              </Link>
+              , then sell it from a link on its page. Buyers pay, their account is made for them, and
+              they start the day they buy.
+            </p>
+          </section>
+        )}
       </div>
 
       <div className="mt-6">

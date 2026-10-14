@@ -7,13 +7,14 @@ import { getCheckIns, getProgress, signPhotos, tenantToday } from '@/lib/check-i
 import { addDays, getConsistency, getMuscleBalance } from '@/lib/training-load'
 import { ConsistencyCard } from '@/components/training/consistency'
 import { MuscleBalance } from '@/components/training/muscle-balance'
-import { getAssignments } from '@/lib/coaching-data'
 import { getProfile, signAvatar } from '@/lib/profile-data'
 import { ProgressView } from '@/components/check-ins/progress-view'
 import { Avatar } from '@/components/profile/avatar'
 import { IntakeCard } from '@/components/profile/intake-card'
 import { CheckInList } from '@/components/check-ins/check-in-list'
-import { AssignmentList } from '@/components/workouts/assignment-list'
+import { WorkoutCalendar } from '@/components/workouts/workout-calendar'
+import { ProgramBanner } from '@/components/workouts/program-banner'
+import { getClientCalendar, getClientPrograms } from '@/lib/client-calendar-data'
 import { getCreditHistory } from '@/lib/credit-history'
 import { CreditHistory } from '@/components/booking/credit-history'
 
@@ -40,11 +41,12 @@ export default async function ClientProgressPage({
   if (!profile) notFound()
 
   const today = await tenantToday(supabase, tenantId)
-  const [progress, checkIns, assignments, avatarUrl, balance, consistency, creditHistory] =
+  const [progress, checkIns, calendar, programs, avatarUrl, balance, consistency, creditHistory] =
     await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
-    getAssignments(supabase, tenantId, { clientId: id, limit: 8 }),
+    getClientCalendar(supabase, tenantId, id, today),
+    getClientPrograms(supabase, tenantId, id),
     signAvatar(supabase, profile.avatarPath),
     getMuscleBalance(supabase, { tenantId, clientId: id, since: addDays(today, -29) }),
     getConsistency(supabase, { tenantId, clientId: id, today }),
@@ -127,9 +129,14 @@ export default async function ClientProgressPage({
 
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
-          Recent workouts
+          Workouts
         </h2>
-        <AssignmentList assignments={assignments} showClient={false} />
+        {/* The same calendar the client sees, so "what's coming up for her" is one glance — a
+            date-sorted list of eight would have shown the last weeks of any program. */}
+        <div className="space-y-6">
+          <ProgramBanner programs={programs} today={today} linkToProgram />
+          <WorkoutCalendar items={calendar} today={today} emptyMessage="Nothing assigned yet." />
+        </div>
       </section>
     </>
   )

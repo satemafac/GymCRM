@@ -27,8 +27,11 @@ async function run() {
   const tenantId = t.id
   const { data: cp } = await admin
     .from('profiles').select('id').eq('email', 'client@untapped.dev').single()
+  // This suite is about the products sold before calendar programs ('fixed'). Clearing only
+  // those leaves a calendar program someone built locally alone (verify:program-calendar owns
+  // those, and cleans up after itself).
   await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
-  await admin.from('programs').delete().eq('tenant_id', tenantId)
+  await admin.from('programs').delete().eq('tenant_id', tenantId).eq('kind', 'fixed')
 
   // --- the storefront must reach a visitor with no session -------------------------------
   // Static, because the route guard runs in middleware and no DB suite can reach it. Without
@@ -276,7 +279,12 @@ async function run() {
 
   await admin.from('tenants').delete().eq('id', other.id)
   await admin.from('program_purchases').delete().eq('tenant_id', tenantId)
-  await admin.from('programs').delete().eq('tenant_id', tenantId)
+  await admin.from('programs').delete().eq('tenant_id', tenantId).eq('kind', 'fixed')
+  // The buyer's workout and the workout it came from. Until 2026-10-12 neither was removed, so
+  // every run left a "Shred Day 1" in the library and another undated one on the test client.
+  await admin.from('workout_assignments').delete().eq('id', asg.id)
+  await admin.from('workout_template_items').delete().eq('template_id', tpl.id)
+  await admin.from('workout_templates').delete().eq('id', tpl.id)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)

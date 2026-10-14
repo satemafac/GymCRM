@@ -76,9 +76,9 @@ export function trainerNav({
     // exact: /dashboard is the index. Without this it prefix-matches every child route.
     { key: 'today', href: '/dashboard', label: 'Today', group: 'main', phone: true, exact: true },
     { key: 'clients', href: '/dashboard/clients', label: 'Clients', group: 'main', phone: true },
-    // The library is reached from Workouts and feeds it, so it keeps Workouts lit — you are
-    // still inside programming.
-    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', group: 'manage', phone: true, owns: ['/dashboard/library'] },
+    // The library and programs are reached from Workouts (its Training tabs) and feed it, so
+    // they keep Workouts lit — you are still inside programming.
+    { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', group: 'manage', phone: true, owns: ['/dashboard/library', '/dashboard/programs'] },
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins', group: 'main', phone: true },
     // His to-do list (O12). On a phone it is reached from Today, which carries the same count.
     { key: 'tasks', href: '/dashboard/tasks', label: 'Tasks', group: 'main', phone: false, badge: tasks, badgeNoun: 'due' },

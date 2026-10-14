@@ -139,6 +139,8 @@ export async function setProgramTemplate(
       .select('id')
       .eq('id', templateId)
       .eq('tenant_id', tenantId)
+      // Library workouts only — a program's or a client's own copy is not a product's content.
+      .eq('scope', 'library')
       .maybeSingle(),
   ])
   if (!program) return { error: 'That program no longer exists.' }

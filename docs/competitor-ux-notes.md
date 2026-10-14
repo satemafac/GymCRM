@@ -412,7 +412,8 @@ From the 2026-10-11 pass:
    editing a template changes every client's upcoming workout, and a programme cannot give week 3
    different numbers from week 1 — which periodisation (O9) is entirely about. **Decide before
    building Programs:** a programme owns copies of its workouts (HubFit's way), or holds per-week
-   overrides on a shared template.
+   overrides on a shared template. *Built 2026-10-12, HubFit's way and one step further: the
+   program owns copies of its days, and a client put on it gets copies of those (20261012000001).*
 9. **[copy — Macros Target]** One per-client goal of carbs, protein and fat with calories derived
    (HubFit's plan dialog derives them, #25), optionally a rest-day set on chosen weekdays (#28).
    The log shows each day's totals against it and a seven-day "logged" ring (#26). Not asked, so

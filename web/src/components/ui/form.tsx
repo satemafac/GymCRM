@@ -53,19 +53,36 @@ export function MiniSubmit({
   children,
   className,
   formAction,
+  name,
+  value,
+  disabled,
+  formNoValidate,
 }: {
   children: React.ReactNode
   className?: string
   /** Route THIS button to a different action than its form's — e.g. the workout builder's
    *  "Add to library and workout", which submits the same sets and reps to a create path. */
   formAction?: (formData: FormData) => void
+  /** Several buttons, one form: the clicked one's name=value rides along in the FormData
+   *  (e.g. a program's Save / Put on sale), and only that one shows the ellipsis. */
+  name?: string
+  value?: string
+  disabled?: boolean
+  /** Skip the browser's required/pattern checks — for a button that ignores the fields. */
+  formNoValidate?: boolean
 }) {
-  const { pending } = useFormStatus()
+  const { pending, data } = useFormStatus()
+  // Every button in the form is disabled while it submits; only the one that was clicked
+  // says so, or "Save" and "Put on sale" would both turn into "…".
+  const mine = !name || data?.get(name) === value
   return (
     <button
       type="submit"
       formAction={formAction}
-      disabled={pending}
+      name={name}
+      value={value}
+      formNoValidate={formNoValidate}
+      disabled={pending || disabled}
       className={cn(
         'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium',
         'transition-[transform,opacity,background-color,border-color] duration-150 active:scale-[0.98]',
@@ -73,7 +90,7 @@ export function MiniSubmit({
         className,
       )}
     >
-      {pending ? '…' : children}
+      {pending && mine ? '…' : children}
     </button>
   )
 }

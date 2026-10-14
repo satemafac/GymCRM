@@ -463,3 +463,43 @@ export const updateTaskSchema = taskSchema.extend({
 })
 
 export type TaskInput = z.infer<typeof taskSchema>
+
+// Calendar programs (O4). A program is weeks × days; day 1 is the client's first day.
+export const calendarProgramSchema = z.object({
+  title: z.string().trim().min(1, 'Give the program a name').max(120),
+  summary: z.string().trim().max(500).optional(),
+  weeks: z.coerce.number().int().min(1, 'At least one week').max(52, 'Up to 52 weeks'),
+})
+
+export const updateCalendarProgramSchema = calendarProgramSchema.omit({ weeks: true }).extend({
+  id: z.string().uuid('Missing program'),
+})
+
+export const programWorkoutSchema = z
+  .object({
+    programId: z.string().uuid('Missing program'),
+    week: z.coerce.number().int().min(1).max(52),
+    day: z.coerce.number().int().min(1, 'Pick a day').max(7, 'Pick a day'),
+    // A workout from the library to copy in, or a name for a blank one.
+    source: z.string().uuid('Pick a workout').optional(),
+    name: z.string().trim().max(120).optional(),
+  })
+  .refine((v) => v.source || v.name, { message: 'Pick a workout, or name a new one' })
+
+export const assignProgramSchema = z.object({
+  programId: z.string().uuid('Missing program'),
+  clientId: z.string().uuid('Pick a client'),
+  startOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a start date'),
+})
+
+// Selling a calendar program (O8): what the storefront needs. Same price and link rules as the
+// products sold before (programSchema), plus up to ten "what you get" lines for the checklist.
+export const programSaleSchema = z.object({
+  id: z.string().uuid('Missing program'),
+  slug: programSchema.shape.slug,
+  priceDollars: programSchema.shape.priceDollars,
+  description: z.string().trim().max(5000).optional(),
+  benefits: z
+    .array(z.string().trim().min(1).max(120, 'Keep each "what you get" line under 120 characters'))
+    .max(10, 'Up to ten "what you get" lines'),
+})

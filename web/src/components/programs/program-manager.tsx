@@ -1,15 +1,15 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState, useState, useTransition } from 'react'
 import {
-  createProgram,
   deleteProgram,
   setProgramPublished,
   setProgramTemplate,
   type ActionState,
 } from '@/app/actions/programs'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { Input, Label, MiniSubmit, SubmitButton } from '@/components/ui/form'
+import { MiniSubmit } from '@/components/ui/form'
 import { formatMoney, cn } from '@/lib/utils'
 import type { ProgramRow } from '@/lib/program-data'
 
@@ -157,73 +157,28 @@ function DeleteProgram({ program }: { program: ProgramRow }) {
 export function ProgramManager({
   programs,
   tenantSlug,
-  origin,
   templates,
 }: {
+  /** The programs sold before calendar programs (kind 'fixed'). New ones are built and sold in
+   *  Workouts → Programs (O8), so this manages what exists and no longer creates. */
   programs: ProgramRow[]
   tenantSlug: string
-  origin: string
   templates: { id: string; name: string }[]
 }) {
-  const [state, action] = useActionState<ActionState, FormData>(createProgram, undefined)
-  useActionRefresh(state)
-  const [open, setOpen] = useState(false)
-
   return (
     <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-medium text-fg">Programs for sale</h2>
+          <h2 className="text-lg font-medium text-fg">Earlier programs for sale</h2>
           <p className="mt-1 text-sm text-muted">
-            A page anyone can buy from. They pay, and their account is created automatically.
+            Lists of workouts sold before calendar programs. New programs are built and sold from{' '}
+            <Link href="/dashboard/programs" className="text-accent transition-opacity hover:opacity-80">
+              Workouts → Programs
+            </Link>
+            .
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-3 text-sm text-fg transition-colors hover:border-border-strong"
-        >
-          {open ? 'Close' : 'New program'}
-        </button>
       </header>
-
-      {open && (
-        <form action={action} className="mb-4 space-y-3 rounded-lg border border-border bg-elevated p-3">
-          <div>
-            <Label htmlFor="program-title">Title</Label>
-            <Input id="program-title" name="title" placeholder="12 Week Shred" required maxLength={120} />
-          </div>
-          <div>
-            <Label htmlFor="program-slug">Link</Label>
-            <Input id="program-slug" name="slug" placeholder="12-week-shred" required />
-            <p className="mt-1 text-xs text-subtle">
-              {origin}/p/{tenantSlug}/<span className="text-muted">your-link</span>
-            </p>
-          </div>
-          <div>
-            <Label htmlFor="program-price">Price (USD)</Label>
-            <Input id="program-price" name="priceDollars" type="number" min="1" step="1" placeholder="49" required />
-          </div>
-          <div>
-            <Label htmlFor="program-summary">One-line summary</Label>
-            <Input id="program-summary" name="summary" maxLength={200} placeholder="Twelve weeks, three days a week, at home." />
-          </div>
-          <div>
-            <Label htmlFor="program-description">What they get</Label>
-            <textarea
-              id="program-description"
-              name="description"
-              rows={4}
-              maxLength={5000}
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-base text-fg placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-            />
-          </div>
-          <SubmitButton>Create as draft</SubmitButton>
-        </form>
-      )}
-
-      {state?.error && <p className="mb-2 text-sm text-danger">{state.error}</p>}
-      {state?.ok && <p className="mb-2 text-sm text-brand">{state.ok}</p>}
 
       {programs.length === 0 ? (
         <p className="text-sm text-subtle">

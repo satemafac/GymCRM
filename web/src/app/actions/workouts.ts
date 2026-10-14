@@ -457,6 +457,9 @@ export async function assignWorkout(_prev: ActionState, formData: FormData): Pro
     .from('workout_templates')
     .select('id, name, tenant_id')
     .eq('id', templateId)
+    // A library workout only. A program's day or another client's copy is not something to hand
+    // out on its own — the form never offers one, and a crafted request must not either.
+    .eq('scope', 'library')
     .maybeSingle()
   if (!tpl || tpl.tenant_id !== ctx.active.tenant_id) return { error: 'Workout not found.' }
 

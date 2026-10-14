@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { BoltIcon } from '@heroicons/react/24/outline'
 import { getSessionContext } from '@/lib/auth-context'
@@ -20,6 +19,10 @@ import { hasProgrammingAccess } from '@/lib/client-type'
 import { AssignmentList } from '@/components/workouts/assignment-list'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { FormVideoReview } from '@/components/workouts/form-video-review'
+import { TrainingTabs } from '@/components/workouts/training-tabs'
+import { WorkoutCalendar } from '@/components/workouts/workout-calendar'
+import { ProgramBanner } from '@/components/workouts/program-banner'
+import { getClientCalendar, getClientPrograms } from '@/lib/client-calendar-data'
 
 // Today's calendar date in a given zone, as YYYY-MM-DD. Computed on the server so the
 // date input's default cannot disagree between render and hydration.
@@ -41,8 +44,9 @@ export default async function WorkoutsPage() {
 
   if (!ctx.isCoach) {
     const today = await tenantToday(supabase, tenantId)
-    const [assignments, balance, consistency] = await Promise.all([
-      getAssignments(supabase, tenantId, { clientId: ctx.profileId }),
+    const [calendar, programs, balance, consistency] = await Promise.all([
+      getClientCalendar(supabase, tenantId, ctx.profileId, today),
+      getClientPrograms(supabase, tenantId, ctx.profileId),
       getMuscleBalance(supabase, {
         tenantId,
         clientId: ctx.profileId,
@@ -54,13 +58,18 @@ export default async function WorkoutsPage() {
     // they have no tab for. Checked AFTER the query on purpose: an in-person client who
     // bought a program off the storefront still has assignments (RLS lets those through on
     // program_id), and locking them out of what they paid for would be the wrong gate.
-    if (!ctx.hasProgramming && assignments.length === 0) redirect('/dashboard')
+    if (!ctx.hasProgramming && calendar.length === 0) redirect('/dashboard')
 
     return (
       <>
         <h1 className="text-2xl font-medium text-fg">Workouts</h1>
-        <div className="mt-6">
-          <AssignmentList assignments={assignments} showClient={false} />
+        <div className="mt-6 space-y-6">
+          <ProgramBanner programs={programs} today={today} />
+          <WorkoutCalendar
+            items={calendar}
+            today={today}
+            emptyMessage="No workouts yet — your trainer will assign them here."
+          />
         </div>
         {consistency.daysTrained > 0 && (
           <div className="mt-8 space-y-4">
@@ -80,7 +89,7 @@ export default async function WorkoutsPage() {
     getTemplates(supabase, tenantId),
     getExercises(supabase, tenantId),
     getClients(supabase, tenantId),
-    getAssignments(supabase, tenantId, { limit: 20 }),
+    getAssignments(supabase, tenantId, { limit: 20, excludePrograms: true }),
     getLocations(supabase, tenantId),
     getPendingFormVideos(supabase, tenantId),
   ])
@@ -97,23 +106,11 @@ export default async function WorkoutsPage() {
 
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-medium text-fg">Workouts</h1>
-        {/* The library lost its tab to this screen, so its way in lives here — beside the
-            thing it feeds. */}
-        {/* min-h-11 and the negative inset give this a real 44px target without adding
-            visible padding — it was a 20px-tall tap strip, which is a miss waiting to
-            happen next to a scrolling list. */}
-        <Link
-          href="/dashboard/library"
-          className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm text-accent transition-opacity hover:opacity-80 active:opacity-60"
-        >
-          Exercise library
-          {exercises.length > 0 && (
-            <span className="ml-1 tabular-nums text-muted">({exercises.length})</span>
-          )}
-        </Link>
-      </div>
+      {/* Workouts, the programs built from them and the library they come from, as one
+          Training area (O8: programs "under the workouts area"). The library's way in used to be
+          a lone link here; it is a tab now, beside Programs. */}
+      <TrainingTabs current="/dashboard/workouts" />
+      <h1 className="mt-4 text-2xl font-medium text-fg">Workouts</h1>
 
       {exercises.length === 0 && (
         <p className="mt-4 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted">

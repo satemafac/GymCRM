@@ -6,6 +6,7 @@
 // client the same way.
 
 import type { createClient } from '@/lib/supabase/server'
+import { hasProgrammingAccess, type ClientTypeValue } from '@/lib/client-type'
 
 type Db = Awaited<ReturnType<typeof createClient>>
 
@@ -15,6 +16,8 @@ export type RosterOption = {
   email: string | null
   /** A family member whose account a guardian runs. */
   isDependent: boolean
+  /** Sees workouts and programming — false only for an in-person client (lib/client-type.ts). */
+  canProgram: boolean
 }
 
 export async function getRosterOptions(db: Db, tenantId: string): Promise<RosterOption[]> {
@@ -29,17 +32,24 @@ export async function getRosterOptions(db: Db, tenantId: string): Promise<Roster
 
   const { data: profiles } = await db
     .from('profiles')
-    .select('id, full_name, email, managed_by')
+    .select('id, full_name, email, managed_by, client_type')
     .in('id', ids)
 
   return (
-    (profiles ?? []) as { id: string; full_name: string | null; email: string | null; managed_by: string | null }[]
+    (profiles ?? []) as {
+      id: string
+      full_name: string | null
+      email: string | null
+      managed_by: string | null
+      client_type: ClientTypeValue | null
+    }[]
   )
     .map((p) => ({
       id: p.id,
       name: p.full_name?.trim() || p.email || 'Client',
       email: p.email,
       isDependent: !!p.managed_by,
+      canProgram: hasProgrammingAccess(p.client_type),
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }

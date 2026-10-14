@@ -82,9 +82,11 @@ pnpm verify:categories  # one category list (in step with his v2 library) + the 
 pnpm verify:nav         # where everything lives: phone bar ≤6 and pinned, grouped sidebar, every link has a page — pure
 pnpm verify:roster      # finding a client in the picker (accents, word order) — pure unit tests
 pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound client link, due-today badge
+pnpm verify:program-calendar # programs as weeks × days: copies at both steps, dates, in-person rule, stop, calendar grouping
+pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 ```
 
-All suites are expected green (**892 assertions across 43 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1005 assertions across 46 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -109,6 +111,15 @@ traced; `verify:branding` now asserts a tenant made by `create_tenant` has no ac
 Manage, O11). A new destination is one entry there with a group and a `phone` flag; it is not a
 layout edit, and `verify:nav` fails if its link has no page. A trainer destination that misses the
 phone bar needs another way in on a phone — Messages is the header icon, Tasks is a card on Today.
+
+**A workout_template has an owner now: `scope` is 'library', 'program' (with `program_id`) or
+'client'.** Programs (20261012000001) copy at both steps — a library workout put on a program day
+becomes the program's own copy, and putting a client on a program copies every day into their
+calendar — so neither the library nor the program can change a client's workouts afterwards.
+Anything that lists "the library" must filter `scope = 'library'` (`getTemplates` does), or a
+12-week program's copies flood it. And `workout_assignments.program_id` still means BOUGHT — the
+in-person gate reads it that way — while `client_program_id` is the link to the program a client
+is on, bought or assigned. Do not merge the two.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most
@@ -165,10 +176,30 @@ in the same file (`</strong> in every`) kept its space, so the source cannot tel
 will break. Use `{' '}` at the wrap point, and check the rendered text — not the source — whenever
 copy interpolates a value.
 
+**A refused server action still resets the form.** React 19 resets a `<form action>` once its
+action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed
+whenever the server says no. On 2026-10-14 a program link already in use wiped the price,
+description and checklist typed above it. `required`/`pattern` cover what the browser can check
+(the workout builder leans on that); anything only the server can refuse — a unique link, a list
+limit — needs controlled fields, as in `program-sale.tsx`. Suspect it in any form whose action
+can return `{ error }`.
+
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it
 only passed on a fresh database. It now clears that window at both ends. A suite that passes only
 once is a suite that quietly stops being run.
+
+**And it must clean up in a `finally`, by its stamp — not by the ids it happened to collect.** In
+one week three suites leaked: `verify:programs` left a "Shred Day 1" workout and a client
+assignment behind on EVERY run since August (and wiped every program in the seed workspace), and
+two new suites left rows when a run crashed or was broken on purpose — the rows a broken guard
+lets through are exactly the ones in no list. Leaks surface as phantom data in the next manual
+walk ("Later · 6 workouts" on a two-week program), so they cost more than disk.
+
+**Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
+`tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the
+real webhook provisioning (`lib/program-fulfill.ts`) that way. Clear `RESEND_API_KEY` in the script
+before the email module loads: `.env.local` carries a real key, and a suite must never mail anyone.
 
 **A suite you have never seen fail proves nothing — break the code once and watch it.** On
 2026-10-12 the Core/Stability merge suite passed with a fixture where the exercise with the

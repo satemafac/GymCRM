@@ -21,8 +21,6 @@ import { getStripe, isStripeConfigured } from '@/lib/stripe'
 export type ActionState = { error?: string } | undefined
 
 export async function buyProgram(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  if (!isStripeConfigured()) return { error: 'Payments are not set up yet.' }
-
   const programId = String(formData.get('programId') ?? '')
   if (!programId) return { error: 'Pick a program.' }
 
@@ -35,6 +33,13 @@ export async function buyProgram(_prev: ActionState, formData: FormData): Promis
     .eq('is_published', true)
     .maybeSingle()
   if (!program) return { error: 'That program is not available.' }
+  // Published is not enough: a calendar program emptied while on sale would take the money and
+  // deliver nothing (provisioning refuses it). A visitor cannot count its workouts, so ask.
+  const { data: buyable } = await supabase.rpc('program_buyable', { _program: program.id })
+  if (!buyable) return { error: 'That program is not available right now.' }
+  // After the program checks, so "is there anything to buy" is answered the same with or
+  // without Stripe — and can be exercised locally, where the keys are placeholders.
+  if (!isStripeConfigured()) return { error: 'Payments are not set up yet.' }
 
   const origin = await getOrigin()
   let url: string | null = null

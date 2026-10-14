@@ -18,7 +18,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 // A date-only string ("2026-07-19") parsed with `new Date()` is treated as UTC midnight,
 // which renders as the previous day west of Greenwich. Splitting the parts avoids that.
-function formatDay(day: string): string {
+export function formatDay(day: string): string {
   const [y, m, d] = day.split('-').map(Number)
   if (!y || !m || !d) return day
   return new Date(y, m - 1, d).toLocaleDateString(undefined, {
@@ -48,30 +48,57 @@ export function AssignmentList({
   return (
     <ul className="space-y-2">
       {assignments.map((a) => (
-        <li key={a.id}>
-          <Link
-            href={`/dashboard/workouts/${a.id}`}
-            className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-[transform,border-color] duration-150 ease-out hover:border-border-strong active:scale-[0.99]"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium text-fg">{a.title}</span>
-              <span className="block text-xs tabular-nums text-muted">
-                {a.scheduledOn ? formatDay(a.scheduledOn) : 'No date'}
-                {showClient && a.clientName ? ` · ${a.clientName}` : ''}
-                {a.itemCount ? ` · ${a.itemCount} ${a.itemCount === 1 ? 'exercise' : 'exercises'}` : ''}
-              </span>
-            </span>
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-                STATUS_TONE[a.status] ?? 'bg-elevated text-muted'
-              }`}
-            >
-              {STATUS_LABEL[a.status] ?? a.status}
-            </span>
-            <ChevronRightIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
-          </Link>
-        </li>
+        <AssignmentRowLink
+          key={a.id}
+          id={a.id}
+          title={a.title}
+          status={a.status}
+          detail={[
+            a.scheduledOn ? formatDay(a.scheduledOn) : 'No date',
+            showClient && a.clientName ? a.clientName : null,
+            a.itemCount ? `${a.itemCount} ${a.itemCount === 1 ? 'exercise' : 'exercises'}` : null,
+          ]}
+        />
       ))}
     </ul>
+  )
+}
+
+/**
+ * One workout as a row: its name, a line of detail, and where it stands. Shared by the
+ * recently-assigned list and the client calendar, so the two can never drift apart. `detail`
+ * parts are joined with " · ", and empty ones dropped, in the text a screen reader reads too.
+ */
+export function AssignmentRowLink({
+  id,
+  title,
+  status,
+  detail,
+}: {
+  id: string
+  title: string
+  status: string
+  detail: (string | null | false | undefined)[]
+}) {
+  return (
+    <li>
+      <Link
+        href={`/dashboard/workouts/${id}`}
+        className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-[transform,border-color] duration-150 ease-out hover:border-border-strong active:scale-[0.99]"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium text-fg">{title}</span>
+          <span className="block text-xs tabular-nums text-muted">{detail.filter(Boolean).join(' · ')}</span>
+        </span>
+        <span
+          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
+            STATUS_TONE[status] ?? 'bg-elevated text-muted'
+          }`}
+        >
+          {STATUS_LABEL[status] ?? status}
+        </span>
+        <ChevronRightIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
+      </Link>
+    </li>
   )
 }

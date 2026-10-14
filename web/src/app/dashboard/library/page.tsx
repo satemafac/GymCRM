@@ -5,6 +5,7 @@ import { getExercises } from '@/lib/coaching-data'
 import { ExerciseLibrary } from '@/components/library/exercise-library'
 import { SeedLibraryButton } from '@/components/library/seed-library-button'
 import { categoryOptions } from '@/lib/exercise-categories'
+import { TrainingTabs } from '@/components/workouts/training-tabs'
 
 
 export default async function LibraryPage({
@@ -27,6 +28,7 @@ export default async function LibraryPage({
 
   return (
     <>
+      <TrainingTabs current="/dashboard/library" />
       <h1 className="text-2xl font-medium text-fg">Exercise library</h1>
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">

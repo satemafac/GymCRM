@@ -33,6 +33,12 @@ export type PublicProgram = {
   currency: string
   tenantId: string
   tenantName: string
+  /** 'calendar': weeks × days, dated from the day they buy. 'fixed': an ordered list. */
+  kind: 'fixed' | 'calendar'
+  weeks: number
+  workoutCount: number
+  /** What a buyer gets, as a checklist (O8). */
+  benefits: string[]
 }
 
 /** Every program in the tenant, newest first, with its sales count. Staff only (RLS). */
@@ -42,6 +48,9 @@ export async function getPrograms(db: DB, tenantId: string): Promise<ProgramRow[
       .from('programs')
       .select('id, slug, title, summary, description, price_cents, currency, is_published, created_at')
       .eq('tenant_id', tenantId)
+      // The products sold before calendar programs (an ordered list of workouts). A calendar
+      // program is built and assigned in Workouts → Programs; selling one is the next step.
+      .eq('kind', 'fixed')
       .order('created_at', { ascending: false }),
     db.from('program_purchases').select('program_id').eq('tenant_id', tenantId),
     db.from('program_templates').select('program_id, template_id').eq('tenant_id', tenantId),
@@ -105,6 +114,10 @@ export async function getPublicProgram(
     currency: (row.currency as string) ?? 'usd',
     tenantId: row.tenant_id as string,
     tenantName: row.tenant_name as string,
+    kind: row.kind === 'calendar' ? 'calendar' : 'fixed',
+    weeks: Number(row.weeks ?? 1),
+    workoutCount: Number(row.workout_count ?? 0),
+    benefits: Array.isArray(row.benefits) ? (row.benefits as string[]) : [],
   }
 }
 
@@ -153,6 +166,8 @@ export type ProgramWorkout = {
   id: string
   title: string
   status: string
+  /** Dated for a calendar program; null for one worked through at the buyer's own pace. */
+  scheduledOn: string | null
 }
 
 export type PurchasedProgram = {
@@ -162,8 +177,10 @@ export type PurchasedProgram = {
   summary: string | null
   description: string | null
   purchasedAt: string
-  /** The workouts this purchase handed over, in the order they were assigned. */
+  /** The workouts this purchase handed over, in the order they were assigned (or dated). */
   workouts: ProgramWorkout[]
+  /** Set for a calendar program (O8): when the buyer started, and how many weeks it runs. */
+  calendar: { startOn: string; weeks: number } | null
 }
 
 /**
@@ -175,7 +192,7 @@ export type PurchasedProgram = {
  * from the people who paid.
  */
 export async function getPurchasedPrograms(db: DB, clientId: string): Promise<PurchasedProgram[]> {
-  const [{ data }, { data: assignments }] = await Promise.all([
+  const [{ data }, { data: assignments }, { data: enrolments }] = await Promise.all([
     db
       .from('program_purchases')
       .select('id, program_id, created_at, programs(title, summary, description)')
@@ -185,18 +202,38 @@ export async function getPurchasedPrograms(db: DB, clientId: string): Promise<Pu
     // guards every other assignment read.
     db
       .from('workout_assignments')
-      .select('id, title, status, program_id, created_at')
+      .select('id, title, status, program_id, client_program_id, scheduled_on, created_at')
       .eq('client_id', clientId)
       .not('program_id', 'is', null)
+      .order('scheduled_on', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true }),
+    // A calendar program bought is an enrolment carrying its purchase (20261012000001).
+    db
+      .from('client_programs')
+      .select('id, purchase_id, start_on, weeks')
+      .eq('client_id', clientId)
+      .not('purchase_id', 'is', null),
   ])
 
+  const enrolmentOf = new Map(
+    (enrolments ?? []).map((e) => [
+      e.purchase_id as string,
+      { id: e.id as string, startOn: e.start_on as string, weeks: e.weeks as number },
+    ]),
+  )
+  // Grouped by enrolment for a calendar program (buying the same one twice is two runs at it),
+  // by program for the ones sold before.
   const workoutsOf = new Map<string, ProgramWorkout[]>()
   for (const a of assignments ?? []) {
-    const pid = a.program_id as string
-    const list = workoutsOf.get(pid) ?? []
-    list.push({ id: a.id as string, title: a.title as string, status: a.status as string })
-    workoutsOf.set(pid, list)
+    const key = (a.client_program_id as string | null) ?? (a.program_id as string)
+    const list = workoutsOf.get(key) ?? []
+    list.push({
+      id: a.id as string,
+      title: a.title as string,
+      status: a.status as string,
+      scheduledOn: (a.scheduled_on as string | null) ?? null,
+    })
+    workoutsOf.set(key, list)
   }
 
   return (data ?? [])
@@ -206,6 +243,7 @@ export async function getPurchasedPrograms(db: DB, clientId: string): Promise<Pu
       }).programs
       if (!p?.title) return null
       const programId = (r.program_id as string | null) ?? null
+      const enrolment = enrolmentOf.get(r.id as string)
       return {
         purchaseId: r.id as string,
         programId,
@@ -213,7 +251,12 @@ export async function getPurchasedPrograms(db: DB, clientId: string): Promise<Pu
         summary: p.summary ?? null,
         description: p.description ?? null,
         purchasedAt: r.created_at as string,
-        workouts: programId ? (workoutsOf.get(programId) ?? []) : [],
+        workouts: enrolment
+          ? (workoutsOf.get(enrolment.id) ?? [])
+          : programId
+            ? (workoutsOf.get(programId) ?? [])
+            : [],
+        calendar: enrolment ? { startOn: enrolment.startOn, weeks: enrolment.weeks } : null,
       }
     })
     .filter((p): p is PurchasedProgram => p !== null)

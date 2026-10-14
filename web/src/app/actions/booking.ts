@@ -10,6 +10,7 @@ import {
   creditDeadlineSchema,
 } from '@/lib/validators'
 import { endOfDayIso } from '@/lib/utils'
+import { studioTimeToIso } from '@/lib/studio-time'
 import {
   notifyBookingRequest,
   notifyBookingDecision,
@@ -54,6 +55,11 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
     note: formData.get('note') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
+  // Typed as studio wall-clock time. new Date() here stored every session four hours early on
+  // Vercel, which runs in UTC (lib/studio-time.ts).
+  const startsAt = studioTimeToIso(parsed.data.startsAt)
+  const endsAt = studioTimeToIso(parsed.data.endsAt)
+  if (!startsAt || !endsAt) return { error: 'Pick a time.' }
 
   const supabase = await createClient()
   const { error } = await supabase.rpc('create_booking', {
@@ -64,8 +70,8 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
     // stop him being in two places at once, which no other path can catch now that there
     // is no approval step to eyeball the clash.
     _trainer: ctx.profileId,
-    _starts_at: new Date(parsed.data.startsAt).toISOString(),
-    _ends_at: new Date(parsed.data.endsAt).toISOString(),
+    _starts_at: startsAt,
+    _ends_at: endsAt,
     _note: parsed.data.note ?? null,
   })
   if (error) {
@@ -78,7 +84,7 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
   await notifyBookingCreated({
     tenantId: parsed.data.tenantId,
     clientId: parsed.data.clientId,
-    startsAt: new Date(parsed.data.startsAt).toISOString(),
+    startsAt,
   })
   revalidatePath('/dashboard')
   revalidatePath(`/dashboard/clients/${parsed.data.clientId}`)
@@ -100,6 +106,10 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
     note: formData.get('note') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
+  // The free-time form (a workspace with no availability set) types studio time too.
+  const startsAt = studioTimeToIso(parsed.data.startsAt)
+  const endsAt = studioTimeToIso(parsed.data.endsAt)
+  if (!startsAt || !endsAt) return { error: 'Pick a time.' }
 
   // Same target rule as requestBookings: self, or a dependent you manage. The RPC
   // re-checks with manages_client, so a forged clientId is rejected in the database.
@@ -111,8 +121,8 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
     _tenant: parsed.data.tenantId,
     _location: parsed.data.locationId ?? null,
     _trainer: parsed.data.trainerId ?? null,
-    _starts_at: new Date(parsed.data.startsAt).toISOString(),
-    _ends_at: new Date(parsed.data.endsAt).toISOString(),
+    _starts_at: startsAt,
+    _ends_at: endsAt,
     _note: parsed.data.note ?? null,
     _client: target,
   })
@@ -121,7 +131,7 @@ export async function requestBooking(_prev: ActionState, formData: FormData): Pr
   await notifyBookingRequest({
     tenantId: parsed.data.tenantId,
     clientId: target,
-    startsAts: [new Date(parsed.data.startsAt).toISOString()],
+    startsAts: [startsAt],
   })
   revalidatePath('/dashboard')
   return { ok: 'Session requested — your trainer will confirm it.' }
@@ -171,13 +181,20 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
   let firstError: string | undefined
   const requested: string[] = []
   for (const s of slots) {
-    const startsAt = new Date(s.startsAt).toISOString()
+    // Picker slots arrive as ISO instants and pass straight through; the same door as a typed
+    // time, so no action parses a time any other way.
+    const startsAt = studioTimeToIso(s.startsAt)
+    const endsAt = studioTimeToIso(s.endsAt)
+    if (!startsAt || !endsAt) {
+      firstError ??= 'Could not read one of the times.'
+      continue
+    }
     const { error } = await supabase.rpc('request_booking', {
       _tenant: ctx.active.tenant_id,
       _location: s.locationId ?? null,
       _trainer: s.trainerId ?? null,
       _starts_at: startsAt,
-      _ends_at: new Date(s.endsAt).toISOString(),
+      _ends_at: endsAt,
       _note: null,
       _client: target,
     })

@@ -1,0 +1,38 @@
+import { zonedTimeToUtc } from '@/lib/slots'
+import { STUDIO_TIME_ZONE } from '@/lib/utils'
+
+// The input half of what formatDateTime (lib/utils.ts) does for output.
+//
+// <input type="datetime-local"> hands back wall-clock time with no zone — "2026-10-20T18:00",
+// meaning six in the evening AT THE STUDIO. `new Date(value)` reads that in the RUNTIME's zone:
+// right on a Mac in Eastern time, and four hours early on Vercel, which runs in UTC — a 6:00 PM
+// session booked by the trainer was stored as 6:00 PM UTC and shown everywhere as 2:00 PM ET,
+// in the app, the client's email and their calendar feed. Local dev could never show it. Every
+// server action that reads a typed time goes through here; `verify:studio-time` runs under
+// TZ=UTC, the production condition, and fails if an action goes back to `new Date()`.
+
+const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/
+
+/**
+ * A typed time as the instant it means at the studio, as ISO UTC. A value that already
+ * carries its zone (`Z` or `±hh:mm`, e.g. a slot from the picker) is taken as it is. Anything
+ * unreadable is null, so a caller can say so rather than store "Invalid Date".
+ */
+export function studioTimeToIso(value: string, timeZone: string = STUDIO_TIME_ZONE): string | null {
+  const v = value.trim()
+  const m = WALL_CLOCK.exec(v)
+  if (m) {
+    const [y, mo, d, hh, mm] = m.slice(1, 6).map(Number)
+    if (hh > 23 || mm > 59) return null
+    // Date.UTC rolls an impossible day over ("02-31" becomes March 3); refuse it instead.
+    const day = new Date(Date.UTC(y, mo - 1, d))
+    if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null
+    const at = zonedTimeToUtc(y, mo, d, hh, mm, timeZone)
+    return Number.isNaN(at.getTime()) ? null : at.toISOString()
+  }
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(v)) {
+    const at = new Date(v)
+    return Number.isNaN(at.getTime()) ? null : at.toISOString()
+  }
+  return null
+}

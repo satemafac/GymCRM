@@ -10,6 +10,7 @@ import {
   availabilityBlockSchema,
   packageSchema,
 } from '@/lib/validators'
+import { studioTimeToIso } from '@/lib/studio-time'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -223,8 +224,12 @@ export async function createAvailabilityBlock(
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
 
-  const startsAt = new Date(parsed.data.startsAt)
-  const endsAt = new Date(parsed.data.endsAt)
+  // Studio wall-clock, like every typed time (lib/studio-time.ts).
+  const startIso = studioTimeToIso(parsed.data.startsAt)
+  const endIso = studioTimeToIso(parsed.data.endsAt)
+  if (!startIso || !endIso) return { error: 'Pick a time.' }
+  const startsAt = new Date(startIso)
+  const endsAt = new Date(endIso)
   if (endsAt <= startsAt) return { error: 'End must be after start.' }
 
   const supabase = await createClient()

@@ -84,9 +84,10 @@ pnpm verify:roster      # finding a client in the picker (accents, word order) �
 pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound client link, due-today badge
 pnpm verify:program-calendar # programs as weeks × days: copies at both steps, dates, in-person rule, stop, calendar grouping
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
+pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
 ```
 
-All suites are expected green (**1005 assertions across 46 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1023 assertions across 47 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -175,6 +176,16 @@ repo. The fifth (2026-09-26) followed a closing TAG, not an expression —
 in the same file (`</strong> in every`) kept its space, so the source cannot tell you which line
 will break. Use `{' '}` at the wrap point, and check the rendered text — not the source — whenever
 copy interpolates a value.
+
+**Read a typed time in the studio's zone — production runs in UTC.** `<input
+type="datetime-local">` gives wall-clock time with no zone, and `new Date(value)` on the server
+reads it in the RUNTIME's zone. From 2026-09-09 to 2026-10-14 every session the trainer booked
+was stored four hours early on production (five after the clocks go back) and shown, emailed and
+fed to calendars that way, while local dev, a Mac in Eastern time, kept getting it right. Output
+had been pinned to the studio zone for months (`formatDateTime`); input never was.
+`studioTimeToIso` (`lib/studio-time.ts`) is the only way an action reads a posted time, and
+`verify:studio-time` runs under `TZ=UTC` and fails if one reaches for `new Date()`. To see times
+as production does, run the dev server with `TZ=UTC`.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed

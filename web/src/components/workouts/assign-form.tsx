@@ -55,7 +55,7 @@ export function AssignForm({
                 {c.name}
               </option>
             ))}
-            {assignable.length === 0 && <option value="">No-one to assign to</option>}
+            {assignable.length === 0 && <option value="">No one to assign to</option>}
           </select>
         </div>
         <div>

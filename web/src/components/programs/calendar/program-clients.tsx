@@ -65,7 +65,7 @@ export function AssignProgram({
                 {c.name}
               </option>
             ))}
-            {assignable.length === 0 && <option value="">No-one to assign to</option>}
+            {assignable.length === 0 && <option value="">No one to assign to</option>}
           </select>
         </div>
         <div>
@@ -114,7 +114,7 @@ export function EnrolmentList({
   today: string
 }) {
   if (enrolments.length === 0) {
-    return <p className="text-sm text-muted">No-one is on this program yet.</p>
+    return <p className="text-sm text-muted">No one is on this program yet.</p>
   }
 
   return (

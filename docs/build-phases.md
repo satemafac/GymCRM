@@ -681,7 +681,7 @@ conversation from the inbox.
    `create_booking` path, one credit per session as now, stopping at an end date, a count, or
    when credits run out (his call, meeting §5.3) — and each occurrence still passes the
    double-book guard.
-   ✅ **Built 2026-10-14** (not yet deployed): "Repeat weekly" on "+ Book a client in", on Today
+   ✅ **Built 2026-10-14, deployed 2026-10-15** (`fffb52d`): "Repeat weekly" on "+ Book a client in", on Today
    and on each client's page. §5.3 is answered by offering all three ends, "when their credits
    run out" first (his own words); and since a booking takes its credit when it is made, every
    series also stops where the credits do. Weeks stay at the same wall-clock time across the
@@ -696,7 +696,11 @@ conversation from the inbox.
    booked had been stored four hours early on production since 2026-09-09 — the action read
    the typed time in Vercel's UTC. `studioTimeToIso`, `verify:studio-time`. Sessions booked
    before the fix need correcting in the database: [go-live-checklist 2.7](go-live-checklist.md).
-   Not yet seen: the client's own view of a weekly session (the "Weekly" mark on their list).
+   *Walked on production 2026-10-15* (Anu LifeStyle), without booking: the three endings and the
+   preview (10 credits: "10 sessions, Tuesdays at 6:00 PM: Tue, Oct 27 – Tue, Dec 29"), and a
+   client page's Sessions section. Not yet seen on production: a series booked and stopped —
+   it spends a real client's credits and emails them — and the client's own view of a weekly
+   session (the "Weekly" mark on their list).
 3. **Nutrition, tracking only (O7).** The design is the [Nutrition Tracking Proposal's Phase 1](https://claude.ai/artifact/Le8W5SWvCPjGZcDfow1TVj)
    (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
    meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals

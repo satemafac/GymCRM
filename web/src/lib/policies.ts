@@ -36,6 +36,14 @@ export function readPolicies(raw: unknown): TenantPolicies {
   }
 }
 
+// Whether a client cancelling at `nowMs` forfeits the credit. The same test cancel_booking
+// applies, which is what actually decides: timely only while now <= starts_at - window, so
+// exactly on the line is still in time, and a zero window is late only once the session has
+// started. Staff cancels are always timely and never ask this.
+export function isLateCancel(startsAtIso: string, nowMs: number, windowHours: number): boolean {
+  return nowMs > Date.parse(startsAtIso) - windowHours * 3_600_000
+}
+
 // The deadline a purchase made right now would carry. Package-level validity wins over the
 // tenant default, so a "12-month transformation" package can outlive the standard 90 days
 // without changing the policy for everyone.

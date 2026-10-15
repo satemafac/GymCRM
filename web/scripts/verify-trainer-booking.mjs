@@ -16,7 +16,19 @@
 //     because a human approved every request; removing approval removes that check
 //   - a trainer cannot book someone who isn't on their roster
 //   - cancelling a trainer-booked session returns the credit, same as any other
+//   - and a cancel tells the other side. Driven through lib/booking-cancel.ts — the body of the
+//     cancelBooking action — signed in as the real trainer and client: a trainer's cancel
+//     reaches the client (the guardian, for a family member) once; a client's reaches every
+//     ACTIVE staff member once each, and never the canceller. Each says whether the credit came
+//     back, which for a client's late cancel it did not, and none carries the reason typed.
+//
+// Runs under tsx with --conditions=react-server: lib/booking-cancel.ts reaches lib/push.ts,
+// which imports 'server-only'. The Resend and VAPID keys are cleared before that code loads,
+// so a run never emails or pushes to anyone.
 import { createClient } from '@supabase/supabase-js'
+
+process.env.RESEND_API_KEY = ''
+process.env.VAPID_PRIVATE_KEY = ''
 
 const URL = 'http://127.0.0.1:54321'
 const ANON =
@@ -43,6 +55,13 @@ const at = (dayOffset, hour) => {
 }
 const plusHour = (iso) => new Date(new Date(iso).getTime() + 3600_000).toISOString()
 
+// A late cancel needs a session INSIDE the cancellation window, so it cannot live 400 days out.
+// Its note is its stamp.
+const LATE_NOTE = 'verify:trainer-booking late cancel'
+// Typed as a cancel reason. It must never reach a notification: those land on lock screens.
+const REASON = 'Knee flared up again, sorry'
+const KID = 'Cancel Kid'
+
 async function run() {
   const client = mk(),
     trainer = mk()
@@ -51,6 +70,8 @@ async function run() {
     email: 'trainer@untapped.dev',
     password: 'devpassword123',
   })
+  const { cancelBookingAndNotify } = await import('../src/lib/booking-cancel')
+  const { formatDateTime } = await import('../src/lib/utils')
 
   const { data: t } = await admin
     .from('tenants')
@@ -70,6 +91,8 @@ async function run() {
     .eq('email', 'trainer@untapped.dev')
     .single()
   const trainerId = tp.id
+  const runStart = new Date().toISOString()
+  const stamp = Date.now()
 
   const balance = async () => {
     const { data } = await admin
@@ -103,170 +126,432 @@ async function run() {
 
   const book = (db, args) => db.rpc('create_booking', { _tenant: tenantId, ...args })
 
-  // Everything this suite books lives in a window 400+ days out, which nothing else touches.
-  // Clearing it at BOTH ends matters: run twice without a db:reset and the second run
-  // collided with its own leftovers on the happy path, so the suite only passed on a fresh
-  // database. A suite that only passes once is a suite that stops being run.
-  const clearWindow = async () => {
+  // Everything this suite books lives in a window 400+ days out, which nothing else touches,
+  // plus the one late session, stamped by its note. Clearing at BOTH ends matters: run twice
+  // without a db:reset and the second run collided with its own leftovers on the happy path,
+  // so the suite only passed on a fresh database. A suite that only passes once is a suite
+  // that stops being run. Notifications go first: deleting a booking only nulls their link.
+  const clearBookings = async () => {
+    const [{ data: far }, { data: late }] = await Promise.all([
+      admin
+        .from('bookings')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .gte('starts_at', at(-1, 0))
+        .lte('starts_at', at(10, 0)),
+      admin.from('bookings').select('id').eq('tenant_id', tenantId).eq('client_note', LATE_NOTE),
+    ])
+    const ids = [...(far ?? []), ...(late ?? [])].map((b) => b.id)
+    if (ids.length > 0) {
+      await admin.from('notifications').delete().in('booking_id', ids)
+      await admin.from('bookings').delete().in('id', ids)
+    }
+    // A cancel notice that lost its booking link would be in no list above.
     await admin
-      .from('bookings')
+      .from('notifications')
       .delete()
-      .eq('tenant_id', tenantId)
-      .gte('starts_at', at(-1, 0))
-      .lte('starts_at', at(10, 0))
+      .eq('type', 'booking_cancelled')
+      .is('booking_id', null)
+      .gte('created_at', runStart)
+      .in('recipient_id', [clientId, trainerId])
   }
-  await clearWindow()
+  // The people this suite makes, by stamp: every one has a tb- address, and the family member
+  // has her own name. Not by the ids collected along the way — a run that dies half-way still
+  // gets swept, by this run's finally or the next run's start.
+  const clearPeople = async () => {
+    const [{ data: tb }, { data: kids }] = await Promise.all([
+      admin.from('profiles').select('id').like('email', 'tb-%@untapped.dev'),
+      admin.from('profiles').select('id').eq('full_name', KID).eq('managed_by', clientId),
+    ])
+    const ids = [...(tb ?? []), ...(kids ?? [])].map((p) => p.id)
+    if (ids.length === 0) return
+    await admin.from('tenant_members').delete().in('user_id', ids)
+    await admin.from('profiles').delete().in('id', ids)
+  }
+  await clearBookings()
+  await clearPeople()
 
-  // ---- the gate -----------------------------------------------------------
-  await setBalance(5)
-  const s0 = at(0, 14)
-  const asClient = await book(client, {
-    _client: clientId,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s0,
-    _ends_at: plusHour(s0),
-    _note: null,
-  })
-  ok('client cannot call create_booking', !!asClient.error)
-  ok(
-    'client is refused for the right reason (not allowed)',
-    /not allowed/i.test(asClient.error?.message ?? ''),
-  )
-  ok('the refused call created no booking', (await balance()) === 5)
+  try {
+    // ---- the gate -----------------------------------------------------------
+    await setBalance(5)
+    const s0 = at(0, 14)
+    const asClient = await book(client, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s0,
+      _ends_at: plusHour(s0),
+      _note: null,
+    })
+    ok('client cannot call create_booking', !!asClient.error)
+    ok(
+      'client is refused for the right reason (not allowed)',
+      /not allowed/i.test(asClient.error?.message ?? ''),
+    )
+    ok('the refused call created no booking', (await balance()) === 5)
 
-  // ---- the happy path -----------------------------------------------------
-  const before = await balance()
-  const s1 = at(1, 14)
-  const made = await book(trainer, {
-    _client: clientId,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s1,
-    _ends_at: plusHour(s1),
-    _note: 'Upper body',
-  })
-  ok('trainer can book a client in', !made.error && !!made.data?.id)
-  ok('it lands confirmed — no approval step', made.data?.status === 'confirmed')
-  ok('the trainer note is stored', made.data?.client_note === 'Upper body')
-  ok('one credit came off in the same transaction', (await balance()) === before - 1)
+    // ---- the happy path -----------------------------------------------------
+    const before = await balance()
+    const s1 = at(1, 14)
+    const made = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s1,
+      _ends_at: plusHour(s1),
+      _note: 'Upper body',
+    })
+    ok('trainer can book a client in', !made.error && !!made.data?.id)
+    ok('it lands confirmed — no approval step', made.data?.status === 'confirmed')
+    ok('the trainer note is stored', made.data?.client_note === 'Upper body')
+    ok('one credit came off in the same transaction', (await balance()) === before - 1)
 
-  const { data: ledger } = await admin
-    .from('credit_ledger')
-    .select('type, amount, note')
-    .eq('booking_id', made.data.id)
-  ok('the ledger records it as a booking deduct', ledger?.[0]?.type === 'booking_deduct')
-  ok('the ledger says who booked it', /trainer/i.test(ledger?.[0]?.note ?? ''))
+    const { data: ledger } = await admin
+      .from('credit_ledger')
+      .select('type, amount, note')
+      .eq('booking_id', made.data.id)
+    ok('the ledger records it as a booking deduct', ledger?.[0]?.type === 'booking_deduct')
+    ok('the ledger says who booked it', /trainer/i.test(ledger?.[0]?.note ?? ''))
 
-  // ---- double-booking the client -----------------------------------------
-  const dupClient = await book(trainer, {
-    _client: clientId,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s1,
-    _ends_at: plusHour(s1),
-    _note: null,
-  })
-  ok('cannot double-book the client', !!dupClient.error)
+    // ---- double-booking the client -----------------------------------------
+    const dupClient = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s1,
+      _ends_at: plusHour(s1),
+      _note: null,
+    })
+    ok('cannot double-book the client', !!dupClient.error)
 
-  // ---- double-booking the TRAINER ----------------------------------------
-  // A second client at the same time is fine for the client-side guard and wrong in real
-  // life: one trainer, one body. request_booking never needed this because a human saw
-  // every request before confirming it.
-  const { data: other } = await admin
-    .from('profiles')
-    .insert({ email: `tb-other-${Date.now()}@untapped.dev`, full_name: 'Other Client' })
-    .select('id')
-    .single()
-  await admin
-    .from('tenant_members')
-    .insert({ tenant_id: tenantId, user_id: other.id, role: 'client', status: 'active' })
-  await setCredits(trainer, other.id, 3)
+    // ---- double-booking the TRAINER ----------------------------------------
+    // A second client at the same time is fine for the client-side guard and wrong in real
+    // life: one trainer, one body. request_booking never needed this because a human saw
+    // every request before confirming it.
+    const { data: other } = await admin
+      .from('profiles')
+      .insert({ email: `tb-other-${stamp}@untapped.dev`, full_name: 'Other Client' })
+      .select('id')
+      .single()
+    await admin
+      .from('tenant_members')
+      .insert({ tenant_id: tenantId, user_id: other.id, role: 'client', status: 'active' })
+    await setCredits(trainer, other.id, 3)
 
-  const dupTrainer = await book(trainer, {
-    _client: other.id,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s1,
-    _ends_at: plusHour(s1),
-    _note: null,
-  })
-  ok('cannot double-book the trainer', !!dupTrainer.error)
-  ok(
-    'the trainer clash is reported as the trainer’s, not the client’s',
-    /you already have a session/i.test(dupTrainer.error?.message ?? ''),
-  )
+    const dupTrainer = await book(trainer, {
+      _client: other.id,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s1,
+      _ends_at: plusHour(s1),
+      _note: null,
+    })
+    ok('cannot double-book the trainer', !!dupTrainer.error)
+    ok(
+      'the trainer clash is reported as the trainer’s, not the client’s',
+      /you already have a session/i.test(dupTrainer.error?.message ?? ''),
+    )
 
-  // A different hour for the same second client is fine — proves the guard is about the
-  // overlap and not about the trainer having any booking at all that day.
-  const s2 = at(1, 17)
-  const otherOk = await book(trainer, {
-    _client: other.id,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s2,
-    _ends_at: plusHour(s2),
-    _note: null,
-  })
-  ok('a non-overlapping session for another client is fine', !otherOk.error)
+    // A different hour for the same second client is fine — proves the guard is about the
+    // overlap and not about the trainer having any booking at all that day.
+    const s2 = at(1, 17)
+    const otherOk = await book(trainer, {
+      _client: other.id,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s2,
+      _ends_at: plusHour(s2),
+      _note: null,
+    })
+    ok('a non-overlapping session for another client is fine', !otherOk.error)
 
-  // ---- no credits ---------------------------------------------------------
-  await setBalance(0)
-  const s3 = at(2, 14)
-  const broke = await book(trainer, {
-    _client: clientId,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s3,
-    _ends_at: plusHour(s3),
-    _note: null,
-  })
-  ok('booking a client with no credits fails', !!broke.error)
-  ok('and it rolls back — balance stays 0', (await balance()) === 0)
-  const { count } = await admin
-    .from('bookings')
-    .select('id', { count: 'exact', head: true })
-    .eq('tenant_id', tenantId)
-    .eq('client_id', clientId)
-    .eq('starts_at', s3)
-  ok('and no orphan booking was left behind', count === 0)
+    // ---- no credits ---------------------------------------------------------
+    await setBalance(0)
+    const s3 = at(2, 14)
+    const broke = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s3,
+      _ends_at: plusHour(s3),
+      _note: null,
+    })
+    ok('booking a client with no credits fails', !!broke.error)
+    ok('and it rolls back — balance stays 0', (await balance()) === 0)
+    const { count } = await admin
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .eq('client_id', clientId)
+      .eq('starts_at', s3)
+    ok('and no orphan booking was left behind', count === 0)
 
-  // ---- someone else's client ---------------------------------------------
-  const { data: outsider } = await admin
-    .from('profiles')
-    .insert({ email: `tb-outsider-${Date.now()}@untapped.dev`, full_name: 'Outsider' })
-    .select('id')
-    .single()
-  const s4 = at(3, 14)
-  const notMine = await book(trainer, {
-    _client: outsider.id,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s4,
-    _ends_at: plusHour(s4),
-    _note: null,
-  })
-  ok('cannot book someone who is not on the roster', !!notMine.error)
+    // ---- someone else's client ---------------------------------------------
+    const { data: outsider } = await admin
+      .from('profiles')
+      .insert({ email: `tb-outsider-${stamp}@untapped.dev`, full_name: 'Outsider' })
+      .select('id')
+      .single()
+    const s4 = at(3, 14)
+    const notMine = await book(trainer, {
+      _client: outsider.id,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s4,
+      _ends_at: plusHour(s4),
+      _note: null,
+    })
+    ok('cannot book someone who is not on the roster', !!notMine.error)
 
-  // ---- cancelling gives it back ------------------------------------------
-  await setBalance(4)
-  const s5 = at(4, 14)
-  const keep = await book(trainer, {
-    _client: clientId,
-    _location: null,
-    _trainer: trainerId,
-    _starts_at: s5,
-    _ends_at: plusHour(s5),
-    _note: null,
-  })
-  const afterBook = await balance()
-  await trainer.rpc('cancel_booking', { _booking: keep.data.id, _reason: 'test' })
-  ok('cancelling a trainer-booked session returns the credit', (await balance()) === afterBook + 1)
+    // ---- cancelling gives it back ------------------------------------------
+    await setBalance(4)
+    const s5 = at(4, 14)
+    const keep = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s5,
+      _ends_at: plusHour(s5),
+      _note: null,
+    })
+    const afterBook = await balance()
+    await trainer.rpc('cancel_booking', { _booking: keep.data.id, _reason: 'test' })
+    ok('cancelling a trainer-booked session returns the credit', (await balance()) === afterBook + 1)
 
-  // ---- cleanup ------------------------------------------------------------
-  await clearWindow()
-  await admin.from('tenant_members').delete().eq('user_id', other.id)
-  await admin.from('profiles').delete().in('id', [other.id, outsider.id])
+    // ---- a cancel tells the other side -------------------------------------
+    // Through lib/booking-cancel.ts, the body of the cancelBooking action, signed in as the
+    // real trainer and client. cancel_booking itself only moves the credit: telling people is
+    // the action's job, which is why SQL that cancels in bulk sends one message of its own.
+    const whenText = (iso) => `${formatDateTime(iso)} ET`
+    const told = async (db, bookingId) => {
+      const { data } = await db
+        .from('notifications')
+        .select('recipient_id, type, title, body')
+        .eq('booking_id', bookingId)
+      return data ?? []
+    }
+    const recipients = (rows) => rows.map((n) => n.recipient_id).sort()
+
+    // A second active trainer, so "every staff member" cannot pass by telling only the first,
+    // and an inactive one, who must hear nothing.
+    const person = async (tag, fullName, status) => {
+      const { data: p } = await admin
+        .from('profiles')
+        .insert({ email: `tb-${tag}-${stamp}@untapped.dev`, full_name: fullName })
+        .select('id')
+        .single()
+      await admin
+        .from('tenant_members')
+        .insert({ tenant_id: tenantId, user_id: p.id, role: 'trainer', status })
+      return p.id
+    }
+    const staff2 = await person('staff', 'Second Trainer', 'active')
+    const formerStaff = await person('former', 'Former Trainer', 'inactive')
+    const { data: staffRows } = await admin
+      .from('tenant_members')
+      .select('user_id')
+      .eq('tenant_id', tenantId)
+      .eq('status', 'active')
+      .in('role', ['owner', 'trainer', 'admin'])
+    const staffIds = (staffRows ?? []).map((m) => m.user_id).sort()
+    ok(
+      'fixture: two active staff members and an inactive one',
+      staffIds.includes(trainerId) && staffIds.includes(staff2) && !staffIds.includes(formerStaff),
+    )
+    const { data: me } = await admin.from('profiles').select('full_name').eq('id', clientId).single()
+    const clientName = me.full_name
+
+    // The trainer cancels: the client is told, once, on their own bell.
+    await setBalance(5)
+    const sA = at(5, 14)
+    const byTrainer = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: sA,
+      _ends_at: plusHour(sA),
+      _note: null,
+    })
+    const aBefore = await balance()
+    const aRes = await cancelBookingAndNotify(trainer, byTrainer.data.id, REASON)
+    ok('a trainer cancel goes through the action body', !aRes.error)
+    ok(
+      'it reads back from the ledger that the credit came back',
+      aRes.creditReturned === true && (await balance()) === aBefore + 1,
+    )
+    const aAll = await told(admin, byTrainer.data.id)
+    ok(
+      'a trainer cancel creates exactly one notification, for the client',
+      aAll.length === 1 && aAll[0].recipient_id === clientId,
+    )
+    const [aSeen] = await told(client, byTrainer.data.id)
+    ok('the client sees it on their own bell', aSeen?.type === 'booking_cancelled')
+    ok('it says who cancelled', aSeen?.title === 'Your trainer cancelled your session')
+    ok(
+      'it says when, in studio time, and that the credit is back',
+      (aSeen?.body ?? '').startsWith(whenText(sA)) &&
+        /your credit has been restored$/.test(aSeen?.body ?? ''),
+    )
+    ok('the trainer is not told about his own cancel', (await told(trainer, byTrainer.data.id)).length === 0)
+
+    // The client cancels in time: every active staff member is told, once each.
+    const sB = at(6, 14)
+    const byClient = await book(trainer, {
+      _client: clientId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: sB,
+      _ends_at: plusHour(sB),
+      _note: null,
+    })
+    const bBefore = await balance()
+    const bRes = await cancelBookingAndNotify(client, byClient.data.id, REASON)
+    ok('a client cancel goes through the action body', !bRes.error)
+    ok(
+      'in time: the credit comes back, and the action reads that',
+      bRes.creditReturned === true && (await balance()) === bBefore + 1,
+    )
+    const bTo = recipients(await told(admin, byClient.data.id))
+    ok(
+      'a client cancel tells every active staff member, once each',
+      JSON.stringify(bTo) === JSON.stringify(staffIds),
+    )
+    ok('…the second trainer included', bTo.filter((id) => id === staff2).length === 1)
+    ok('…not the inactive one', !bTo.includes(formerStaff))
+    ok('…and not the client who cancelled', !bTo.includes(clientId))
+    const bSeen = await told(trainer, byClient.data.id)
+    ok(
+      'the trainer sees one on his own bell',
+      bSeen.length === 1 && bSeen[0].type === 'booking_cancelled',
+    )
+    ok('it names the client', bSeen[0]?.title === `${clientName} cancelled a session`)
+    ok(
+      'it says when, and that the credit came back',
+      (bSeen[0]?.body ?? '').startsWith(whenText(sB)) && /credit returned$/.test(bSeen[0]?.body ?? ''),
+    )
+    ok('the client is not told about their own cancel', (await told(client, byClient.data.id)).length === 0)
+
+    // The client cancels LATE, inside the cancellation window, so cancel_booking keeps the
+    // credit. The trainer must be told that. Built so a notifier that assumed every client
+    // cancel gives the credit back would say the wrong thing here, and fail.
+    const { data: tenantRow } = await admin
+      .from('tenants')
+      .select('policies')
+      .eq('id', tenantId)
+      .single()
+    const windowHours = Number(tenantRow.policies?.cancellation_window_hours ?? 24)
+    let lateStart = null
+    for (let h = 2; h < Math.min(windowHours, 22) && !lateStart; h++) {
+      const when = new Date(Date.now() + h * 3600_000)
+      when.setUTCMinutes(0, 0, 0)
+      const s = when.toISOString()
+      const { count: clash } = await admin
+        .from('bookings')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', tenantId)
+        .eq('client_id', clientId)
+        .in('status', ['requested', 'confirmed'])
+        .lt('starts_at', plusHour(s))
+        .gt('ends_at', s)
+      if (!clash) lateStart = s
+    }
+    ok(`fixture: a free hour inside the ${windowHours}h cancellation window`, !!lateStart)
+    let late = null
+    if (lateStart) {
+      // No trainer on it, so it cannot clash with his real diary.
+      late = await book(trainer, {
+        _client: clientId,
+        _location: null,
+        _trainer: null,
+        _starts_at: lateStart,
+        _ends_at: plusHour(lateStart),
+        _note: LATE_NOTE,
+      })
+      const cBefore = await balance()
+      const cRes = await cancelBookingAndNotify(client, late.data.id, REASON)
+      ok('a late client cancel goes through', !cRes.error)
+      ok(
+        'late: the credit stays forfeited, and the action reads that',
+        cRes.creditReturned === false && (await balance()) === cBefore,
+      )
+      const cSeen = await told(trainer, late.data.id)
+      ok(
+        'the trainer is told it was late and the credit was not returned',
+        cSeen.length === 1 && /late cancellation, credit not returned$/.test(cSeen[0]?.body ?? ''),
+      )
+    }
+
+    // A family member has no login: their guardian is told, about them by name. And when the
+    // guardian cancels for them, staff hear who cancelled whose session.
+    const { data: kid, error: kidErr } = await client.rpc('add_dependent', {
+      _tenant: tenantId,
+      _full_name: KID,
+    })
+    ok('fixture: the client adds a family member', !kidErr && !!kid)
+    await setCredits(trainer, kid, 3)
+    const sD = at(7, 14)
+    const kidByTrainer = await book(trainer, {
+      _client: kid,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: sD,
+      _ends_at: plusHour(sD),
+      _note: null,
+    })
+    await cancelBookingAndNotify(trainer, kidByTrainer.data.id, REASON)
+    const dAll = await told(admin, kidByTrainer.data.id)
+    ok(
+      "a trainer cancel of a family member's session tells the guardian, once",
+      dAll.length === 1 && dAll[0].recipient_id === clientId,
+    )
+    const [dSeen] = await told(client, kidByTrainer.data.id)
+    ok(
+      '…on the guardian’s own bell, by the family member’s name',
+      dSeen?.title === `Your trainer cancelled ${KID}'s session`,
+    )
+
+    const sE = at(8, 14)
+    const kidByGuardian = await book(trainer, {
+      _client: kid,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: sE,
+      _ends_at: plusHour(sE),
+      _note: null,
+    })
+    const eRes = await cancelBookingAndNotify(client, kidByGuardian.data.id, REASON)
+    ok('the guardian can cancel for them', !eRes.error)
+    ok(
+      "a guardian's cancel tells every active staff member, once each",
+      JSON.stringify(recipients(await told(admin, kidByGuardian.data.id))) === JSON.stringify(staffIds),
+    )
+    const [eSeen] = await told(trainer, kidByGuardian.data.id)
+    ok(
+      '…naming who cancelled, and whose session it was',
+      eSeen?.title === `${clientName} cancelled ${KID}'s session`,
+    )
+
+    // The reason stays on the booking, and off every notice: push puts these on lock screens.
+    const cancelled = [byTrainer, byClient, late, kidByTrainer, kidByGuardian].filter((r) => r?.data?.id).map((r) => r.data.id)
+    const { data: notices } = await admin
+      .from('notifications')
+      .select('title, body')
+      .in('booking_id', cancelled)
+    ok(
+      'no notification carries the cancel reason',
+      (notices ?? []).length > 0 &&
+        notices.every((n) => !`${n.title} ${n.body ?? ''}`.includes(REASON)),
+    )
+    const { data: kept } = await admin.from('bookings').select('cancel_reason').in('id', cancelled)
+    ok(
+      'the reason is kept on the booking, where it belongs',
+      (kept ?? []).length === cancelled.length && kept.every((r) => r.cancel_reason === REASON),
+    )
+  } finally {
+    // ---- cleanup, by stamp ----------------------------------------------------
+    await clearBookings()
+    await clearPeople()
+  }
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail === 0 ? 0 : 1)

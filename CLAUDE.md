@@ -65,10 +65,10 @@ pnpm verify:programs    # public storefront: published-only, replay-safe purchas
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 pnpm verify:refresh     # dashboard auto-refresh timing: active/idle/hidden/return — pure unit tests
 pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy numbers), append-only acceptances
-pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units
+pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
-pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards
+pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not
 pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
 pnpm verify:video       # YouTube link parsing, the embed allowlist + the iframe sandbox — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
@@ -87,7 +87,7 @@ pnpm verify:program-sale # selling one: storefront details, provisioning from th
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
 ```
 
-All suites are expected green (**1023 assertions across 47 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1059 assertions across 47 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders

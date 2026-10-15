@@ -7,6 +7,7 @@ import { getPurchasedPrograms } from '@/lib/program-data'
 import { tenantToday } from '@/lib/check-in-data'
 import { MyPrograms } from '@/components/programs/my-programs'
 import { finalizeSignup } from '@/lib/finalize-signup'
+import { isLateCancel, readPolicies } from '@/lib/policies'
 import { createClient } from '@/lib/supabase/server'
 import { daysUntil, formatDateTime, formatDay } from '@/lib/utils'
 import {
@@ -126,6 +127,7 @@ export default async function DashboardPage({
           userId={ctx.profileId}
           requestedClientId={client}
           checkout={checkout}
+          cancellationWindowHours={readPolicies(ctx.active.tenants?.policies).cancellationWindowHours}
         />
       )}
     </>
@@ -134,18 +136,43 @@ export default async function DashboardPage({
 
 // --- Client -----------------------------------------------------------------
 
+// What the client is told before cancelling. Inside the studio's cancellation window the credit
+// does not come back (cancel_booking decides; isLateCancel is the same test), so a late session
+// says so instead of promising it back.
+function cancelConfirm(startsAt: string, nowIso: string, windowHours: number) {
+  const nowMs = Date.parse(nowIso)
+  if (!isLateCancel(startsAt, nowMs, windowHours)) {
+    return {
+      title: 'Cancel this session?',
+      message: 'Your credit goes back to your balance and the time reopens.',
+      confirmLabel: 'Cancel session',
+    }
+  }
+  const when =
+    Date.parse(startsAt) <= nowMs
+      ? 'It has already started'
+      : `It is less than ${windowHours} hour${windowHours === 1 ? '' : 's'} away`
+  return {
+    title: 'Cancel this session?',
+    message: `${when}, so this is a late cancellation: the credit will not come back. The time still reopens.`,
+    confirmLabel: 'Cancel anyway',
+  }
+}
+
 async function ClientView({
   supabase,
   tenantId,
   userId,
   requestedClientId,
   checkout,
+  cancellationWindowHours,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>
   tenantId: string
   userId: string
   requestedClientId?: string
   checkout?: string
+  cancellationWindowHours: number
 }) {
   // A guardian can act as themselves or any dependent they manage. Only ids in this
   // list are honoured, so a hand-typed ?client= can't reach someone else's schedule.
@@ -184,6 +211,9 @@ async function ClientView({
   // One reading, used four times below. Zero or negative means the deadline has passed and
   // tonight's sweep has not run yet.
   const expiryDays = expiresAt ? daysUntil(expiresAt) : 0
+  // One clock reading for every Cancel dialog below. A late cancel keeps the credit, so its
+  // dialog must not promise it back.
+  const nowIso = new Date().toISOString()
 
   return (
     <>
@@ -362,11 +392,7 @@ async function ClientView({
                   bookingId={b.id}
                   label="Cancel"
                   tone="danger"
-                  confirm={{
-                    title: 'Cancel this session?',
-                    message: 'Your credit goes back to your balance and the time reopens.',
-                    confirmLabel: 'Cancel session',
-                  }}
+                  confirm={cancelConfirm(b.starts_at, nowIso, cancellationWindowHours)}
                 />
               </li>
             ))}

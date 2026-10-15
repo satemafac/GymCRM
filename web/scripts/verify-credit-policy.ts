@@ -9,6 +9,7 @@ import {
   DEFAULT_CANCELLATION_WINDOW_HOURS,
   DEFAULT_CREDIT_VALIDITY_DAYS,
   creditDeadlineFrom,
+  isLateCancel,
   readPolicies,
 } from '../src/lib/policies'
 import { daysUntil, endOfDayIso, formatDay } from '../src/lib/utils'
@@ -90,6 +91,19 @@ ok('a summer date also reads back correctly', formatDay(jul) === 'Jul 15')
 // The client-facing countdown.
 ok('daysUntil rounds up, so a partial day still counts', daysUntil(nov, Date.parse('2026-11-18T23:00:00Z')) === 2)
 ok('a passed deadline is negative', daysUntil('2026-01-01T00:00:00Z', Date.parse('2026-08-22T00:00:00Z')) < 0)
+
+// --- when a client's cancel is late -----------------------------------------------------
+// The client's Cancel dialog reads this to warn before the credit is lost; cancel_booking is
+// what decides, with `now() <= starts_at - window` meaning in time. Each case below is one a
+// plausible wrong rule gets wrong: ignoring the window, or `>=` on the line.
+const start = '2026-11-20T23:00:00.000Z'
+const hoursBefore = (h: number) => Date.parse(start) - h * 3_600_000
+ok('25 hours out, with a 24h window: in time', !isLateCancel(start, hoursBefore(25), 24))
+ok('23 hours out, with a 24h window: late', isLateCancel(start, hoursBefore(23), 24))
+ok('exactly on the line is still in time, as in cancel_booking', !isLateCancel(start, hoursBefore(24), 24))
+ok('a longer window makes the same distance late', isLateCancel(start, hoursBefore(30), 48))
+ok('a zero window: a minute before the start is in time', !isLateCancel(start, hoursBefore(1 / 60), 0))
+ok('a zero window: once it has started, it is late', isLateCancel(start, hoursBefore(-1 / 60), 0))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

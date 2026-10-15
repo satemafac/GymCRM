@@ -263,6 +263,97 @@ export async function notifyBookingDecision(params: {
   }
 }
 
+// One session was cancelled. Tell the other side, in-app and push, and say whether the credit
+// came back, because that is the part either of them will go and check.
+//
+//   staff cancelled  -> the client, or the guardian of a family member
+//   client cancelled -> every active staff member, like a booking request
+//
+// "Staff" is the test cancel_booking applies (an active owner, trainer or admin of the tenant),
+// so the two agree about whose cancel it was. Nobody is told about their own cancel. The reason
+// is never sent: this lands on lock screens, and the time and who cancelled are enough.
+export async function notifyBookingCancelled(params: {
+  tenantId: string
+  bookingId: string
+  clientId: string
+  startsAt: string
+  /** bookings.cancelled_by — the profile that cancelled. */
+  cancelledBy: string | null
+  /** What cancel_booking wrote to the ledger; null when that could not be read. */
+  creditReturned: boolean | null
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const people = await staff(admin, params.tenantId)
+    const whenText = formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET'
+    const byStaff = !!params.cancelledBy && people.some((p) => p.id === params.cancelledBy)
+
+    if (byStaff) {
+      const [{ data: client }, target] = await Promise.all([
+        admin
+          .from('profiles')
+          .select('full_name, auth_user_id, managed_by')
+          .eq('id', params.clientId)
+          .maybeSingle(),
+        notifyTarget(admin, params.clientId),
+      ])
+      if (target === params.cancelledBy) return
+      // A family member has no login, so their guardian is told — about them, by name.
+      const forName =
+        !client?.auth_user_id && client?.managed_by ? client.full_name || 'your family member' : null
+      const credit =
+        params.creditReturned === null
+          ? ''
+          : params.creditReturned
+            ? ' — your credit has been restored'
+            : ' — the credit was not returned'
+      await pushInApp(admin, [
+        {
+          tenant_id: params.tenantId,
+          recipient_id: target,
+          type: 'booking_cancelled',
+          booking_id: params.bookingId,
+          title: forName
+            ? `Your trainer cancelled ${forName}'s session`
+            : 'Your trainer cancelled your session',
+          body: whenText + credit,
+        },
+      ])
+      return
+    }
+
+    if (people.length === 0) return
+    // A guardian cancelling for a family member is named, along with whose session it was.
+    const [clientName, actorName] = await Promise.all([
+      clientDisplayName(admin, params.clientId),
+      params.cancelledBy && params.cancelledBy !== params.clientId
+        ? clientDisplayName(admin, params.cancelledBy)
+        : Promise.resolve(null),
+    ])
+    const credit =
+      params.creditReturned === null
+        ? ''
+        : params.creditReturned
+          ? ' — credit returned'
+          : ' — late cancellation, credit not returned'
+    await pushInApp(
+      admin,
+      people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'booking_cancelled',
+        booking_id: params.bookingId,
+        title: actorName
+          ? `${actorName} cancelled ${clientName}'s session`
+          : `${clientName} cancelled a session`,
+        body: whenText + credit,
+      })),
+    )
+  } catch {
+    // Best-effort, like every notification here: the cancel itself is already committed.
+  }
+}
+
 // The trainer booked a client in. Same delivery shape as notifyBookingDecision — in-app
 // always, email when there is an inbox, guardian's inbox for a dependent — but different
 // words, because this is news rather than an answer. The client did not ask for this

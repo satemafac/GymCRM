@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
+import { cancelBookingAndNotify } from '@/lib/booking-cancel'
 import {
   bookingRequestSchema,
   createBookingSchema,
@@ -220,21 +221,16 @@ export async function requestBookings(_prev: ActionState, formData: FormData): P
   }
 }
 
-// Shared runner for the id-based booking transitions. The RPC enforces the real
-// authorization (staff role, or the owning client for cancels); this only needs a session.
-async function transition(
-  rpc: string,
-  formData: FormData,
-  ok: string,
-  extra: Record<string, unknown> = {},
-): Promise<ActionState> {
+// Shared runner for the staff's id-based booking transitions (complete, no-show). The RPC
+// enforces the real authorization; this only needs a session.
+async function transition(rpc: string, formData: FormData, ok: string): Promise<ActionState> {
   const ctx = await getSessionContext()
   if (!ctx?.user) return { error: 'You are not signed in.' }
   const bookingId = formData.get('bookingId')
   if (typeof bookingId !== 'string' || !bookingId) return { error: 'Missing booking.' }
 
   const supabase = await createClient()
-  const { error } = await supabase.rpc(rpc, { _booking: bookingId, ...extra })
+  const { error } = await supabase.rpc(rpc, { _booking: bookingId })
   if (error) return { error: friendly(error.message) }
 
   revalidatePath('/dashboard')
@@ -320,10 +316,32 @@ export async function declineBooking(_prev: ActionState, formData: FormData): Pr
   return { ok: 'Declined — credit restored, slot reopened.' }
 }
 
+// Cancel one session: a client their own (or a family member's), staff anyone's. Not the shared
+// transition(), because a cancel has someone on the other side to tell. The body lives in
+// lib/booking-cancel.ts, where verify:trainer-booking runs it as the real roles.
 export async function cancelBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  return transition('cancel_booking', formData, 'Session cancelled.', {
-    _reason: (formData.get('reason') as string) || null,
-  })
+  const ctx = await getSessionContext()
+  if (!ctx?.user) return { error: 'You are not signed in.' }
+  const bookingId = formData.get('bookingId')
+  if (typeof bookingId !== 'string' || !bookingId) return { error: 'Missing booking.' }
+
+  const supabase = await createClient()
+  const res = await cancelBookingAndNotify(
+    supabase,
+    bookingId,
+    (formData.get('reason') as string) || null,
+  )
+  if ('error' in res) return { error: friendly(res.error) }
+
+  revalidatePath('/dashboard')
+  const credit =
+    res.creditReturned === false
+      ? ' It was a late cancellation, so the credit was not returned.'
+      : res.creditReturned
+        ? ' The credit is back.'
+        : ''
+  const told = ctx.isCoach ? 'they have' : 'your trainer has'
+  return { ok: `Session cancelled — ${told} been told.${credit}` }
 }
 
 export async function markNoShow(_prev: ActionState, formData: FormData): Promise<ActionState> {

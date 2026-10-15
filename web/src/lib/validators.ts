@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { MUSCLES } from '@/lib/muscles'
+import { SERIES_ENDS, SERIES_MAX_WEEKS } from '@/lib/weekly-series'
 
 // Phone stored canonically as E.164 (+13015550142), the way weight is stored in kg — one
 // unambiguous form, formatted for display in the UI. Blank is allowed (phone is optional);
@@ -177,6 +178,29 @@ export const createBookingSchema = z.object({
   note: z.string().max(500).optional(),
 })
 
+// Booking a client in every week (O5). The first session is typed like any other — studio
+// wall-clock, "2026-10-27T18:00" — and the database works out every later week from that
+// date and time in the studio's zone, so 6 PM stays 6 PM when the clocks change.
+export const bookingSeriesSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    clientId: z.string().uuid({ message: 'Pick a client' }),
+    locationId: z.string().uuid().optional().nullable(),
+    startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/, 'Pick a time'),
+    minutes: z.coerce.number().int().min(15).max(240),
+    note: z.string().max(500).optional(),
+    ends: z.enum(SERIES_ENDS, { message: 'Pick how the weekly sessions end' }),
+    count: z.coerce.number().int().min(1, 'At least one session').max(SERIES_MAX_WEEKS, `At most ${SERIES_MAX_WEEKS} sessions`).optional(),
+    untilOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick an end date').optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.ends === 'count' && !v.count) ctx.addIssue({ code: 'custom', message: 'How many sessions?', path: ['count'] })
+    if (v.ends === 'date' && !v.untilOn) ctx.addIssue({ code: 'custom', message: 'Pick an end date', path: ['untilOn'] })
+    if (v.ends === 'date' && v.untilOn && v.untilOn < v.startsAt.slice(0, 10)) {
+      ctx.addIssue({ code: 'custom', message: 'The end date is before the first session', path: ['untilOn'] })
+    }
+  })
+
 // Editing an exercise's muscle map. Terrence asked to do this himself rather than send a
 // third review spreadsheet back (2026-09-07 ¶100-101). The vocabulary is checked here AND by
 // a check constraint on the table (20260810000001) — the constraint is the real guard; this
@@ -301,6 +325,7 @@ export type SignUpTrainerInput = z.infer<typeof signUpTrainerSchema>
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>
 export type UpdatePasswordInput = z.infer<typeof updatePasswordSchema>
 export type CreateBookingInput = z.infer<typeof createBookingSchema>
+export type BookingSeriesInput = z.infer<typeof bookingSeriesSchema>
 export type ExerciseMusclesInput = z.infer<typeof exerciseMusclesSchema>
 export type InviteInput = z.infer<typeof inviteSchema>
 export type BulkInviteInput = z.infer<typeof bulkInviteSchema>

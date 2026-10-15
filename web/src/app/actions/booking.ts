@@ -6,15 +6,19 @@ import { getSessionContext } from '@/lib/auth-context'
 import {
   bookingRequestSchema,
   createBookingSchema,
+  bookingSeriesSchema,
   adjustCreditsSchema,
   creditDeadlineSchema,
 } from '@/lib/validators'
-import { endOfDayIso } from '@/lib/utils'
-import { studioTimeToIso } from '@/lib/studio-time'
+import { endOfDayIso, STUDIO_TIME_ZONE } from '@/lib/utils'
+import { studioTimeToIso, studioDateOf } from '@/lib/studio-time'
+import { describeSlot, describeSpan, stopNote, type SeriesEnd, type SeriesStop } from '@/lib/weekly-series'
+import { formatProgramDate } from '@/lib/program-calendar'
 import {
   notifyBookingRequest,
   notifyBookingDecision,
   notifyBookingCreated,
+  notifySeriesStopped,
 } from '@/lib/notifications'
 
 export type ActionState = { error?: string; ok?: string } | undefined
@@ -89,6 +93,143 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
   revalidatePath('/dashboard')
   revalidatePath(`/dashboard/clients/${parsed.data.clientId}`)
   return { ok: 'Session booked — they have been told.' }
+}
+
+// One form, two outcomes: "+ Book a client in" books a single session, or — with "Repeat
+// weekly" ticked — a weekly series (O5). One action behind it, so the form shows one result.
+export async function bookClientIn(prev: ActionState, formData: FormData): Promise<ActionState> {
+  return formData.get('repeat') === 'weekly' ? createBookingSeries(prev, formData) : createBooking(prev, formData)
+}
+
+const SKIP_REASON: Record<string, string> = {
+  client: 'they already have a session then',
+  trainer: 'you already have a session then',
+  time_off: 'you blocked that time off',
+}
+
+// The trainer books a client into the same slot every week (O5). create_booking_series works
+// out every week on the studio's wall clock, books each one exactly as create_booking books a
+// session — credit taken now, no clash for either of them — and skips, rather than double
+// books, a week that clashes. The result says which weeks were skipped and why it stopped.
+export async function createBookingSeries(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!ctx.isCoach) return { error: 'Only trainers can book a client in.' }
+
+  const parsed = bookingSeriesSchema.safeParse({
+    tenantId: ctx.active.tenant_id,
+    clientId: formData.get('clientId'),
+    locationId: formData.get('locationId') || undefined,
+    startsAt: formData.get('startsAt'),
+    minutes: formData.get('minutes'),
+    note: formData.get('note') || undefined,
+    ends: formData.get('ends'),
+    count: formData.get('count') || undefined,
+    untilOn: formData.get('untilOn') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const v = parsed.data
+  // The first session as typed: a date and a wall-clock time. The database reads them in the
+  // studio's zone for every week, so this never goes through new Date().
+  const firstOn = v.startsAt.slice(0, 10)
+  const startsTime = v.startsAt.slice(11, 16)
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .rpc('create_booking_series', {
+      _tenant: v.tenantId,
+      _client: v.clientId,
+      _location: v.locationId ?? null,
+      _trainer: ctx.profileId,
+      _first_on: firstOn,
+      _starts_time: startsTime,
+      _minutes: v.minutes,
+      _time_zone: STUDIO_TIME_ZONE,
+      _ends: v.ends,
+      _count: v.ends === 'count' ? (v.count ?? null) : null,
+      _until_on: v.ends === 'date' ? (v.untilOn ?? null) : null,
+      _note: v.note ?? null,
+    })
+    .single()
+  if (error) {
+    if (/insufficient credits/i.test(error.message)) return { error: 'They have no session credits left — add some first.' }
+    if (/no week could be booked/i.test(error.message)) {
+      return { error: 'Every week clashed with another session or time off, so nothing was booked.' }
+    }
+    if (/first session has to be in the future/i.test(error.message)) return { error: 'The first session has to be in the future.' }
+    if (/^pick /i.test(error.message)) return { error: error.message.charAt(0).toUpperCase() + error.message.slice(1) + '.' }
+    return { error: friendly(error.message) }
+  }
+
+  const row = data as { series_id: string; booked: string[]; skipped: { at: string; why: string }[]; stopped_by: SeriesStop }
+  const booked = row.booked ?? []
+  const slot = describeSlot(firstOn, startsTime)
+  const span = describeSpan(booked.map((iso) => studioDateOf(iso)))
+
+  await notifyBookingCreated({
+    tenantId: v.tenantId,
+    clientId: v.clientId,
+    startsAt: booked[0],
+    series: { slot, count: booked.length, span },
+  })
+  revalidatePath('/dashboard')
+  revalidatePath(`/dashboard/clients/${v.clientId}`)
+
+  const n = booked.length
+  const skipped = (row.skipped ?? []).map(
+    (sk) => `${formatProgramDate(studioDateOf(sk.at))} (${SKIP_REASON[sk.why] ?? 'it clashed'})`,
+  )
+  const note = stopNote(v.ends as SeriesEnd, row.stopped_by, n, v.count)
+  return {
+    ok: [
+      `Booked ${n} weekly session${n === 1 ? '' : 's'}: ${slot}, ${span}. They have been told.`,
+      skipped.length ? `Skipped ${skipped.join('; ')}.` : null,
+      note,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  }
+}
+
+// Stop a weekly series: what has not happened yet is cancelled and its credits come back, the
+// way a trainer's cancel returns them (stop_booking_series goes through cancel_booking).
+export async function stopBookingSeries(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!ctx.isCoach) return { error: 'Only trainers can stop weekly sessions.' }
+  const seriesId = String(formData.get('seriesId') ?? '')
+  if (!seriesId) return { error: 'Missing weekly sessions.' }
+
+  const supabase = await createClient()
+  const { data: series } = await supabase
+    .from('booking_series')
+    .select('client_id, first_on, starts_time')
+    .eq('id', seriesId)
+    .eq('tenant_id', ctx.active.tenant_id)
+    .maybeSingle()
+  if (!series) return { error: 'Those weekly sessions no longer exist.' }
+
+  const { data, error } = await supabase.rpc('stop_booking_series', { _series: seriesId })
+  if (error) {
+    if (/already stopped/i.test(error.message)) return { error: 'Those weekly sessions are already stopped.' }
+    return { error: friendly(error.message) }
+  }
+  const n = (data as number | null) ?? 0
+
+  await notifySeriesStopped({
+    tenantId: ctx.active.tenant_id,
+    clientId: series.client_id as string,
+    slot: describeSlot(series.first_on as string, series.starts_time as string),
+    cancelled: n,
+  })
+  revalidatePath('/dashboard')
+  revalidatePath(`/dashboard/clients/${series.client_id}`)
+  return {
+    ok:
+      n > 0
+        ? `Stopped. ${n} upcoming session${n === 1 ? '' : 's'} cancelled and ${n === 1 ? 'its credit' : 'their credits'} returned.`
+        : 'Stopped. Nothing was left to cancel.',
+  }
 }
 
 // Client requests a session. request_booking() atomically holds one credit and

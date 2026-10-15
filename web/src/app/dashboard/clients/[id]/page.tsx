@@ -17,6 +17,14 @@ import { ProgramBanner } from '@/components/workouts/program-banner'
 import { getClientCalendar, getClientPrograms } from '@/lib/client-calendar-data'
 import { getCreditHistory } from '@/lib/credit-history'
 import { CreditHistory } from '@/components/booking/credit-history'
+import { getBookingSeries, getClientBalance, getLocations, getUpcomingConfirmed } from '@/lib/scheduling-data'
+import { WeeklySeriesList } from '@/components/booking/weekly-series'
+import { TrainerSessionList } from '@/components/booking/session-list'
+import { BookClientForm } from '@/components/booking/book-client-form'
+
+// The sessions a client page lists before "N more after these": a weekly series is a year of
+// rows at most, and its card already says where it ends.
+const SESSIONS_SHOWN = 6
 
 // One client, over time — the trainer's answer to "how is she actually doing?".
 //
@@ -41,8 +49,20 @@ export default async function ClientProgressPage({
   if (!profile) notFound()
 
   const today = await tenantToday(supabase, tenantId)
-  const [progress, checkIns, calendar, programs, avatarUrl, balance, consistency, creditHistory] =
-    await Promise.all([
+  const [
+    progress,
+    checkIns,
+    calendar,
+    programs,
+    avatarUrl,
+    balance,
+    consistency,
+    creditHistory,
+    series,
+    sessions,
+    credits,
+    locations,
+  ] = await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
     getClientCalendar(supabase, tenantId, id, today),
@@ -51,6 +71,10 @@ export default async function ClientProgressPage({
     getMuscleBalance(supabase, { tenantId, clientId: id, since: addDays(today, -29) }),
     getConsistency(supabase, { tenantId, clientId: id, today }),
     getCreditHistory(supabase, tenantId, id),
+    getBookingSeries(supabase, tenantId, id),
+    getUpcomingConfirmed(supabase, tenantId, { clientId: id }),
+    getClientBalance(supabase, tenantId, id),
+    getLocations(supabase, tenantId),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -98,6 +122,33 @@ export default async function ClientProgressPage({
             entries={creditHistory}
             summary="Credit history"
             emptyLabel="No credits bought, used or adjusted yet."
+          />
+        </div>
+      </section>
+
+      {/* Their sessions, all in one place: Today only shows the next two weeks of everyone's,
+          and a weekly series (O5) is managed as one thing here. Booking starts on this client. */}
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Sessions</h2>
+        <div className="space-y-3">
+          <WeeklySeriesList series={series} />
+          {sessions.length === 0 ? (
+            <p className="text-sm text-muted">Nothing booked.</p>
+          ) : (
+            <>
+              <TrainerSessionList rows={sessions.slice(0, SESSIONS_SHOWN)} showClient={false} />
+              {sessions.length > SESSIONS_SHOWN && (
+                <p className="text-xs text-subtle">
+                  {`${sessions.length - SESSIONS_SHOWN} more after these.`}
+                </p>
+              )}
+            </>
+          )}
+          <BookClientForm
+            clients={[{ id, name, balance: credits.balance }]}
+            locations={locations.filter((l) => l.is_active).map((l) => ({ id: l.id, name: l.name }))}
+            defaultClientId={id}
+            summary={`+ Book ${name.split(' ')[0]} in`}
           />
         </div>
       </section>

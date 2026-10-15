@@ -13,6 +13,8 @@ export type BookingRow = {
   location_id: string | null
   client_id: string
   trainer_id: string | null
+  /** Set when the session is one week of a weekly series (O5). */
+  series_id?: string | null
   clientName?: string | null
   locationName?: string | null
 }
@@ -25,6 +27,7 @@ export type ClientCredit = {
 }
 
 const ACTIVE = ['requested', 'confirmed']
+const BOOKING_COLUMNS = 'id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id, series_id'
 
 // Resolve display names for a set of client ids in one query (RLS lets staff and
 // tenant-mates read these profiles). Avoids fragile PostgREST FK-hint embeds.
@@ -198,7 +201,7 @@ export async function getClientBookings(
 ): Promise<{ upcoming: BookingRow[]; past: BookingRow[] }> {
   const { data } = await db
     .from('bookings')
-    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .select(BOOKING_COLUMNS)
     .eq('client_id', userId)
     .order('starts_at', { ascending: true })
   let rows = (data ?? []) as BookingRow[]
@@ -215,7 +218,7 @@ export async function getClientBookings(
 export async function getPendingRequests(db: DB, tenantId: string): Promise<BookingRow[]> {
   const { data } = await db
     .from('bookings')
-    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .select(BOOKING_COLUMNS)
     .eq('tenant_id', tenantId)
     .eq('status', 'requested')
     .order('starts_at', { ascending: true })
@@ -225,20 +228,85 @@ export async function getPendingRequests(db: DB, tenantId: string): Promise<Book
   return rows
 }
 
-// Trainer schedule: confirmed sessions from now forward.
-export async function getUpcomingConfirmed(db: DB, tenantId: string): Promise<BookingRow[]> {
+// Trainer schedule: confirmed sessions from now forward — up to `beforeIso` when given. Today
+// passes two weeks: with weekly series (O5) "everything from now on" is a year of rows.
+export async function getUpcomingConfirmed(
+  db: DB,
+  tenantId: string,
+  opts: { beforeIso?: string; clientId?: string } = {},
+): Promise<BookingRow[]> {
   const nowIso = new Date().toISOString()
-  const { data } = await db
+  let q = db
     .from('bookings')
-    .select('id, starts_at, ends_at, status, client_note, location_id, client_id, trainer_id')
+    .select(BOOKING_COLUMNS)
     .eq('tenant_id', tenantId)
     .eq('status', 'confirmed')
     .gte('ends_at', nowIso)
-    .order('starts_at', { ascending: true })
+  if (opts.beforeIso) q = q.lt('starts_at', opts.beforeIso)
+  if (opts.clientId) q = q.eq('client_id', opts.clientId)
+  const { data } = await q.order('starts_at', { ascending: true })
   let rows = (data ?? []) as BookingRow[]
   rows = await attachClientNames(db, rows)
   rows = await attachLocationNames(db, rows)
   return rows
+}
+
+/** How many confirmed sessions start at or after `fromIso` — what Today's window leaves out. */
+export async function countConfirmedFrom(db: DB, tenantId: string, fromIso: string): Promise<number> {
+  const { count } = await db
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('status', 'confirmed')
+    .gte('starts_at', fromIso)
+  return count ?? 0
+}
+
+export type SeriesRow = {
+  id: string
+  firstOn: string
+  startsTime: string
+  minutes: number
+  ends: 'credits' | 'count' | 'date'
+  count: number | null
+  untilOn: string | null
+  /** The sessions of this series still to come, soonest first. */
+  upcoming: { id: string; startsAt: string }[]
+}
+
+// A client's weekly series that still have sessions to come (O5). A stopped series, or one
+// whose last week has passed, has nothing left to manage, so it is not listed.
+export async function getBookingSeries(db: DB, tenantId: string, clientId: string): Promise<SeriesRow[]> {
+  const { data: series } = await db
+    .from('booking_series')
+    .select('id, first_on, starts_time, minutes, ends, count, until_on')
+    .eq('tenant_id', tenantId)
+    .eq('client_id', clientId)
+    .is('stopped_at', null)
+    .order('created_at', { ascending: true })
+  const ids = (series ?? []).map((r) => r.id as string)
+  if (ids.length === 0) return []
+  const { data: rows } = await db
+    .from('bookings')
+    .select('id, starts_at, series_id')
+    .in('series_id', ids)
+    .in('status', ACTIVE)
+    .gte('starts_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+  return (series ?? [])
+    .map((r) => ({
+      id: r.id as string,
+      firstOn: r.first_on as string,
+      startsTime: r.starts_time as string,
+      minutes: r.minutes as number,
+      ends: r.ends as SeriesRow['ends'],
+      count: (r.count as number | null) ?? null,
+      untilOn: (r.until_on as string | null) ?? null,
+      upcoming: (rows ?? [])
+        .filter((b) => b.series_id === r.id)
+        .map((b) => ({ id: b.id as string, startsAt: b.starts_at as string })),
+    }))
+    .filter((r) => r.upcoming.length > 0)
 }
 
 export type ClientRow = {

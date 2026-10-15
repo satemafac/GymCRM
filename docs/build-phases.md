@@ -681,6 +681,22 @@ conversation from the inbox.
    `create_booking` path, one credit per session as now, stopping at an end date, a count, or
    when credits run out (his call, meeting §5.3) — and each occurrence still passes the
    double-book guard.
+   ✅ **Built 2026-10-14** (not yet deployed): "Repeat weekly" on "+ Book a client in", on Today
+   and on each client's page. §5.3 is answered by offering all three ends, "when their credits
+   run out" first (his own words); and since a booking takes its credit when it is made, every
+   series also stops where the credits do. Weeks stay at the same wall-clock time across the
+   clock change; a week that clashes (their session, his, his time off) is skipped and named,
+   and a number-of-sessions series carries on to get its number. The form previews the weeks;
+   the client gets one notification and one email for the lot. A client's page now has a
+   Sessions section: the series with Stop (cancels what is to come, returns those credits, tells
+   the client), their sessions, and booking already set to them. Today shows the next two weeks
+   and says how many are booked beyond. 20261014000002, `verify:booking-series` (34, as the real
+   roles, crossing the November clock change; four mutations each turn it red).
+   *Found on the way and shipped first (2026-10-14, `baa734a`):* every session the trainer
+   booked had been stored four hours early on production since 2026-09-09 — the action read
+   the typed time in Vercel's UTC. `studioTimeToIso`, `verify:studio-time`. Sessions booked
+   before the fix need correcting in the database: [go-live-checklist 2.7](go-live-checklist.md).
+   Not yet seen: the client's own view of a weekly session (the "Weekly" mark on their list).
 3. **Nutrition, tracking only (O7).** The design is the [Nutrition Tracking Proposal's Phase 1](https://claude.ai/artifact/Le8W5SWvCPjGZcDfow1TVj)
    (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
    meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals

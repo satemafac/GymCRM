@@ -36,3 +36,8 @@ export function studioTimeToIso(value: string, timeZone: string = STUDIO_TIME_ZO
   }
   return null
 }
+
+/** The other way: an instant as the studio's calendar date, "2026-10-27" — not the runtime's. */
+export function studioDateOf(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
+}

@@ -58,6 +58,33 @@ as every other member. No impersonation, no platform back door — RLS remains t
 | 2.4 | **Stripe live keys into Vercel env** | Paired with 1.9. Claude cannot set secrets. |
 | 2.5 | **Remove demo/test data before real clients** | See §4 |
 | ~~2.6~~ | ~~**Terrence's own trainer login on production**~~ | ✅ **Done 2026-09-09.** He signed himself up and is testing: "I just created my account and will begin testing it over the next few days." Getting-started guide sent with it. Feedback now comes from him driving, not from us screen-sharing. |
+| 2.7 | **Correct the sessions booked before the time fix** — 🔴 before launch | From 2026-09-09 until `baa734a` went live (2026-10-14 16:46:58 UTC), every session a trainer booked in was stored four hours early (five after the clocks change) and the client was emailed that time. The fix does not move existing rows. Run the check below in the Supabase SQL editor, look at `was_typed`, then the update **once**; tell anyone affected. A row whose `was_typed` looks wrong was probably rebooked by hand to make it display right — fix that one by hand instead. |
+
+
+**2.7 — the check, then the correction** (production, `tgpubwahclxstfrivnux`):
+
+```sql
+-- 1. Sessions a trainer booked before the fix (read-only)
+select b.id, t.name as workspace, coalesce(p.full_name, p.email) as client, b.status,
+       to_char(b.starts_at at time zone 'America/New_York', 'Dy Mon DD HH12:MI AM') as app_shows,
+       to_char(b.starts_at at time zone 'UTC',              'Dy Mon DD HH12:MI AM') as was_typed
+from public.bookings b
+join public.credit_ledger l on l.booking_id = b.id
+ and l.type = 'booking_deduct' and l.note = 'Session booked by trainer'
+join public.tenants t  on t.id = b.tenant_id
+join public.profiles p on p.id = b.client_id
+where l.created_at < '2026-10-14 16:46:58+00'
+order by b.starts_at;
+
+-- 2. Put them at the time that was typed. ONCE: a second run moves them again.
+update public.bookings b
+set starts_at = (b.starts_at at time zone 'UTC') at time zone 'America/New_York',
+    ends_at   = (b.ends_at   at time zone 'UTC') at time zone 'America/New_York'
+from public.credit_ledger l
+where l.booking_id = b.id
+  and l.type = 'booking_deduct' and l.note = 'Session booked by trainer'
+  and l.created_at < '2026-10-14 16:46:58+00';
+```
 
 ## 2b. Shipped 2026-08-22 — verified locally, needs a prod pass
 

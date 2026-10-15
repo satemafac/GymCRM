@@ -147,25 +147,38 @@ export async function sendBookingCreatedEmail(opts: {
   whenText: string
   /** Set when the session belongs to a family member — the guardian gets the email. */
   forName?: string
+  /** A weekly series (O5): the slot, how many sessions, and from when to when. */
+  series?: { slotText: string; count: number; span: string }
 }): Promise<{ sent: boolean; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
   const whose = opts.forName ? `${opts.forName} has` : 'You have'
-  const subject = opts.forName
-    ? `${opts.forName} has a session booked`
-    : 'Your trainer booked you a session'
+  const s = opts.series
+  const subject = s
+    ? opts.forName
+      ? `${opts.forName} has weekly sessions booked`
+      : 'Your trainer booked your weekly sessions'
+    : opts.forName
+      ? `${opts.forName} has a session booked`
+      : 'Your trainer booked you a session'
+  const body = s
+    ? `<h2 style="margin:0 0 8px">Weekly sessions booked</h2>
+       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} every week:
+          <strong>${s.slotText}</strong>, ${s.count} session${s.count === 1 ? '' : 's'} (${s.span}).
+          ${whose} nothing to confirm — they are already in the diary.</p>
+       <p>${s.count} session credit${s.count === 1 ? ' has' : 's have'} been used. If a week doesn't
+          work, cancel just that one in the app.</p>`
+    : `<h2 style="margin:0 0 8px">Session booked</h2>
+       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} for
+          <strong>${opts.whenText}</strong>. ${whose} nothing to confirm — it is already in the diary.</p>
+       <p>One session credit has been used. If the time doesn't work, cancel in the app and
+          get in touch.</p>`
   const { error } = await resend.emails.send({
     from,
     to: opts.to,
     subject,
-    html: wrap(
-      `<h2 style="margin:0 0 8px">Session booked</h2>
-       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} for
-          <strong>${opts.whenText}</strong>. ${whose} nothing to confirm — it is already in the diary.</p>
-       <p>One session credit has been used. If the time doesn't work, cancel in the app and
-          get in touch.</p>
-       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
-    ),
+    html: wrap(`${body}
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`),
   })
   if (error) return { sent: false, reason: error.message }
   return { sent: true }

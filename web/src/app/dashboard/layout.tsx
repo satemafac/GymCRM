@@ -68,7 +68,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         messages: messageUnread,
         tasks: await dueTaskCount(supabase, ctx.active.tenant_id),
       })
-    : clientNav({ activity: unread, messages: messageUnread, hasProgramming: ctx.hasProgramming })
+    : clientNav({ activity: unread, messages: messageUnread, hasProgramming: ctx.hasProgramming, hasNutrition: ctx.hasNutrition })
 
   // His mark, if he has set one — this is the thing that makes it HIS app on a client's phone
   // rather than ours with his name typed in. Falls back to the name, which is what every

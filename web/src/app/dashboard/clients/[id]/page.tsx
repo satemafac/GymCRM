@@ -17,6 +17,22 @@ import { ProgramBanner } from '@/components/workouts/program-banner'
 import { getClientCalendar, getClientPrograms } from '@/lib/client-calendar-data'
 import { getCreditHistory } from '@/lib/credit-history'
 import { CreditHistory } from '@/components/booking/credit-history'
+import { getBookingSeries, getClientBalance, getLocations, getUpcomingConfirmed } from '@/lib/scheduling-data'
+import { WeeklySeriesList } from '@/components/booking/weekly-series'
+import { TrainerSessionList } from '@/components/booking/session-list'
+import { BookClientForm } from '@/components/booking/book-client-form'
+import { getFoodLog, getNutritionGoal, getNutritionWeek, lastLoggedOn } from '@/lib/nutrition-data'
+import { suggestTargets, sumEntries } from '@/lib/nutrition'
+import { hasNutritionAccess } from '@/lib/client-type'
+import { daysBetween } from '@/lib/program-calendar'
+import { GoalForm } from '@/components/nutrition/goal-form'
+import { DaySummary } from '@/components/nutrition/day-summary'
+import { FoodList } from '@/components/nutrition/food-list'
+import { WeekStrip } from '@/components/nutrition/week-strip'
+
+// The sessions a client page lists before "N more after these": a weekly series is a year of
+// rows at most, and its card already says where it ends.
+const SESSIONS_SHOWN = 6
 
 // One client, over time — the trainer's answer to "how is she actually doing?".
 //
@@ -41,8 +57,24 @@ export default async function ClientProgressPage({
   if (!profile) notFound()
 
   const today = await tenantToday(supabase, tenantId)
-  const [progress, checkIns, calendar, programs, avatarUrl, balance, consistency, creditHistory] =
-    await Promise.all([
+  const [
+    progress,
+    checkIns,
+    calendar,
+    programs,
+    avatarUrl,
+    balance,
+    consistency,
+    creditHistory,
+    series,
+    sessions,
+    credits,
+    locations,
+    goal,
+    foodToday,
+    foodWeek,
+    lastFood,
+  ] = await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
     getClientCalendar(supabase, tenantId, id, today),
@@ -51,6 +83,14 @@ export default async function ClientProgressPage({
     getMuscleBalance(supabase, { tenantId, clientId: id, since: addDays(today, -29) }),
     getConsistency(supabase, { tenantId, clientId: id, today }),
     getCreditHistory(supabase, tenantId, id),
+    getBookingSeries(supabase, tenantId, id),
+    getUpcomingConfirmed(supabase, tenantId, { clientId: id }),
+    getClientBalance(supabase, tenantId, id),
+    getLocations(supabase, tenantId),
+    getNutritionGoal(supabase, tenantId, id),
+    getFoodLog(supabase, tenantId, id, today),
+    getNutritionWeek(supabase, tenantId, id, today),
+    lastLoggedOn(supabase, tenantId, id),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -102,6 +142,33 @@ export default async function ClientProgressPage({
         </div>
       </section>
 
+      {/* Their sessions, all in one place: Today only shows the next two weeks of everyone's,
+          and a weekly series (O5) is managed as one thing here. Booking starts on this client. */}
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Sessions</h2>
+        <div className="space-y-3">
+          <WeeklySeriesList series={series} />
+          {sessions.length === 0 ? (
+            <p className="text-sm text-muted">Nothing booked.</p>
+          ) : (
+            <>
+              <TrainerSessionList rows={sessions.slice(0, SESSIONS_SHOWN)} showClient={false} />
+              {sessions.length > SESSIONS_SHOWN && (
+                <p className="text-xs text-subtle">
+                  {`${sessions.length - SESSIONS_SHOWN} more after these.`}
+                </p>
+              )}
+            </>
+          )}
+          <BookClientForm
+            clients={[{ id, name, balance: credits.balance }]}
+            locations={locations.filter((l) => l.is_active).map((l) => ({ id: l.id, name: l.name }))}
+            defaultClientId={id}
+            summary={`+ Book ${name.split(' ')[0]} in`}
+          />
+        </div>
+      </section>
+
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Training</h2>
         <div className="space-y-4">
@@ -113,6 +180,24 @@ export default async function ClientProgressPage({
             emptyMessage={`${name} hasn't logged any sets in the last 30 days.`}
           />
         </div>
+      </section>
+
+      {/* Nutrition (O7): his targets for them, and what they have logged against them. */}
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Nutrition</h2>
+        {hasNutritionAccess(profile.clientType) ? (
+          <div className="space-y-4">
+            <GoalForm clientId={id} current={goal} suggestion={suggestTargets(profile, today)} />
+            <p className="text-xs text-subtle">{loggedText(lastFood, today)}</p>
+            <DaySummary target={goal} eaten={sumEntries(foodToday)} noTargetText="No targets set yet. Today so far:" />
+            <FoodList entries={foodToday} editable={false} />
+            <WeekStrip week={foodWeek} target={goal} />
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            In-person clients don&rsquo;t track nutrition. Online and hybrid clients do.
+          </p>
+        )}
       </section>
 
       <section className="mt-8">
@@ -140,4 +225,13 @@ export default async function ClientProgressPage({
       </section>
     </>
   )
+}
+
+/** "Last logged today / yesterday / 4 days ago" — how a trainer spots who has stopped. */
+function loggedText(last: string | null, today: string): string {
+  if (!last) return 'They have not logged any food yet.'
+  const days = daysBetween(last, today)
+  if (days <= 0) return 'Last logged today.'
+  if (days === 1) return 'Last logged yesterday.'
+  return `Last logged ${days} days ago.`
 }

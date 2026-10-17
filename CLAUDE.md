@@ -85,9 +85,11 @@ pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound cli
 pnpm verify:program-calendar # programs as weeks × days: copies at both steps, dates, in-person rule, stop, calendar grouping
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
+pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
+pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 ```
 
-All suites are expected green (**1059 assertions across 47 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1134 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -121,6 +123,31 @@ Anything that lists "the library" must filter `scope = 'library'` (`getTemplates
 12-week program's copies flood it. And `workout_assignments.program_id` still means BOUGHT — the
 in-person gate reads it that way — while `client_program_id` is the link to the program a client
 is on, bought or assigned. Do not merge the two.
+
+**A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
+`bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and
+paid for the same way (a credit when it is booked), so nothing that reads bookings needs to know
+series exist. Weeks are worked out in SQL from the date and the wall-clock time in the studio's
+zone (`(date + time) at time zone`), never by adding 7 × 24 hours — a series crossing the clock
+change would land an hour out. Every kind of series also ends where the credits do, a clashing
+week is skipped rather than double-booked, a series that books nothing rolls back, and stopping
+goes through `cancel_booking` so each credit returns exactly as a trainer's cancel returns it.
+Today shows the next two weeks of the diary; each client's page shows all of theirs.
+
+**Nutrition is tracking only, and the log is the client's own (O7, 20261016000001).** Targets
+(`nutrition_goals`) are staff-written grams of protein, carbs and fat, and `calories` is a
+generated column (4/4/9), so the trainer's screen and the client's can never disagree. A
+`food_logs` row keeps the calories it was logged with — a label's number, not 4/4/9 — and is
+written and removed only by its client (`manages_client`), never by staff. Who tracks is
+`has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
+answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
+one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
+shared reference data, readable by anyone signed in and written only by migrations. Its 13,355 USDA
+rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
+FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
+(the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
+salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. The barcode
+scanner (Open Food Facts) is still to come and writes into the same log.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

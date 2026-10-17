@@ -9,7 +9,7 @@ import { MyPrograms } from '@/components/programs/my-programs'
 import { finalizeSignup } from '@/lib/finalize-signup'
 import { isLateCancel, readPolicies } from '@/lib/policies'
 import { createClient } from '@/lib/supabase/server'
-import { daysUntil, formatDateTime, formatDay } from '@/lib/utils'
+import { daysUntil, formatDay } from '@/lib/utils'
 import {
   getClientBalance,
   getClientBookings,
@@ -18,21 +18,24 @@ import {
   getPackages,
   getPendingRequests,
   getUpcomingConfirmed,
+  countConfirmedFrom,
   getManagedClients,
   getSubscriptions,
   getClients,
   getLocations,
-  type BookingRow,
 } from '@/lib/scheduling-data'
 import { isStripeConfigured } from '@/lib/stripe'
 import { signOut } from '@/app/actions/auth'
-import { approveBooking, cancelBooking, markNoShow, completeBooking } from '@/app/actions/booking'
+import { approveBooking, cancelBooking } from '@/app/actions/booking'
 import { CreateWorkspaceForm } from '@/components/create-workspace-form'
 import { RequestSessionForm } from '@/components/booking/request-session-form'
 import { SlotPicker } from '@/components/booking/slot-picker'
 import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
 import { BookClientForm } from '@/components/booking/book-client-form'
+import { SessionWhen, TrainerSessionList } from '@/components/booking/session-list'
+import { studioDateOf } from '@/lib/studio-time'
+import { formatProgramDate } from '@/lib/program-calendar'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
 import { dueTaskCount } from '@/lib/task-data'
@@ -58,15 +61,6 @@ function StatusBadge({ status }: { status: string }) {
       className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_TONE[status] ?? 'bg-elevated text-muted'}`}
     >
       {status.replace('_', ' ')}
-    </span>
-  )
-}
-
-function When({ row }: { row: BookingRow }) {
-  return (
-    <span className="text-sm text-fg">
-      {formatDateTime(row.starts_at)}
-      {row.locationName ? <span className="text-muted"> · {row.locationName}</span> : null}
     </span>
   )
 }
@@ -384,7 +378,7 @@ async function ClientView({
                 className="flex items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
               >
                 <div className="flex flex-col gap-1">
-                  <When row={b} />
+                  <SessionWhen row={b} />
                   <StatusBadge status={b.status} />
                 </div>
                 <TransitionButton
@@ -424,10 +418,14 @@ async function TrainerView({
   // One clock reading, taken here and handed to the radar, so "reminded 2d ago" is computed
   // from the same instant the rows were selected against — and never from the browser's.
   const nowIso = new Date().toISOString()
-  const [pending, confirmed, radar, clients, locations, formVideos, unreadMessages, dueTasks] =
+  // Today is the next two weeks of the diary. With weekly sessions (O5) "every confirmed session
+  // from now on" is a year of rows per client; the rest are on each client's page.
+  const windowEndIso = new Date(Date.parse(nowIso) + 14 * 86_400_000).toISOString()
+  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks] =
     await Promise.all([
       getPendingRequests(supabase, tenantId),
-      getUpcomingConfirmed(supabase, tenantId),
+      getUpcomingConfirmed(supabase, tenantId, { beforeIso: windowEndIso }),
+      countConfirmedFrom(supabase, tenantId, windowEndIso),
       getRenewalRadar(supabase, tenantId, nowIso),
       getClients(supabase, tenantId),
       getLocations(supabase, tenantId),
@@ -454,7 +452,7 @@ async function TrainerView({
               >
                 <div className="flex flex-col gap-1">
                   <span className="text-sm font-medium text-fg">{b.clientName ?? 'Client'}</span>
-                  <When row={b} />
+                  <SessionWhen row={b} />
                   {b.client_note && <span className="text-xs text-muted">“{b.client_note}”</span>}
                 </div>
                 <div className="flex items-center gap-2">
@@ -553,45 +551,16 @@ async function TrainerView({
             .map((l) => ({ id: l.id, name: l.name }))}
         />
         {confirmed.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No confirmed sessions yet.</p>
+          <p className="mt-2 text-sm text-muted">
+            {laterCount > 0 ? 'Nothing in the next two weeks.' : 'No confirmed sessions yet.'}
+          </p>
         ) : (
-          <ul className="mt-4 space-y-3">
-            {confirmed.map((b) => (
-              <li
-                key={b.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-3"
-              >
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-medium text-fg">{b.clientName ?? 'Client'}</span>
-                  <When row={b} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <TransitionButton action={completeBooking} bookingId={b.id} label="Complete" tone="primary" />
-                  <TransitionButton
-                    action={markNoShow}
-                    bookingId={b.id}
-                    label="No-show"
-                    tone="danger"
-                    confirm={{
-                      title: 'Mark as a no-show?',
-                      message: 'The client keeps the charge — the credit is not returned.',
-                      confirmLabel: 'Mark no-show',
-                    }}
-                  />
-                  <TransitionButton
-                    action={cancelBooking}
-                    bookingId={b.id}
-                    label="Cancel"
-                    confirm={{
-                      title: 'Cancel this session?',
-                      message: 'The credit returns to the client and the time reopens.',
-                      confirmLabel: 'Cancel session',
-                    }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <TrainerSessionList rows={confirmed} />
+        )}
+        {laterCount > 0 && (
+          <p className="mt-3 text-xs text-subtle">
+            {`${laterCount} more booked after ${formatProgramDate(studioDateOf(windowEndIso))}. Each client's page lists all of theirs.`}
+          </p>
         )}
       </section>
 

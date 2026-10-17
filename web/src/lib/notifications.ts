@@ -363,6 +363,8 @@ export async function notifyBookingCreated(params: {
   tenantId: string
   clientId: string
   startsAt: string
+  /** A weekly series (O5): one message for the lot, not one per week. */
+  series?: { slot: string; count: number; span: string }
 }): Promise<void> {
   try {
     const admin = createAdminClient()
@@ -387,6 +389,8 @@ export async function notifyBookingCreated(params: {
       forName = client.full_name || 'Your family member'
     }
     const whenText = formatDateTime(params.startsAt, DEFAULT_TZ) + ' ET'
+    const s = params.series
+    const sessions = s ? `${s.count} session${s.count === 1 ? '' : 's'}` : ''
 
     await Promise.all([
       pushInApp(admin, [
@@ -394,8 +398,14 @@ export async function notifyBookingCreated(params: {
           tenant_id: params.tenantId,
           recipient_id: await notifyTarget(admin, params.clientId),
           type: 'booking_created',
-          title: forName ? `${forName} has a session booked` : 'Your trainer booked you in',
-          body: whenText,
+          title: s
+            ? forName
+              ? `${forName} has weekly sessions booked`
+              : 'Your trainer booked your weekly sessions'
+            : forName
+              ? `${forName} has a session booked`
+              : 'Your trainer booked you in',
+          body: s ? `${s.slot} ET · ${sessions}, ${s.span}` : whenText,
         },
       ]),
       to
@@ -404,8 +414,44 @@ export async function notifyBookingCreated(params: {
             tenantName: tenant?.name ?? 'your studio',
             whenText,
             forName,
+            series: s ? { slotText: `${s.slot} ET`, count: s.count, span: s.span } : undefined,
           })
         : Promise.resolve(),
+    ])
+  } catch {
+    // ignore
+  }
+}
+
+// The trainer stopped a client's weekly sessions (O5). In-app and push only, like the rest of
+// the booking changes a client did not ask for — but it says how many sessions came off their
+// calendar, because that is what they will notice.
+export async function notifySeriesStopped(params: {
+  tenantId: string
+  clientId: string
+  slot: string
+  cancelled: number
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const { data: client } = await admin
+      .from('profiles')
+      .select('full_name, auth_user_id, managed_by')
+      .eq('id', params.clientId)
+      .maybeSingle()
+    const forName = !client?.auth_user_id && client?.managed_by ? client.full_name || 'Your family member' : null
+    const n = params.cancelled
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: await notifyTarget(admin, params.clientId),
+        type: 'booking_cancelled',
+        title: forName ? `${forName}'s weekly sessions were stopped` : 'Your weekly sessions were stopped',
+        body:
+          n > 0
+            ? `${params.slot} ET · ${n} upcoming session${n === 1 ? '' : 's'} cancelled, credit${n === 1 ? '' : 's'} returned`
+            : `${params.slot} ET`,
+      },
     ])
   } catch {
     // ignore

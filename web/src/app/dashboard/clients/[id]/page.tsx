@@ -21,6 +21,14 @@ import { getBookingSeries, getClientBalance, getLocations, getUpcomingConfirmed 
 import { WeeklySeriesList } from '@/components/booking/weekly-series'
 import { TrainerSessionList } from '@/components/booking/session-list'
 import { BookClientForm } from '@/components/booking/book-client-form'
+import { getFoodLog, getNutritionGoal, getNutritionWeek, lastLoggedOn } from '@/lib/nutrition-data'
+import { suggestTargets, sumEntries } from '@/lib/nutrition'
+import { hasNutritionAccess } from '@/lib/client-type'
+import { daysBetween } from '@/lib/program-calendar'
+import { GoalForm } from '@/components/nutrition/goal-form'
+import { DaySummary } from '@/components/nutrition/day-summary'
+import { FoodList } from '@/components/nutrition/food-list'
+import { WeekStrip } from '@/components/nutrition/week-strip'
 
 // The sessions a client page lists before "N more after these": a weekly series is a year of
 // rows at most, and its card already says where it ends.
@@ -62,6 +70,10 @@ export default async function ClientProgressPage({
     sessions,
     credits,
     locations,
+    goal,
+    foodToday,
+    foodWeek,
+    lastFood,
   ] = await Promise.all([
     getProgress(supabase, tenantId, id),
     getCheckIns(supabase, tenantId, { clientId: id, limit: 12 }),
@@ -75,6 +87,10 @@ export default async function ClientProgressPage({
     getUpcomingConfirmed(supabase, tenantId, { clientId: id }),
     getClientBalance(supabase, tenantId, id),
     getLocations(supabase, tenantId),
+    getNutritionGoal(supabase, tenantId, id),
+    getFoodLog(supabase, tenantId, id, today),
+    getNutritionWeek(supabase, tenantId, id, today),
+    lastLoggedOn(supabase, tenantId, id),
   ])
   const photoUrls = Object.fromEntries(
     await signPhotos(
@@ -166,6 +182,24 @@ export default async function ClientProgressPage({
         </div>
       </section>
 
+      {/* Nutrition (O7): his targets for them, and what they have logged against them. */}
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Nutrition</h2>
+        {hasNutritionAccess(profile.clientType) ? (
+          <div className="space-y-4">
+            <GoalForm clientId={id} current={goal} suggestion={suggestTargets(profile, today)} />
+            <p className="text-xs text-subtle">{loggedText(lastFood, today)}</p>
+            <DaySummary target={goal} eaten={sumEntries(foodToday)} noTargetText="No targets set yet. Today so far:" />
+            <FoodList entries={foodToday} editable={false} />
+            <WeekStrip week={foodWeek} target={goal} />
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            In-person clients don&rsquo;t track nutrition. Online and hybrid clients do.
+          </p>
+        )}
+      </section>
+
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Progress</h2>
         <ProgressView progress={progress} photoUrls={photoUrls} />
@@ -191,4 +225,13 @@ export default async function ClientProgressPage({
       </section>
     </>
   )
+}
+
+/** "Last logged today / yesterday / 4 days ago" — how a trainer spots who has stopped. */
+function loggedText(last: string | null, today: string): string {
+  if (!last) return 'They have not logged any food yet.'
+  const days = daysBetween(last, today)
+  if (days <= 0) return 'Last logged today.'
+  if (days === 1) return 'Last logged yesterday.'
+  return `Last logged ${days} days ago.`
 }

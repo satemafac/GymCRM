@@ -528,3 +528,31 @@ export const programSaleSchema = z.object({
     .array(z.string().trim().min(1).max(120, 'Keep each "what you get" line under 120 characters'))
     .max(10, 'Up to ten "what you get" lines'),
 })
+
+// Nutrition, tracking only (O7). An entry is what a client ate, with the numbers off the label
+// (or a food's, once search lands): calories as given, macros in grams to one decimal.
+const grams = (label: string) =>
+  z.coerce.number({ message: `${label} must be a number` }).min(0, `${label} cannot be negative`).max(1000, `${label} looks too high`)
+
+export const foodEntrySchema = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day'),
+  name: z.string().trim().min(1, 'What did you eat?').max(200),
+  amount: z.string().trim().max(60).optional(),
+  calories: z.coerce.number({ message: 'Calories must be a number' }).int('Calories are a whole number').min(0).max(10000, 'Calories look too high'),
+  protein: grams('Protein'),
+  carbs: grams('Carbs'),
+  fat: grams('Fat'),
+})
+
+// His targets for a client: grams of each; the calories follow (nutrition_goals.calories).
+const goalGrams = (label: string, max: number) =>
+  z.coerce.number({ message: `${label} must be a number` }).int(`${label} is a whole number of grams`).min(0).max(max, `${label} looks too high`)
+
+export const nutritionGoalSchema = z
+  .object({
+    clientId: z.string().uuid('Missing client'),
+    protein: goalGrams('Protein', 1000),
+    carbs: goalGrams('Carbs', 2000),
+    fat: goalGrams('Fat', 1000),
+  })
+  .refine((v) => v.protein + v.carbs + v.fat > 0, 'Set at least one target')

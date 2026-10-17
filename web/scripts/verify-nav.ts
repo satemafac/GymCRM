@@ -25,8 +25,8 @@ const ok = (label: string, cond: boolean) => {
 const keys = (items: NavItem[]) => items.map((i) => i.key).join(',')
 
 const trainer = trainerNav({ activity: 2, messages: 3, tasks: 4 })
-const client = clientNav({ activity: 0, messages: 1, hasProgramming: true })
-const inPerson = clientNav({ activity: 0, messages: 0, hasProgramming: false })
+const client = clientNav({ activity: 0, messages: 1, hasProgramming: true, hasNutrition: true })
+const inPerson = clientNav({ activity: 0, messages: 0, hasProgramming: false, hasNutrition: false })
 
 // ---- the phone bar -----------------------------------------------------------
 ok(`the trainer's phone bar holds at most ${PHONE_MAX}`, phoneItems(trainer).length <= PHONE_MAX)
@@ -36,6 +36,8 @@ ok(
 )
 ok(`a client's phone bar holds at most ${PHONE_MAX}`, phoneItems(client).length <= PHONE_MAX)
 ok('an in-person client has no Workouts anywhere', !inPerson.some((i) => i.key === 'workouts'))
+ok('a client who tracks has Nutrition on the phone bar, right after Workouts', keys(phoneItems(client)).startsWith('today,workouts,nutrition'))
+ok('and an in-person client does not — for now it follows Workouts', !inPerson.some((i) => i.key === 'nutrition'))
 
 // ---- the desktop sidebar (O11) -----------------------------------------------
 const groups = sidebarGroups(trainer)

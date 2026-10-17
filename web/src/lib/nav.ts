@@ -20,6 +20,7 @@ export type NavKey =
   | 'messages'
   | 'alerts'
   | 'workouts'
+  | 'nutrition'
   | 'schedule'
   | 'business'
 
@@ -99,15 +100,21 @@ export function clientNav({
   activity,
   messages,
   hasProgramming,
+  hasNutrition = false,
 }: {
   activity: number
   messages: number
   hasProgramming: boolean
+  /** Tracking what they eat (O7) — today the same clients as Workouts. */
+  hasNutrition?: boolean
 }): NavItem[] {
   return [
     { key: 'today', href: '/dashboard', label: 'Sessions', group: 'main', phone: true, exact: true },
     ...(hasProgramming
       ? [{ key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', group: 'main', phone: true } as NavItem]
+      : []),
+    ...(hasNutrition
+      ? [{ key: 'nutrition', href: '/dashboard/nutrition', label: 'Nutrition', group: 'main', phone: true } as NavItem]
       : []),
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins', group: 'main', phone: true },
     // A client has exactly one conversation, so this is a tab rather than something buried in

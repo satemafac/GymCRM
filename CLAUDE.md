@@ -86,9 +86,10 @@ pnpm verify:program-calendar # programs as weeks × days: copies at both steps, 
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
+pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster
 ```
 
-All suites are expected green (**1057 assertions across 48 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1088 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -132,6 +133,15 @@ change would land an hour out. Every kind of series also ends where the credits 
 week is skipped rather than double-booked, a series that books nothing rolls back, and stopping
 goes through `cancel_booking` so each credit returns exactly as a trainer's cancel returns it.
 Today shows the next two weeks of the diary; each client's page shows all of theirs.
+
+**Nutrition is tracking only, and the log is the client's own (O7, 20261016000001).** Targets
+(`nutrition_goals`) are staff-written grams of protein, carbs and fat, and `calories` is a
+generated column (4/4/9), so the trainer's screen and the client's can never disagree. A
+`food_logs` row keeps the calories it was logged with — a label's number, not 4/4/9 — and is
+written and removed only by its client (`manages_client`), never by staff. Who tracks is
+`has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
+answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
+one-line change. Food search and the barcode scanner are still to come and write into the same log.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

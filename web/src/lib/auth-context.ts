@@ -1,6 +1,6 @@
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import { hasProgrammingAccess, type ClientTypeValue } from '@/lib/client-type'
+import { hasNutritionAccess, hasProgrammingAccess, type ClientTypeValue } from '@/lib/client-type'
 
 export type Membership = {
   tenant_id: string
@@ -40,6 +40,8 @@ export type SessionContext = {
    * from Postgres, which is what makes the upgrade sellable rather than a hidden tab.
    */
   hasProgramming: boolean
+  /** Whether this CLIENT tracks nutrition (O7). Staff never do — they see it on each client. */
+  hasNutrition: boolean
 }
 
 // Current signed-in user plus their tenant memberships and active tenant.
@@ -89,5 +91,6 @@ export const getSessionContext = cache(async function getSessionContext(): Promi
     onboardedAt,
     clientType,
     hasProgramming: isCoach || hasProgrammingAccess(clientType),
+    hasNutrition: !isCoach && hasNutritionAccess(clientType),
   }
 })

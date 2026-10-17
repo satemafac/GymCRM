@@ -25,3 +25,12 @@ export const CLIENT_TYPE_OPTIONS: { value: ClientTypeValue; label: string }[] = 
 export function hasProgrammingAccess(clientType: ClientTypeValue | null | undefined): boolean {
   return clientType !== 'in_person'
 }
+
+/**
+ * Whether this client tracks nutrition (O7). The same as programming for now — every client but
+ * one marked in-person — until Terrence answers who it is for. Mirrors
+ * `public.has_nutrition_access`, which is the real gate.
+ */
+export function hasNutritionAccess(clientType: ClientTypeValue | null | undefined): boolean {
+  return hasProgrammingAccess(clientType)
+}

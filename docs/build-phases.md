@@ -705,6 +705,23 @@ conversation from the inbox.
    (USDA + Open Food Facts, barcode on the phone) **cut further on 2026-10-04**: no meal slots, no
    meal plans, no planner, no recipes. Coach sets per-client macro goals; the client's totals
    update as they log.
+   ✅ **Step 1 built 2026-10-17** (not yet deployed): the backbone, with no outside data. The
+   trainer sets each client's daily targets in grams on their page, starting from a suggestion
+   worked out from their intake (Mifflin–St Jeor maintenance; protein 2 g/kg, fat 25%, the rest
+   carbs), and sees their day, their week, adherence and when they last logged. The client gets a
+   Nutrition tab: calories and macros left today, what they ate, a quick add off a label,
+   one-tap recents, "copy yesterday", and the last seven days. Two defaults stand until he
+   answers: it follows the workouts rule (not in-person clients), and there is one set of
+   targets for every day (§5.4). 20261016000001, `verify:nutrition` (28, as the real roles; four
+   mutations each turn it red).
+   Walked locally as both roles: targets set from the suggestion and adjusted; food logged off a
+   label, from macros alone, from Recent and by copying yesterday; an entry removed; a refused
+   entry kept what was typed; going over said "over" in words. The walk fixed a suggestion
+   quoting maintenance (2,175) beside its own grams' 2,180, a day's "Logged …" following the
+   client to the next day, and calories without thousands separators.
+   *Next:* **step 2**, the USDA everyday foods (about 14,000, kept in the app so search is
+   instant — needs the FoodData Central download), and **step 3**, the barcode scanner with Open
+   Food Facts (needs a real phone to verify the camera).
 4. ✅ **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — *built and deployed
    2026-10-12, brought forward because O10 needed a place in the nav.* `lib/nav.ts` is one list per role,
    rendered as the phone bar (six, order unchanged) and as a Main/Manage sidebar under the business

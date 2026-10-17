@@ -8,6 +8,7 @@ import {
   BoltIcon,
   BuildingStorefrontIcon,
   CalendarDaysIcon,
+  ChartPieIcon,
   ChatBubbleLeftRightIcon,
   CheckCircleIcon,
   ClipboardDocumentListIcon,
@@ -20,6 +21,8 @@ import { resolveActive, type NavItem, type NavKey, type SidebarGroup } from '@/l
 const ICONS: Record<NavKey, typeof CalendarDaysIcon> = {
   today: CalendarDaysIcon,
   workouts: BoltIcon,
+  // Calories split into protein, carbs and fat — Heroicons has no fork or apple.
+  nutrition: ChartPieIcon,
   clients: UsersIcon,
   schedule: Cog6ToothIcon,
   checkins: ClipboardDocumentListIcon,

@@ -542,6 +542,9 @@ export const foodEntrySchema = z.object({
   protein: grams('Protein'),
   carbs: grams('Carbs'),
   fat: grams('Fat'),
+  // Typed in, or picked from the catalogue (step 2) — the id then says which food it was.
+  source: z.enum(['quick', 'usda', 'off']).default('quick'),
+  foodId: z.string().max(80).optional(),
 })
 
 // His targets for a client: grams of each; the calories follow (nutrition_goals.calories).

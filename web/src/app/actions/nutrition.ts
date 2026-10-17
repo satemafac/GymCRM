@@ -50,6 +50,8 @@ export async function logFood(_prev: ActionState, formData: FormData): Promise<A
     protein: formData.get('protein') || 0,
     carbs: formData.get('carbs') || 0,
     fat: formData.get('fat') || 0,
+    source: formData.get('source') || undefined,
+    foodId: formData.get('foodId') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
   const v = parsed.data
@@ -68,6 +70,8 @@ export async function logFood(_prev: ActionState, formData: FormData): Promise<A
     protein_g: v.protein,
     carbs_g: v.carbs,
     fat_g: v.fat,
+    source: v.source,
+    food_id: v.foodId ?? null,
   })
   if (error) return { error: refusal(error.message) }
 
@@ -90,7 +94,7 @@ export async function copyFoodDay(_prev: ActionState, formData: FormData): Promi
 
   const { data: rows } = await supabase
     .from('food_logs')
-    .select('name, amount, calories, protein_g, carbs_g, fat_g, source')
+    .select('name, amount, calories, protein_g, carbs_g, fat_g, source, food_id')
     .eq('tenant_id', ctx.active.tenant_id)
     .eq('client_id', ctx.profileId)
     .eq('eaten_on', from)

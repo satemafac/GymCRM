@@ -13,7 +13,7 @@
 // The test client's targets and client type are put back as they were found, in a `finally`.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { caloriesOf, remaining, suggestTargets, sumEntries, weekSummary, yearsBetween } from '../src/lib/nutrition'
+import { amountLabel, caloriesOf, forGrams, remaining, suggestTargets, sumEntries, weekSummary, yearsBetween } from '../src/lib/nutrition'
 
 config({ path: '.env.local' })
 
@@ -64,6 +64,12 @@ const week = [
 const w = weekSummary(week, target)
 ok('a week averages the days logged, not the empty ones as zeros', w.daysLogged === 2 && w.avgCalories === 1775)
 ok('and counts the days within 10% of calories and at 90% of protein', w.onCalories === 1 && w.onProtein === 1)
+
+// ---- logging from the catalogue (step 2) -----------------------------------------------------
+const banana = { calories: 89, protein: 1.09, carbs: 22.84, fat: 0.33 }
+const medium = forGrams(banana, 118)
+ok('a portion is worked out from the per-100 g numbers', medium.calories === 105 && medium.protein === 1.3 && medium.carbs === 27 && medium.fat === 0.4)
+ok('one portion reads as itself, more as "n ×", grams as grams', amountLabel(1, { label: '1 medium' }, 118) === '1 medium' && amountLabel(1.5, { label: '1 cup' }, 360) === '1.5 × 1 cup' && amountLabel(1, null, 150) === '150 g')
 
 // ---- the boundaries, as the real roles ------------------------------------------------------
 async function run() {
@@ -154,11 +160,32 @@ async function run() {
     const strayGoal = await trainer.from('nutrition_goals').insert({ tenant_id: tenantId, client_id: outsiderId, protein_g: 100, carbs_g: 100, fat_g: 50 })
     ok('nor can targets', /not on this roster/i.test(strayGoal.error?.message ?? ''))
 
+    // ---- the food catalogue (step 2) -----------------------------------------------------------
+    const { count: foods } = await admin.from('foods').select('id', { count: 'exact', head: true }).eq('source', 'usda')
+    ok('the USDA everyday foods are loaded', (foods ?? 0) > 13000)
+    const first = async (q: string) => ((await client.rpc('search_foods', { _q: q, _limit: 3 })).data ?? [])[0]?.name as string | undefined
+    ok('searching finds the food itself first — "banana" is "Banana, raw"', (await first('banana')) === 'Banana, raw')
+    ok('the way survey foods name fish still ranks first — "salmon" is "Fish, salmon…"', /^Fish, salmon/.test((await first('salmon')) ?? ''))
+    ok('plurals are let go — "eggs" finds an egg, not eggnog', /^Egg,/.test((await first('eggs')) ?? ''))
+    ok('a word typed second still decides — "white rice" is rice', /^Rice, white/.test((await first('white rice')) ?? ''))
+    const stranger = await mk().rpc('search_foods', { _q: 'banana', _limit: 3 })
+    ok('nobody signed out can search', !!stranger.error)
+    const scribble = await client.from('foods').insert({ id: `usda:test:${stamp}`, source: 'usda', name: `${tag} fake`, calories: 1 })
+    ok('nor can a client add to the catalogue', !!scribble.error)
+    const { data: pick } = await client.rpc('search_foods', { _q: 'banana', _limit: 1 })
+    const fromCatalogue = await client
+      .from('food_logs')
+      .insert(entry(clientId, { name: `${tag} banana`, source: 'usda', food_id: (pick ?? [])[0]?.id }))
+      .select('food_id, source')
+      .single()
+    ok('a food logged from search keeps which food it was', !fromCatalogue.error && fromCatalogue.data?.source === 'usda' && !!fromCatalogue.data?.food_id)
+
     // ---- removing ----------------------------------------------------------------------------
     const gone = await client.from('food_logs').delete().eq('id', logged.data?.id ?? '').select('id')
     ok('the client removes their own entry', (gone.data ?? []).length === 1)
   } finally {
     await admin.from('food_logs').delete().like('name', `${tag}%`)
+    await admin.from('foods').delete().like('id', 'usda:test:%')
     await admin.from('profiles').update({ client_type: typeBefore }).eq('id', clientId)
     if (goalBefore) {
       await admin

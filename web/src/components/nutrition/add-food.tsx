@@ -6,6 +6,7 @@ import { Input, Label, MiniSubmit } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { caloriesOf } from '@/lib/nutrition'
 import type { FoodEntry } from '@/lib/nutrition-data'
+import { FoodSearch } from '@/components/nutrition/food-search'
 
 /**
  * Logging food (O7): one tap for something eaten before, or typed in off a label. Searching a food
@@ -72,6 +73,8 @@ export function AddFood({
       {copyState?.ok && <p role="status" className="text-sm text-muted">{copyState.ok}</p>}
       {copyState?.error && <p role="alert" className="text-sm text-danger">{copyState.error}</p>}
 
+      <FoodSearch day={day} />
+
       {recent.length > 0 && (
         <div>
           <p className="mb-2 text-xs text-subtle">Recent — tap to add again</p>
@@ -86,6 +89,8 @@ export function AddFood({
                   <input type="hidden" name="protein" value={r.protein} />
                   <input type="hidden" name="carbs" value={r.carbs} />
                   <input type="hidden" name="fat" value={r.fat} />
+                  <input type="hidden" name="source" value={r.source} />
+                  {r.foodId && <input type="hidden" name="foodId" value={r.foodId} />}
                   <button
                     type="submit"
                     className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-elevated px-3 text-sm text-fg transition-[transform,border-color] duration-150 hover:border-border-strong active:scale-[0.98]"
@@ -102,7 +107,8 @@ export function AddFood({
         </div>
       )}
 
-      <form action={act} className="space-y-3">
+      <form action={act} className="space-y-3 border-t border-border pt-4">
+        <p className="text-sm text-muted">Or type it in, off the label</p>
         <input type="hidden" name="day" value={day} />
         <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
           <div>

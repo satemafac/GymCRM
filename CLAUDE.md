@@ -86,10 +86,10 @@ pnpm verify:program-calendar # programs as weeks × days: copies at both steps, 
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
-pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster
+pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 ```
 
-All suites are expected green (**1088 assertions across 49 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1098 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
@@ -141,7 +141,13 @@ generated column (4/4/9), so the trainer's screen and the client's can never dis
 written and removed only by its client (`manages_client`), never by staff. Who tracks is
 `has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
 answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
-one-line change. Food search and the barcode scanner are still to come and write into the same log.
+one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
+shared reference data, readable by anyone signed in and written only by migrations. Its 13,355 USDA
+rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
+FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
+(the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
+salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. The barcode
+scanner (Open Food Facts) is still to come and writes into the same log.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

@@ -6,14 +6,40 @@ import { sumEntries, type DayTotals, type Totals } from '@/lib/nutrition'
 
 type Db = Awaited<ReturnType<typeof createClient>>
 
+const num = (v: unknown) => Number(v ?? 0)
+
 export type FoodEntry = Totals & {
   id: string
   name: string
   amount: string | null
   eatenOn: string
+  /** Where it came from: typed in ('quick') or the catalogue ('usda', later 'off'). */
+  source: string
+  foodId: string | null
 }
 
-const num = (v: unknown) => Number(v ?? 0)
+/** A food from the catalogue (public.foods): numbers per 100 g, and its household portions. */
+export type CatalogFood = {
+  id: string
+  name: string
+  category: string | null
+  per100: Totals
+  portions: { label: string; grams: number }[]
+}
+
+export function toCatalogFood(r: Record<string, unknown>): CatalogFood {
+  const portions = Array.isArray(r.portions) ? (r.portions as { label: unknown; grams: unknown }[]) : []
+  return {
+    id: r.id as string,
+    name: r.name as string,
+    category: (r.category as string | null) ?? null,
+    per100: { calories: num(r.calories), protein: num(r.protein_g), carbs: num(r.carbs_g), fat: num(r.fat_g) },
+    portions: portions
+      .filter((p) => typeof p.label === 'string' && Number(p.grams) > 0)
+      .map((p) => ({ label: p.label as string, grams: Number(p.grams) })),
+  }
+}
+
 
 /** The client's targets, or null until the trainer has set them. */
 export async function getNutritionGoal(db: Db, tenantId: string, clientId: string): Promise<Totals | null> {
@@ -38,6 +64,8 @@ function toEntry(r: Record<string, unknown>): FoodEntry {
     name: r.name as string,
     amount: (r.amount as string | null) ?? null,
     eatenOn: r.eaten_on as string,
+    source: (r.source as string) ?? 'quick',
+    foodId: (r.food_id as string | null) ?? null,
     calories: num(r.calories),
     protein: num(r.protein_g),
     carbs: num(r.carbs_g),
@@ -45,7 +73,7 @@ function toEntry(r: Record<string, unknown>): FoodEntry {
   }
 }
 
-const COLUMNS = 'id, name, amount, eaten_on, calories, protein_g, carbs_g, fat_g, created_at'
+const COLUMNS = 'id, name, amount, eaten_on, calories, protein_g, carbs_g, fat_g, source, food_id, created_at'
 
 /** One day's log, in the order it was eaten (logged). */
 export async function getFoodLog(db: Db, tenantId: string, clientId: string, day: string): Promise<FoodEntry[]> {

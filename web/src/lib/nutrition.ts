@@ -125,3 +125,19 @@ export function weekSummary(days: DayTotals[], target: Totals | null) {
     onProtein,
   }
 }
+
+/**
+ * A catalogue food's numbers for an amount eaten, from its per-100 g figures: calories to a
+ * whole number, macros to one decimal, as the log stores them.
+ */
+export function forGrams(per100: Totals, grams: number): Totals {
+  const k = Math.max(0, grams) / 100
+  const r = (n: number) => Math.round(n * k * 10) / 10
+  return { calories: Math.round(per100.calories * k), protein: r(per100.protein), carbs: r(per100.carbs), fat: r(per100.fat) }
+}
+
+/** "1 cup", or "1.5 × 1 cup", or "150 g" — how an amount reads in the log. */
+export function amountLabel(quantity: number, portion: { label: string } | null, grams: number): string {
+  if (!portion) return `${Math.round(grams * 10) / 10} g`
+  return quantity === 1 ? portion.label : `${quantity} × ${portion.label}`
+}

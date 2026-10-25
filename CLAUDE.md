@@ -91,7 +91,7 @@ pnpm verify:form-reset   # a controlled select is Select, a form with a controll
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 ```
 
-All suites are expected green (**1216 assertions across 51 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1217 assertions across 51 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -154,13 +154,14 @@ written and removed only by its client (`manages_client`), never by staff. Who t
 `has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
 answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
 one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
-shared reference data, readable by anyone signed in and written only by migrations. Its 13,355 USDA
+shared reference data, readable by anyone signed in and written only by migrations and the barcode route. Its 13,355 USDA
 rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
 FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
 (the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
 salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. **The barcode
 scanner (step 3) caches Open Food Facts products into that same table** (`off:<code>`, `source =
-'off'`, rank 3 so they follow the USDA's foods in search) — written with the SERVICE ROLE by
+'off'`, rank 3, so they follow the USDA's foods among equally good matches — "nutella" still finds the
+jar first) — written with the SERVICE ROLE by
 `/api/foods/barcode`, from JSON anyone can edit, so `mapOffProduct` (`lib/open-food-facts.ts`) is
 the boundary and `verify:barcode` holds it; no product reaches `foods` any other way. Codes are
 stored canonically (UPC-A and UPC-E written out as their EAN-13), so one product has one id. OFF's
@@ -169,7 +170,12 @@ in ml (`CatalogFood.unit`) with the same arithmetic. A log entry names the produ
 if the cache write succeeded — `food_id` references `foods`. The camera decoder is the browser's
 `BarcodeDetector` where it exists and ZXing otherwise, deep-imported by path (`barcode-reader.ts`):
 the package index would pull every symbology, ~119 KB gzip against ~17. Credit "Product data: Open
-Food Facts" (ODbL) wherever a product is shown.
+Food Facts" (ODbL) wherever a product is shown. **A cached product is never looked up again**, so a
+mapping fix reaches only products scanned after it: on 2026-10-25 the real Coca-Cola record came
+back as "COCA-COLA SERVICES SA/NV Coca-Cola" (its brand is the company, which contains the name —
+the fixture had assumed `brands: 'Coca-Cola'`), and the row already cached kept the old name until
+it was deleted. To correct cached rows, delete them (`food_logs.food_id` is `on delete set null`;
+each entry keeps its own numbers).
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

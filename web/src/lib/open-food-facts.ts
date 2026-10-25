@@ -90,9 +90,12 @@ export function offName(product: Record<string, unknown>): string {
     clean(product.product_name_en) || clean(product.product_name) || clean(product.generic_name_en) || clean(product.generic_name)
   if (!name) return ''
   // A product can list several brands (maker, then line); if the name already carries any of
-  // them it reads fine as it is, otherwise the first leads.
+  // them it reads fine as it is, otherwise the first leads. A brand that is the company behind
+  // the name says it too: "Coca-Cola" under "COCA-COLA SERVICES SA/NV", its real record, is not
+  // improved by putting the company first.
   const brands = String(product.brands ?? '').split(',').map(clean).filter(Boolean)
-  const named = brands.some((b) => name.toLowerCase().includes(b.toLowerCase()))
+  const lower = name.toLowerCase()
+  const named = brands.some((b) => lower.includes(b.toLowerCase()) || b.toLowerCase().includes(lower))
   const full = brands.length && !named ? `${brands[0]} ${name}` : name
   return clip(full, NAME_MAX)
 }

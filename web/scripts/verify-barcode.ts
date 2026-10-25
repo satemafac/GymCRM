@@ -82,6 +82,10 @@ if (m.ok) {
 
 const withBrand = (p: Record<string, unknown>) => ({ status: 1, product: { brands: 'Fage', ...p } })
 ok('the brand leads a name that lacks it', offName({ product_name: 'Total 0% Greek yogurt', brands: 'Fage, Fage UK' }) === 'Fage Total 0% Greek yogurt')
+ok(
+  'a company brand that already says the name stays out of it (the real Coca-Cola record)',
+  offName({ product_name: 'Coca-Cola Original', product_name_en: 'Coca-Cola', brands: 'COCA-COLA SERVICES SA/NV' }) === 'Coca-Cola',
+)
 ok('the English name is preferred', offName({ product_name: 'Yaourt grec', product_name_en: 'Greek yogurt', brands: '' }) === 'Greek yogurt')
 ok('the generic name stands in for a missing product name', offName({ generic_name: 'Oat drink' }) === 'Oat drink')
 ok('control characters and runs of spaces do not reach the catalogue', offName({ product_name: 'Oat\u0000  \n bar' }) === 'Oat bar')

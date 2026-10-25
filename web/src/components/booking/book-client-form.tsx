@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react'
 import { bookClientIn, type ActionState } from '@/app/actions/booking'
 import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
+import { addWallClockMinutes } from '@/lib/studio-time'
 import { describeSlot, describeSpan, weeklyDates, type SeriesEnd } from '@/lib/weekly-series'
 import { cn } from '@/lib/utils'
 
@@ -58,7 +59,7 @@ export function BookClientForm({
   // so both are computed as plain strings and the server reads them in the studio's zone.
   // Doing this arithmetic with Date() here would apply the BROWSER's offset — book from a
   // laptop still set to Pacific and every session lands three hours out.
-  const endsAt = addMinutes(startsAt, minutes)
+  const endsAt = addWallClockMinutes(startsAt, minutes)
 
   const balance = clients.find((c) => c.id === clientId)?.balance ?? 0
   const firstOn = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(startsAt) ? startsAt.slice(0, 10) : ''
@@ -261,27 +262,5 @@ export function BookClientForm({
         {state?.ok && <p className="text-sm text-brand">{state.ok}</p>}
       </form>
     </details>
-  )
-}
-
-/**
- * "2026-09-12T17:30" + 60 -> "2026-09-12T18:30", by calendar arithmetic on the string.
- *
- * Deliberately not `new Date(v).getTime() + ms`: a datetime-local value carries no offset,
- * so Date parses it in the browser's zone and formatting it back would shift the wall-clock
- * time for anyone whose laptop is not on studio time. Minutes are the only unit that can
- * roll here, and Date.UTC does the day/month/year carrying without ever touching a zone.
- */
-function addMinutes(value: string, minutes: number): string {
-  if (!value) return ''
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
-  if (!m) return ''
-  const [, y, mo, d, h, mi] = m.map(Number) as unknown as number[]
-  const t = Date.UTC(y, mo - 1, d, h, mi) + minutes * 60_000
-  const out = new Date(t)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return (
-    `${out.getUTCFullYear()}-${pad(out.getUTCMonth() + 1)}-${pad(out.getUTCDate())}` +
-    `T${pad(out.getUTCHours())}:${pad(out.getUTCMinutes())}`
   )
 }

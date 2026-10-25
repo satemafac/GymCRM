@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react'
 import { requestBooking, type ActionState } from '@/app/actions/booking'
 import { Input, Label, FieldError, Select } from '@/components/ui/form'
+import { addWallClockMinutes } from '@/lib/studio-time'
 import { useFormStatus } from 'react-dom'
 
 function Submit() {
@@ -25,10 +26,9 @@ export function RequestSessionForm({ clientId }: { clientId?: string }) {
   const [start, setStart] = useState('')
   const [duration, setDuration] = useState('60')
 
-  const startValid = start && !Number.isNaN(new Date(start).getTime())
-  const endsAt = startValid
-    ? new Date(new Date(start).getTime() + Number(duration) * 60000).toISOString()
-    : ''
+  // Both ends go as typed studio time and the server reads both at the studio. Working the end
+  // out with Date here read the start in the phone's own zone and sent the end as UTC.
+  const endsAt = addWallClockMinutes(start, Number(duration))
 
   return (
     <form action={action} className="space-y-4">

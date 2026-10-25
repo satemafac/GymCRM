@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { amountLabel, forGrams } from '@/lib/nutrition'
 import type { CatalogFood } from '@/lib/nutrition-data'
 
@@ -68,14 +68,14 @@ export function PortionChooser({
       <div className="grid grid-cols-[1fr_6rem] gap-3">
         <div>
           <Label htmlFor={`${id}-portion`}>Portion</Label>
-          <select id={`${id}-portion`} className={selectClass} value={portion} onChange={(e) => setPortion(e.target.value)}>
+          <Select id={`${id}-portion`} className={selectClass} value={portion} onChange={(e) => setPortion(e.target.value)}>
             {food.portions.map((p, i) => (
               <option key={p.label} value={String(i)}>
                 {`${p.label} (${p.grams} ${food.unit})`}
               </option>
             ))}
             <option value={GRAMS}>{unitWord}</option>
-          </select>
+          </Select>
         </div>
         {portion === GRAMS ? (
           <div>

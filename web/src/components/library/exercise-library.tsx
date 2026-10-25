@@ -1,19 +1,16 @@
 'use client'
 
 import { useActionState, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import Link from 'next/link'
 import {
-  ArrowTopRightOnSquareIcon,
   MagnifyingGlassIcon,
+  PencilSquareIcon,
   PlusIcon,
   VideoCameraIcon,
 } from '@heroicons/react/24/outline'
-import {
-  createExercise,
-  setExerciseVideo,
-  setExerciseActive,
-  type ActionState,
-} from '@/app/actions/exercises'
+import { createExercise, setExerciseActive, type ActionState } from '@/app/actions/exercises'
+import { ExerciseEditForm } from '@/components/exercises/exercise-edit-form'
 import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
@@ -21,50 +18,23 @@ import type { ExerciseRow } from '@/lib/coaching-data'
 
 const ALL = 'All'
 
-function VideoForm({ exercise, onDone }: { exercise: ExerciseRow; onDone: () => void }) {
-  const [state, action] = useActionState<ActionState, FormData>(setExerciseVideo, undefined)
-  useActionRefresh(state)
-  return (
-    <form action={action} className="mt-2 flex flex-wrap items-end gap-2">
-      <input type="hidden" name="id" value={exercise.id} />
-      <div className="min-w-0 flex-1">
-        <Label htmlFor={`video-${exercise.id}`}>Demo video link</Label>
-        <Input
-          id={`video-${exercise.id}`}
-          name="videoUrl"
-          type="url"
-          inputMode="url"
-          placeholder="https://youtube.com/watch?v=…"
-          defaultValue={exercise.videoUrl ?? ''}
-        />
-      </div>
-      <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">Save</MiniSubmit>
-      {/* Pre-filled YouTube search rather than true auto-suggest.
-          The YouTube Data API would let us list results inline, but it needs an API key,
-          and a keyed integration for what is fundamentally "open a search" is a poor trade —
-          it adds a secret to rotate, a quota to exhaust, and a failure mode, to save one
-          tap. This removes the actual friction: the trainer doesn't type the query or think
-          about what to search, just picks a video and pastes the link. */}
-      <a
-        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + ' exercise form')}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border border-border px-3 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
-      >
-        Find on YouTube
-        <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" aria-hidden />
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
-      <button
-        type="button"
-        onClick={onDone}
-        className="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm text-muted transition-colors hover:text-fg"
-      >
-        Cancel
-      </button>
-      {state?.error && <span className="w-full text-xs text-danger">{state.error}</span>}
-    </form>
-  )
+const editButtonId = (id: string) => `edit-exercise-${id}`
+const SHOW_MOVED_ID = 'show-moved-exercise'
+
+function matchesFilter(e: ExerciseRow, query: string, category: string, showArchived: boolean) {
+  if (!showArchived && !e.isActive) return false
+  if (category !== ALL && e.category !== category) return false
+  const q = query.trim().toLowerCase()
+  return !q || e.name.toLowerCase().includes(q)
+}
+
+/** The row whose editor is open, and where it was when it opened. */
+type Editing = {
+  id: string
+  /** The category it was filed under — the section it stays in until the editor closes. */
+  category: string
+  /** The row before it then (null if it was first), so it keeps its place in the list. */
+  afterId: string | null
 }
 
 function ArchiveButton({ exercise }: { exercise: ExerciseRow }) {
@@ -154,7 +124,10 @@ export function ExerciseLibrary({
   const [query, setQuery] = useState(initialQuery)
   const [category, setCategory] = useState(initialCategory)
   const [showArchived, setShowArchived] = useState(initialShowArchived)
-  const [editingVideo, setEditingVideo] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Editing | null>(null)
+  // The row just closed somewhere other than where he left it — re-filed under another
+  // category, or now outside the search — so the list can say where it went.
+  const [moved, setMoved] = useState<{ id: string; from: string } | null>(null)
 
   // "I should make it save your search" — Terrence, 2026-09-07 ¶093, after opening an
   // exercise to add a video and landing back in an unfiltered list of 128.
@@ -177,28 +150,88 @@ export function ExerciseLibrary({
     window.history.replaceState(null, '', filterQs ? `?${filterQs}` : window.location.pathname)
   }, [filterQs])
 
+  // An open editor holds its row still. Saving a new category or name re-sorts the list the
+  // server sends back, and the row — with the editor he is typing in — would jump to another
+  // section, or vanish under a category filter, mid-edit. So until he closes it the row keeps
+  // the place and the section it had when he opened it; the move happens on close.
+  const placed = useMemo(() => {
+    if (!editing) return exercises
+    const i = exercises.findIndex((e) => e.id === editing.id)
+    if (i < 0) return exercises
+    const rest = exercises.filter((e) => e.id !== editing.id)
+    const after = editing.afterId ? rest.findIndex((e) => e.id === editing.afterId) : -1
+    // The row it followed is always there (exercises are archived, never deleted); if it
+    // somehow is not, leave this one where the server put it.
+    rest.splice(editing.afterId === null ? 0 : after < 0 ? i : after + 1, 0, exercises[i])
+    return rest
+  }, [exercises, editing])
+
   // 128 rows filter instantly in memory — no round-trip per keystroke, and it keeps
-  // working offline once this is installed as a PWA.
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return exercises.filter((e) => {
-      if (!showArchived && !e.isActive) return false
-      if (category !== ALL && e.category !== category) return false
-      return !q || e.name.toLowerCase().includes(q)
-    })
-  }, [exercises, query, category, showArchived])
+  // working offline once this is installed as a PWA. The open row is exempt, as above.
+  const visible = useMemo(
+    () =>
+      placed.filter(
+        (e) => e.id === editing?.id || matchesFilter(e, query, category, showArchived),
+      ),
+    [placed, editing, query, category, showArchived],
+  )
 
   const byCategory = useMemo(() => {
     const map = new Map<string, ExerciseRow[]>()
     for (const e of visible) {
-      const arr = map.get(e.category)
+      const key = e.id === editing?.id ? editing.category : e.category
+      const arr = map.get(key)
       if (arr) arr.push(e)
-      else map.set(e.category, [e])
+      else map.set(key, [e])
     }
     return [...map.entries()]
-  }, [visible])
+  }, [visible, editing])
 
   const archivedCount = exercises.filter((e) => !e.isActive).length
+  const movedRow = moved ? exercises.find((e) => e.id === moved.id) : undefined
+  const movedOutOfView = !!movedRow && !visible.some((e) => e.id === movedRow.id)
+
+  // Every filter change starts afresh: "Moved from …" describes the view it happened in.
+  const filterChange = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v)
+    setMoved(null)
+  }
+
+  const openEditor = (id: string) => {
+    const i = exercises.findIndex((e) => e.id === id)
+    if (i < 0) return
+    // Opening another row closes this one, and a row re-filed while it was open says so.
+    const prev = editing && exercises.find((e) => e.id === editing.id)
+    setMoved(
+      editing && prev && prev.category !== editing.category
+        ? { id: editing.id, from: editing.category }
+        : null,
+    )
+    setEditing({ id, category: exercises[i].category, afterId: i > 0 ? exercises[i - 1].id : null })
+  }
+
+  // Closing lets the row go where it now belongs, and focus goes with it: to its Edit button
+  // in its new section, which also scrolls it into view — or, when the current filter hides
+  // it, to a line that says where it went. Without that a re-filed exercise just disappears,
+  // which looks exactly like the deletion he was trying to avoid.
+  const closeEditor = () => {
+    if (!editing) return
+    const { id, category: from } = editing
+    flushSync(() => setEditing(null))
+    const row = exercises.find((e) => e.id === id)
+    const button = document.getElementById(editButtonId(id))
+    if ((row && row.category !== from) || !button) flushSync(() => setMoved({ id, from }))
+    ;(button ?? document.getElementById(SHOW_MOVED_ID))?.focus()
+  }
+
+  const showMoved = (row: ExerciseRow) => {
+    flushSync(() => {
+      setCategory(row.category)
+      if (!matchesFilter(row, query, row.category, true)) setQuery('')
+      if (!row.isActive) setShowArchived(true)
+    })
+    document.getElementById(editButtonId(row.id))?.focus()
+  }
 
   return (
     <div className="space-y-4">
@@ -214,7 +247,7 @@ export function ExerciseLibrary({
               id="ex-search"
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => filterChange(setQuery)(e.target.value)}
               placeholder="Bench, squat, carry…"
               className="pl-9"
             />
@@ -225,7 +258,7 @@ export function ExerciseLibrary({
           <select
             id="ex-filter"
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => filterChange(setCategory)(e.target.value)}
             className={cn(selectClass, 'w-auto')}
           >
             {[ALL, ...categories].map((c) => (
@@ -247,7 +280,7 @@ export function ExerciseLibrary({
           {archivedCount > 0 && (
             <button
               type="button"
-              onClick={() => setShowArchived((v) => !v)}
+              onClick={() => filterChange(setShowArchived)(!showArchived)}
               className="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm text-muted transition-colors hover:text-fg"
             >
               {showArchived ? 'Hide' : 'Show'} archived ({archivedCount})
@@ -257,9 +290,30 @@ export function ExerciseLibrary({
         </div>
       </div>
 
+      {movedRow && movedOutOfView && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/40 bg-elevated px-3 py-2"
+        >
+          <p className="min-w-0 text-sm text-fg">
+            {`${movedRow.name} is filed under ${movedRow.category}, which this view hides.`}
+          </p>
+          <button
+            id={SHOW_MOVED_ID}
+            type="button"
+            onClick={() => showMoved(movedRow)}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg border border-border px-3 text-sm text-fg transition-[transform,border-color] duration-150 hover:border-border-strong active:scale-[0.98]"
+          >
+            Show it
+          </button>
+        </div>
+      )}
+
       {visible.length === 0 ? (
         <p className="rounded-xl border border-border bg-elevated px-4 py-6 text-center text-sm text-muted">
-          Nothing matches “{query}”{category !== ALL ? ` in ${category}` : ''}.
+          {query.trim()
+            ? `Nothing matches “${query.trim()}”${category !== ALL ? ` in ${category}` : ''}.`
+            : `Nothing in ${category === ALL ? 'this view' : category}.`}
         </p>
       ) : (
         <div className="space-y-5">
@@ -273,55 +327,84 @@ export function ExerciseLibrary({
                 <span className="ml-2 tabular-nums text-subtle">{items.length}</span>
               </h2>
               <ul className="space-y-1.5">
-                {items.map((e) => (
-                  <li
-                    key={e.id}
-                    className={cn(
-                      'rounded-lg border border-border bg-elevated px-3 py-2',
-                      !e.isActive && 'opacity-60',
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
-                        <Link
-                          href={`/dashboard/exercises/${e.id}?from=library${filterQs ? `&${filterQs}` : ''}`}
-                          className="truncate underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
-                        >
-                          {e.name}
-                        </Link>
-                        {!e.isActive && (
-                          <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted">
-                            archived
-                          </span>
-                        )}
-                        {e.videoUrl && (
-                          <a
-                            href={e.videoUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center gap-1 text-xs text-accent transition-opacity hover:opacity-80"
+                {items.map((e) => {
+                  const isEditing = editing?.id === e.id
+                  return (
+                    <li
+                      key={e.id}
+                      className={cn(
+                        'rounded-lg border border-border bg-elevated px-3 py-2',
+                        !e.isActive && 'opacity-60',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2 text-sm text-fg">
+                          <Link
+                            href={`/dashboard/exercises/${e.id}?from=library${filterQs ? `&${filterQs}` : ''}`}
+                            className="truncate underline decoration-border underline-offset-4 transition-colors hover:decoration-brand"
                           >
-                            <VideoCameraIcon className="h-4 w-4" aria-hidden />
-                            Demo
-                          </a>
-                        )}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingVideo(editingVideo === e.id ? null : e.id)}
-                          className="inline-flex min-h-11 cursor-pointer items-center px-2 text-xs text-muted transition-colors hover:text-fg"
-                        >
-                          {e.videoUrl ? 'Edit video' : 'Add video'}
-                        </button>
-                        <ArchiveButton exercise={e} />
-                      </span>
-                    </div>
-                    {editingVideo === e.id && (
-                      <VideoForm exercise={e} onDone={() => setEditingVideo(null)} />
-                    )}
-                  </li>
-                ))}
+                            {e.name}
+                          </Link>
+                          {!e.isActive && (
+                            <span className="rounded-full bg-card px-2 py-0.5 text-xs text-muted">
+                              archived
+                            </span>
+                          )}
+                          {e.videoUrl && (
+                            <a
+                              href={e.videoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center gap-1 text-xs text-accent transition-opacity hover:opacity-80"
+                            >
+                              <VideoCameraIcon className="h-4 w-4" aria-hidden />
+                              Demo
+                            </a>
+                          )}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          {/* One editor per row, for every part of the exercise (O16). It
+                              replaced "Add video" / "Edit video", which edited the link and
+                              nothing else — the video field is in here too. The spoken name
+                              starts with the visible word, so voice control can say "Edit". */}
+                          <button
+                            id={editButtonId(e.id)}
+                            type="button"
+                            onClick={() => (isEditing ? closeEditor() : openEditor(e.id))}
+                            aria-expanded={isEditing}
+                            aria-controls={isEditing ? `exercise-editor-${e.id}` : undefined}
+                            className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs text-muted transition-colors hover:text-fg"
+                          >
+                            <PencilSquareIcon className="h-4 w-4" aria-hidden />
+                            Edit
+                            <span className="sr-only">{` ${e.name}`}</span>
+                          </button>
+                          <ArchiveButton exercise={e} />
+                        </span>
+                      </div>
+                      {isEditing && e.category !== editing.category && (
+                        <p role="status" className="mt-1 text-xs text-muted">
+                          Now filed under <span className="font-medium text-fg">{e.category}</span>
+                          {'. It moves there when you close this.'}
+                        </p>
+                      )}
+                      {!isEditing && moved?.id === e.id && moved.from !== e.category && (
+                        <p role="status" className="mt-1 text-xs text-brand">
+                          {`Moved from ${moved.from}`}
+                        </p>
+                      )}
+                      {isEditing && (
+                        <div id={`exercise-editor-${e.id}`} className="mt-2">
+                          <ExerciseEditForm
+                            exercise={e}
+                            categories={categories}
+                            onDone={closeEditor}
+                          />
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ))}

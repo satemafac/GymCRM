@@ -74,7 +74,11 @@ const pacific = JSON.parse(
       ...process.execArgv,
       '--input-type=module',
       '-e',
-      `import { addWallClockMinutes } from ${JSON.stringify(join(__dirname, '..', 'src', 'lib', 'studio-time.ts'))}
+      // tsx loads the file as CommonJS (package.json has no "type"), and whether Node can see
+      // its named exports from ESM depends on the Node version: 22 sees only `default`. Take
+      // the function from either shape so the check runs on every Node this repo meets.
+      `import * as m from ${JSON.stringify(join(__dirname, '..', 'src', 'lib', 'studio-time.ts'))}
+       const addWallClockMinutes = m.addWallClockMinutes ?? m.default.addWallClockMinutes
        console.log(JSON.stringify({
          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
          helper: addWallClockMinutes('2026-10-30T18:00', 60),

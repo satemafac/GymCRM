@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { requestBooking, type ActionState } from '@/app/actions/booking'
-import { Input, Label, FieldError } from '@/components/ui/form'
+import { Input, Label, FieldError, Select } from '@/components/ui/form'
 import { useFormStatus } from 'react-dom'
 
 function Submit() {
@@ -47,7 +47,7 @@ export function RequestSessionForm({ clientId }: { clientId?: string }) {
       </div>
       <div>
         <Label htmlFor="duration">Duration</Label>
-        <select
+        <Select
           id="duration"
           value={duration}
           onChange={(e) => setDuration(e.target.value)}
@@ -57,7 +57,7 @@ export function RequestSessionForm({ clientId }: { clientId?: string }) {
           <option value="45">45 minutes</option>
           <option value="60">60 minutes</option>
           <option value="90">90 minutes</option>
-        </select>
+        </Select>
       </div>
       <div>
         <Label htmlFor="note">Note (optional)</Label>

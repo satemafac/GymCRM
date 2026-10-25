@@ -4,7 +4,7 @@ import { useActionState, useState } from 'react'
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import { sendCampaign, type ActionState } from '@/app/actions/campaigns'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { Input, Label, SubmitButton, selectClass } from '@/components/ui/form'
+import { Input, Label, SubmitButton, Select, selectClass } from '@/components/ui/form'
 import type { TagRow } from '@/lib/tag-data'
 
 // Write once, send to a group. The gap this closes, in the trainer's words: "no way to email
@@ -36,7 +36,7 @@ export function EmailComposer({ tags, totalClients }: { tags: TagRow[]; totalCli
       <form action={action} className="space-y-3">
         <div>
           <Label htmlFor="campaign-tag">Send to</Label>
-          <select
+          <Select
             id="campaign-tag"
             name="tagId"
             value={tagId}
@@ -49,7 +49,7 @@ export function EmailComposer({ tags, totalClients }: { tags: TagRow[]; totalCli
                 {tag.name} ({tag.clientCount})
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div>

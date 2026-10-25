@@ -4,7 +4,7 @@ import { useActionState, useId, useState } from 'react'
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
 import { updateExercise, type ActionState } from '@/app/actions/exercises'
 import { MuscleEditor } from '@/components/exercises/muscle-editor'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
 import type { ExerciseRow } from '@/lib/coaching-data'
@@ -111,7 +111,7 @@ export function ExerciseEditForm({
           </div>
           <div>
             <Label htmlFor={`${uid}-category`}>Category</Label>
-            <select
+            <Select
               id={`${uid}-category`}
               name="category"
               value={category}
@@ -124,7 +124,7 @@ export function ExerciseEditForm({
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
             {/* The fear behind deleting and re-adding was losing what hangs off it. Nothing
                 does: workouts and logged sets follow the exercise by id. */}
             <p id={`${uid}-category-help`} className="mt-1 text-xs text-subtle">

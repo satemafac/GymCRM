@@ -11,7 +11,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { createExercise, setExerciseActive, type ActionState } from '@/app/actions/exercises'
 import { ExerciseEditForm } from '@/components/exercises/exercise-edit-form'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
 import type { ExerciseRow } from '@/lib/coaching-data'
@@ -255,7 +255,7 @@ export function ExerciseLibrary({
         </div>
         <div>
           <Label htmlFor="ex-filter">Category</Label>
-          <select
+          <Select
             id="ex-filter"
             value={category}
             onChange={(e) => filterChange(setCategory)(e.target.value)}
@@ -266,7 +266,7 @@ export function ExerciseLibrary({
                 {c}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 

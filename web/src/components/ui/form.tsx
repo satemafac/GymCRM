@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { useFormStatus } from 'react-dom'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +30,30 @@ export function Input({ className, ...props }: React.ComponentProps<'input'>) {
 // Shared select styling. Same rules as Input — selects were 39px and 14px.
 export const selectClass =
   'w-full min-h-11 cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-base text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand'
+
+/**
+ * A controlled <select> that keeps its choice through React's form reset. Use it for every
+ * select that has a `value` (verify:form-reset fails on a bare one).
+ *
+ * React 19 resets a <form action> once its action has run, refused or not, by calling the
+ * form's own reset() at the end of the commit — after it has written every field. A controlled
+ * input or textarea comes through, because React keeps its default in step with its value; a
+ * select's default it never touches, so it falls back to its first option while state still
+ * holds the choice, and the next submit posts what it shows. On 2026-10-25 a refused rename
+ * left an exercise's category reading "Upper Body", one Save away from re-filing it there.
+ * Keeping each option's default in step means the reset lands on the current choice.
+ */
+export function Select({
+  value,
+  ...props
+}: Omit<React.ComponentProps<'select'>, 'value' | 'defaultValue'> & { value: string | number }) {
+  const ref = useRef<HTMLSelectElement>(null)
+  // After every render, not just a new value: the options can change under the same value.
+  useLayoutEffect(() => {
+    for (const option of ref.current?.options ?? []) option.defaultSelected = option.value === String(value)
+  })
+  return <select {...props} ref={ref} value={value} />
+}
 
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null

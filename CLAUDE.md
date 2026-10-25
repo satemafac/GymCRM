@@ -87,16 +87,17 @@ pnpm verify:program-sale # selling one: storefront details, provisioning from th
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
+pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 ```
 
-All suites are expected green (**1134 assertions across 49 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1143 assertions across 50 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the eleven pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twelve pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset). The other thirty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -231,6 +232,19 @@ description and checklist typed above it. `required`/`pattern` cover what the br
 (the workout builder leans on that); anything only the server can refuse — a unique link, a list
 limit — needs controlled fields, as in `program-sale.tsx`. Suspect it in any form whose action
 can return `{ error }`.
+
+**And a controlled field is not enough for a select, a checkbox or a radio.** React runs the
+form's own `reset()` at the end of the commit, after writing every field. Inputs and textareas
+come through, because React keeps their defaults in step with their values. Selects, checkboxes
+and radios do not: a select falls back to its first option and a checkbox to where it started,
+while state still holds the choice. The next submit posts what the screen shows. On 2026-10-25 a
+refused rename left an exercise's category reading "Upper Body", one Save away from re-filing
+it. A refused weekly booking came back with "Repeat weekly" unticked over the weekly fields.
+Any re-render repairs it, so typing anywhere hides it, and a Save straight after the refusal does
+not. A controlled select is `Select` (`components/ui/form`), which keeps its options' defaults in
+step. A form whose fields are all in state can cancel the reset (`onReset={(e) =>
+e.preventDefault()}`, as `book-client-form.tsx` does for its checkbox). `verify:form-reset`
+fails on a bare controlled select.
 
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it

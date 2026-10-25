@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { logFood, type ActionState } from '@/app/actions/nutrition'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { amountLabel, forGrams } from '@/lib/nutrition'
 import type { CatalogFood } from '@/lib/nutrition-data'
@@ -144,14 +144,14 @@ export function FoodSearch({ day }: { day: string }) {
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <div>
               <Label htmlFor="food-portion">Portion</Label>
-              <select id="food-portion" className={selectClass} value={portion} onChange={(e) => setPortion(e.target.value)}>
+              <Select id="food-portion" className={selectClass} value={portion} onChange={(e) => setPortion(e.target.value)}>
                 {picked.portions.map((p, i) => (
                   <option key={p.label} value={String(i)}>
                     {`${p.label} (${p.grams} g)`}
                   </option>
                 ))}
                 <option value={GRAMS}>Grams</option>
-              </select>
+              </Select>
             </div>
             {portion === GRAMS ? (
               <div>

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { bookClientIn, type ActionState } from '@/app/actions/booking'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { describeSlot, describeSpan, weeklyDates, type SeriesEnd } from '@/lib/weekly-series'
 import { cn } from '@/lib/utils'
@@ -76,10 +76,14 @@ export function BookClientForm({
         {summary}
       </summary>
 
-      <form action={action} className="space-y-3 border-t border-border p-4">
+      {/* With every field in state, React's reset has nothing to restore and only undoes the
+          checkbox and radios — their defaults stay where they were on first render. A refused
+          weekly booking came back reading "Repeat weekly" unticked over the weekly fields, and
+          the next try would have booked one session. So the reset is cancelled. */}
+      <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3 border-t border-border p-4">
         <div>
           <Label htmlFor="bk-client">Client</Label>
-          <select
+          <Select
             id="bk-client"
             name="clientId"
             required
@@ -95,7 +99,7 @@ export function BookClientForm({
                 {c.name} — {c.balance} left
               </option>
             ))}
-          </select>
+          </Select>
           {/* Booking takes a credit immediately, so a zero balance fails in the database.
               Saying so up front beats letting him fill in a time and then bounce. */}
           <p className="mt-1 text-xs text-subtle">
@@ -119,7 +123,7 @@ export function BookClientForm({
           </div>
           <div className="w-28">
             <Label htmlFor="bk-mins">Length</Label>
-            <select
+            <Select
               id="bk-mins"
               className={selectClass}
               value={minutes}
@@ -130,7 +134,7 @@ export function BookClientForm({
                   {m} min
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
         <input type="hidden" name="endsAt" value={endsAt} />
@@ -196,7 +200,7 @@ export function BookClientForm({
         {locations.length > 0 && (
           <div>
             <Label htmlFor="bk-loc">Location</Label>
-            <select
+            <Select
               id="bk-loc"
               name="locationId"
               className={selectClass}
@@ -209,7 +213,7 @@ export function BookClientForm({
                   {l.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 

@@ -648,7 +648,7 @@ that everything is very straightforward." Two asks came with it.
   each library row, reusing the builder's. The duplicate check already in `updateExercise` (same name
   in the same category) stays; workouts and logged sets follow an exercise by id, so re-filing moves
   nothing else. Small.
-  ✅ **Built 2026-10-25** (not yet deployed): one editor (`ExerciseEditForm` — name, category, video, notes with controlled fields, plus the muscle map) in the builder, on each library row ("Edit") and on the exercise's own page for staff; no migration.
+  ✅ **Shipped 2026-10-25** (`af28706`, PR #2): one editor (`ExerciseEditForm` — name, category, video, notes with controlled fields, plus the muscle map) in the builder, on each library row ("Edit") and on the exercise's own page for staff; archiving stays its own button on the row; no migration. Walking it found two form bugs, fixed in the same merge: a refused save could leave a select (the category here, the mass-email audience, the invite role, ten forms in all) or the booking form's "Repeat weekly" showing a choice other than the one held, one Save from posting it (`Select`, `verify:form-reset`); and a client's session request on a phone outside Eastern time asked for the wrong end time (`addWallClockMinutes`).
 - **O17 · Suggested demo videos for the exercises he has not filmed.** He will not film ~600 soon
   and asked for an AI integration to find and link relevant YouTube videos meanwhile. **Plan:**
   - Source: the YouTube Data API (`search.list`, embeddable videos only, strict safe search) — not a

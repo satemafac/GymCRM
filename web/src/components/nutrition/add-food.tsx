@@ -7,10 +7,11 @@ import { useActionRefresh } from '@/lib/use-action-refresh'
 import { caloriesOf } from '@/lib/nutrition'
 import type { FoodEntry } from '@/lib/nutrition-data'
 import { FoodSearch } from '@/components/nutrition/food-search'
+import { BarcodeScanner } from '@/components/nutrition/barcode-scanner'
 
 /**
- * Logging food (O7): one tap for something eaten before, or typed in off a label. Searching a food
- * database and scanning a barcode arrive next and fill in the same fields.
+ * Logging food (O7): searched for, scanned off the packet, one tap for something eaten before, or
+ * typed in off a label — every way ends in the same `logFood`.
  *
  * The typed fields hold their own state — React resets a form once its action has run, refused
  * or not (CLAUDE.md), and a refusal here would otherwise wipe four numbers copied off a label.
@@ -74,6 +75,7 @@ export function AddFood({
       {copyState?.error && <p role="alert" className="text-sm text-danger">{copyState.error}</p>}
 
       <FoodSearch day={day} />
+      <BarcodeScanner day={day} />
 
       {recent.length > 0 && (
         <div>

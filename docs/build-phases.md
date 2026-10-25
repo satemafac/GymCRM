@@ -634,6 +634,39 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-10-24 — two asks, queued at the front
+
+He is using it day to day: "the people I have set up on it haven't had any issues and mentioned
+that everything is very straightforward." Two asks came with it.
+
+- **O16 · Edit every part of an exercise — the category above all.** *Verified in the code:* the
+  library page can add an exercise and add or change its video, and nothing else; the exercise's own
+  page shows its category without a way to change it. Name and category ARE editable — but only from
+  inside a workout (the builder's "edit the exercise"), so an exercise that is in no workout can be
+  re-filed only by deleting it and adding it again, exactly as he says. **Plan:** one edit form for
+  every field — name, category, video, notes, muscles, archived — on the exercise's own page and on
+  each library row, reusing the builder's. The duplicate check already in `updateExercise` (same name
+  in the same category) stays; workouts and logged sets follow an exercise by id, so re-filing moves
+  nothing else. Small.
+- **O17 · Suggested demo videos for the exercises he has not filmed.** He will not film ~600 soon
+  and asked for an AI integration to find and link relevant YouTube videos meanwhile. **Plan:**
+  - Source: the YouTube Data API (`search.list`, embeddable videos only, strict safe search) — not a
+    model's memory, which invents URLs. 100 quota units a search against a free 10,000 a day is
+    about 100 exercises a day, so a week for 600, or a quota raise.
+  - Choosing: short form demos first; channels he trusts if he names some. Optionally a small model
+    (Haiku-class, through the AI Gateway) picks among the top five by title, channel and length —
+    cents for the lot. That is O15's open question (which provider, who pays) in miniature.
+  - **He approves each one** — accept, try another, skip, in bulk by category. Nothing is attached
+    unseen: a wrong form demo teaches the wrong movement under his name.
+  - His own video always wins: a suggestion fills a blank and gives way the moment he adds his.
+  - Plays in the existing player (the youtube-nocookie allowlist and `EMBED_SANDBOX`, `lib/video.ts`).
+  - Needs from Stalanic a YouTube Data API key in Vercel ([go-live 2.8](go-live-checklist.md)); from
+    him, channels to prefer or avoid, and yes or no to the model.
+
+**The order from here (2026-10-24):** O16 → O17 → nutrition step 3 (the barcode scanner, which needs
+a phone to verify) → O9 periodization (waiting on his write-ups) → O3 the 500-exercise library
+(waiting on his sign-off). The numbered list below is the plan of 2026-10-04 with its progress.
+
 1. **Programs (O4), recurring workouts (O6) and selling them (O8) — one model.** A programme is
    weeks × days of existing workout templates (HubFit's "Calendar" programme). Assigning it with
    a start date writes ordinary dated `workout_assignments` — they already carry `scheduled_on`
@@ -720,7 +753,7 @@ conversation from the inbox.
    quoting maintenance (2,175) beside its own grams' 2,180, a day's "Logged …" following the
    client to the next day, and calories without thousands separators.
    ✅ **Step 1 deployed 2026-10-17** (`bff9f2b`); not yet walked on production.
-   ✅ **Step 2, food search, built 2026-10-17** (not yet deployed): the USDA's everyday foods —
+   ✅ **Step 2, food search, built and deployed 2026-10-17** (`cf6ac29`): the USDA's everyday foods —
    13,355 of them (5,431 survey foods named as eaten, 301 Foundation, 7,623 SR Legacy; identical
    names collapsed onto the friendliest), from FoodData Central's public-domain downloads, kept in
    the app so a search takes about 5 ms. A food is logged by its own portions ("1 banana, 126 g",

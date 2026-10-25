@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "untapped",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "web", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "untapped-utc",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["TZ=UTC", "RESEND_API_KEY=re_placeholder_local_walk", "pnpm", "--dir", "web", "dev"],
+      "port": 3000
+    }
+  ]
+}

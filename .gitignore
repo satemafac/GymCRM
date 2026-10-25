@@ -382,8 +382,13 @@ dev-debug.log
 # tasks/
 .gstack/
 
-# Claude Code local state
-.claude/
+# Claude Code local state. Shared config is let through so cloud sessions, which start from
+# a fresh clone, get the hook that installs dependencies.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/launch.json
+*/**/.claude/
 
 # Installed agent skills (reinstall via `npx skills install`; recorded in skills-lock.json)
 .agents/

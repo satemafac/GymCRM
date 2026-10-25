@@ -92,6 +92,16 @@ pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-onl
 All suites are expected green (**1134 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
+**A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
+comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the eleven pure suites run
+(stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
+studio-time). The other thirty need the local database. There is no `.env.local` either, so
+no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
+production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
+`launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
+`skills-lock.json`).
+
 **The body map is a third-party drawing behind our own vocabulary.** `MuscleMap` renders
 `@plexapro/react-body-highlighter` (MIT) but keeps its original `primary`/`secondary` props in
 our 20-muscle words, because `MUSCLES` is pinned by a check constraint with 128 exercises

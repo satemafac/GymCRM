@@ -75,7 +75,7 @@ pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — 
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
 pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
-pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order
+pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order; on clients of its own, leaving every other conversation as it found it
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 pnpm verify:template-copy # renaming (upcoming follows, history doesn't) + the atomic copy Programs builds on
 pnpm verify:categories  # one category list (in step with his v2 library) + the Core/Stability merge
@@ -89,7 +89,7 @@ pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 ```
 
-All suites are expected green (**1148 assertions across 49 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1149 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -245,10 +245,12 @@ lets through are exactly the ones in no list. Leaks surface as phantom data in t
 walk ("Later · 6 workouts" on a two-week program), so they cost more than disk. The opposite
 failure is worse: until 2026-10-25 `verify:expiry` STARTED by deleting every ledger row and
 subscription in the seed workspace and zeroing every balance, so each run took client@untapped.dev
-to 0 credits and erased their history under the next walk. A suite that needs a clean slate makes
-its own client (`verify:expiry` now does), and one that calls something global (the nightly
-`expire_credits()` sweep) puts back whoever else it reached and ends by asserting everyone else
-is as it found them.
+to 0 credits and erased their history under the next walk. `verify:messages` wrote into that
+client's real thread, marked it read, and ended by deleting every message in the workspace, and it
+removed its users' logins but not their profiles (42 had piled up). A suite that needs a clean
+slate makes its own clients (both now do), and one that calls something global (the nightly
+`expire_credits()` sweep) puts back whoever else it reached. Both end by asserting everyone else
+is as they found them.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

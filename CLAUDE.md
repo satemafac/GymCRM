@@ -65,7 +65,7 @@ pnpm verify:programs    # public storefront: published-only, replay-safe purchas
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 pnpm verify:refresh     # dashboard auto-refresh timing: active/idle/hidden/return — pure unit tests
 pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy numbers), append-only acceptances
-pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late
+pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late; on a client of its own, leaving everyone else as it found them
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
 pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past
@@ -89,7 +89,7 @@ pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 ```
 
-All suites are expected green (**1146 assertions across 49 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1148 assertions across 49 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -242,7 +242,13 @@ one week three suites leaked: `verify:programs` left a "Shred Day 1" workout and
 assignment behind on EVERY run since August (and wiped every program in the seed workspace), and
 two new suites left rows when a run crashed or was broken on purpose — the rows a broken guard
 lets through are exactly the ones in no list. Leaks surface as phantom data in the next manual
-walk ("Later · 6 workouts" on a two-week program), so they cost more than disk.
+walk ("Later · 6 workouts" on a two-week program), so they cost more than disk. The opposite
+failure is worse: until 2026-10-25 `verify:expiry` STARTED by deleting every ledger row and
+subscription in the seed workspace and zeroing every balance, so each run took client@untapped.dev
+to 0 credits and erased their history under the next walk. A suite that needs a clean slate makes
+its own client (`verify:expiry` now does), and one that calls something global (the nightly
+`expire_credits()` sweep) puts back whoever else it reached and ends by asserting everyone else
+is as it found them.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

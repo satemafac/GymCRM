@@ -27,6 +27,8 @@ export type ActionState = { error?: string; ok?: string } | undefined
 // Turn raw Postgres RAISE messages from the credit RPCs into friendly copy.
 function friendly(message: string): string {
   if (/insufficient credits/i.test(message)) return "You don't have any session credits left."
+  // request_booking's: a typed time in the past, or a picker slot that started while the tab was open.
+  if (/session has to be in the future/i.test(message)) return 'The session has to be in the future.'
   if (/that client already has a session/i.test(message))
     return 'That client already has a session at that time.'
   if (/pick a client/i.test(message)) return 'Pick a client.'
@@ -82,6 +84,10 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
   if (error) {
     if (/insufficient credits/i.test(error.message)) {
       return { error: 'They have no session credits left — add some first.' }
+    }
+    // Refused before anything moved: no credit came off and the client was not told.
+    if (/session has to be in the future/i.test(error.message)) {
+      return { error: 'The session has to be in the future — nothing was booked and no credit was taken.' }
     }
     return { error: friendly(error.message) }
   }

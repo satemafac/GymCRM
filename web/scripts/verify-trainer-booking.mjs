@@ -15,6 +15,9 @@
 //   - the TRAINER cannot be double-booked either, which request_booking never had to guard
 //     because a human approved every request; removing approval removes that check
 //   - a trainer cannot book someone who isn't on their roster
+//   - a CLIENT's own request (request_booking) has to start in the future: until 2026-10-25 the
+//     free-time form accepted a session weeks in the past and held a credit for it. So does the
+//     trainer's booking, which went in confirmed, took the credit and told the client
 //   - cancelling a trainer-booked session returns the credit, same as any other
 //   - and a cancel tells the other side. Driven through lib/booking-cancel.ts — the body of the
 //     cancelBooking action — signed in as the real trainer and client: a trainer's cancel
@@ -58,6 +61,9 @@ const plusHour = (iso) => new Date(new Date(iso).getTime() + 3600_000).toISOStri
 // A late cancel needs a session INSIDE the cancellation window, so it cannot live 400 days out.
 // Its note is its stamp.
 const LATE_NOTE = 'verify:trainer-booking late cancel'
+// A session in the past, requested or booked, lives outside that window too, if a broken guard
+// lets one through.
+const PAST_NOTE = 'verify:trainer-booking in the past'
 // Typed as a cancel reason. It must never reach a notification: those land on lock screens.
 const REASON = 'Knee flared up again, sorry'
 const KID = 'Cancel Kid'
@@ -127,10 +133,11 @@ async function run() {
   const book = (db, args) => db.rpc('create_booking', { _tenant: tenantId, ...args })
 
   // Everything this suite books lives in a window 400+ days out, which nothing else touches,
-  // plus the one late session, stamped by its note. Clearing at BOTH ends matters: run twice
-  // without a db:reset and the second run collided with its own leftovers on the happy path,
-  // so the suite only passed on a fresh database. A suite that only passes once is a suite
-  // that stops being run. Notifications go first: deleting a booking only nulls their link.
+  // plus the late session and anything in the past, stamped by their notes. Clearing at BOTH ends
+  // matters: run twice without a db:reset and the second run collided with its own leftovers on
+  // the happy path, so the suite only passed on a fresh database. A suite that only passes once
+  // is a suite that stops being run. Notifications go first: deleting a booking only nulls
+  // their link.
   const clearBookings = async () => {
     const [{ data: far }, { data: late }] = await Promise.all([
       admin
@@ -139,7 +146,11 @@ async function run() {
         .eq('tenant_id', tenantId)
         .gte('starts_at', at(-1, 0))
         .lte('starts_at', at(10, 0)),
-      admin.from('bookings').select('id').eq('tenant_id', tenantId).eq('client_note', LATE_NOTE),
+      admin
+        .from('bookings')
+        .select('id')
+        .eq('tenant_id', tenantId)
+        .in('client_note', [LATE_NOTE, PAST_NOTE]),
     ])
     const ids = [...(far ?? []), ...(late ?? [])].map((b) => b.id)
     if (ids.length > 0) {
@@ -302,6 +313,76 @@ async function run() {
       _note: null,
     })
     ok('cannot book someone who is not on the roster', !!notMine.error)
+
+    // ---- a client's request has to be in the future -------------------------
+    // As the CLIENT, through request_booking, the function both the free-time form and the
+    // slot picker post to. The first is the case found on 2026-10-25 (a request weeks back, at
+    // 10 AM in the studio); the second is a picker slot that started while the tab sat open.
+    await setBalance(3)
+    const request = (startsAt) =>
+      client.rpc('request_booking', {
+        _tenant: tenantId,
+        _location: null,
+        _trainer: trainerId,
+        _starts_at: startsAt,
+        _ends_at: plusHour(startsAt),
+        _note: PAST_NOTE,
+        _client: clientId,
+      })
+    const weeksAgo = new Date(Date.now() - 24 * 86_400_000)
+    weeksAgo.setUTCHours(14, 0, 0, 0)
+    const old = await request(weeksAgo.toISOString())
+    ok('a client cannot request a session weeks in the past', !!old.error)
+    ok('…refused because it is in the past', /has to be in the future/i.test(old.error?.message ?? ''))
+    const justGone = await request(new Date(Date.now() - 60_000).toISOString())
+    ok('nor one that started a minute ago', /has to be in the future/i.test(justGone.error?.message ?? ''))
+    ok('the refused requests held no credit', (await balance()) === 3)
+    const { count: pastRows } = await admin
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .eq('client_note', PAST_NOTE)
+    ok('and left no booking behind', pastRows === 0)
+
+    const s9 = at(9, 14)
+    const ahead = await client.rpc('request_booking', {
+      _tenant: tenantId,
+      _location: null,
+      _trainer: trainerId,
+      _starts_at: s9,
+      _ends_at: plusHour(s9),
+      _note: null,
+      _client: clientId,
+    })
+    ok('a request in the future still goes through', !ahead.error && ahead.data?.status === 'requested')
+    ok('and holds its one credit', (await balance()) === 2)
+
+    // ---- nor can the trainer book one --------------------------------------
+    // create_booking had the same hole, with more behind it: a past time went in confirmed, took
+    // the credit at once, and told the client about a session that was already over. A future
+    // booking still working is the happy path above.
+    await setBalance(3)
+    const bookPast = (startsAt) =>
+      book(trainer, {
+        _client: clientId,
+        _location: null,
+        _trainer: trainerId,
+        _starts_at: startsAt,
+        _ends_at: plusHour(startsAt),
+        _note: PAST_NOTE,
+      })
+    const oldBooking = await bookPast(weeksAgo.toISOString())
+    ok('the trainer cannot book a client in weeks in the past', !!oldBooking.error)
+    ok('…refused because it is in the past', /has to be in the future/i.test(oldBooking.error?.message ?? ''))
+    const goneBooking = await bookPast(new Date(Date.now() - 60_000).toISOString())
+    ok('nor into one that started a minute ago', /has to be in the future/i.test(goneBooking.error?.message ?? ''))
+    ok('no credit came off for either', (await balance()) === 3)
+    const { count: pastBooked } = await admin
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .eq('client_note', PAST_NOTE)
+    ok('and neither left a booking behind', pastBooked === 0)
 
     // ---- cancelling gives it back ------------------------------------------
     await setBalance(4)

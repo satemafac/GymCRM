@@ -296,7 +296,13 @@ export function ExerciseLibrary({
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/40 bg-elevated px-3 py-2"
         >
           <p className="min-w-0 text-sm text-fg">
-            {`${movedRow.name} is filed under ${movedRow.category}, which this view hides.`}
+            {/* Say what actually hides it: a rename can fall out of the search while the
+                category filter still matches, and "filed under X" would then be no answer. */}
+            {category !== ALL && movedRow.category !== category
+              ? `${movedRow.name} is filed under ${movedRow.category}, which this view hides.`
+              : !movedRow.isActive && !showArchived
+                ? `${movedRow.name} is archived, which this view hides.`
+                : `${movedRow.name} no longer matches “${query.trim()}”.`}
           </p>
           <button
             id={SHOW_MOVED_ID}

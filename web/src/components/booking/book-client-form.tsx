@@ -2,8 +2,9 @@
 
 import { useActionState, useState } from 'react'
 import { bookClientIn, type ActionState } from '@/app/actions/booking'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
+import { addWallClockMinutes } from '@/lib/studio-time'
 import { describeSlot, describeSpan, weeklyDates, type SeriesEnd } from '@/lib/weekly-series'
 import { cn } from '@/lib/utils'
 
@@ -58,7 +59,7 @@ export function BookClientForm({
   // so both are computed as plain strings and the server reads them in the studio's zone.
   // Doing this arithmetic with Date() here would apply the BROWSER's offset — book from a
   // laptop still set to Pacific and every session lands three hours out.
-  const endsAt = addMinutes(startsAt, minutes)
+  const endsAt = addWallClockMinutes(startsAt, minutes)
 
   const balance = clients.find((c) => c.id === clientId)?.balance ?? 0
   const firstOn = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(startsAt) ? startsAt.slice(0, 10) : ''
@@ -76,10 +77,14 @@ export function BookClientForm({
         {summary}
       </summary>
 
-      <form action={action} className="space-y-3 border-t border-border p-4">
+      {/* With every field in state, React's reset has nothing to restore and only undoes the
+          checkbox and radios — their defaults stay where they were on first render. A refused
+          weekly booking came back reading "Repeat weekly" unticked over the weekly fields, and
+          the next try would have booked one session. So the reset is cancelled. */}
+      <form action={action} onReset={(e) => e.preventDefault()} className="space-y-3 border-t border-border p-4">
         <div>
           <Label htmlFor="bk-client">Client</Label>
-          <select
+          <Select
             id="bk-client"
             name="clientId"
             required
@@ -95,7 +100,7 @@ export function BookClientForm({
                 {c.name} — {c.balance} left
               </option>
             ))}
-          </select>
+          </Select>
           {/* Booking takes a credit immediately, so a zero balance fails in the database.
               Saying so up front beats letting him fill in a time and then bounce. */}
           <p className="mt-1 text-xs text-subtle">
@@ -119,7 +124,7 @@ export function BookClientForm({
           </div>
           <div className="w-28">
             <Label htmlFor="bk-mins">Length</Label>
-            <select
+            <Select
               id="bk-mins"
               className={selectClass}
               value={minutes}
@@ -130,7 +135,7 @@ export function BookClientForm({
                   {m} min
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
         <input type="hidden" name="endsAt" value={endsAt} />
@@ -196,7 +201,7 @@ export function BookClientForm({
         {locations.length > 0 && (
           <div>
             <Label htmlFor="bk-loc">Location</Label>
-            <select
+            <Select
               id="bk-loc"
               name="locationId"
               className={selectClass}
@@ -209,7 +214,7 @@ export function BookClientForm({
                   {l.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 
@@ -257,27 +262,5 @@ export function BookClientForm({
         {state?.ok && <p className="text-sm text-brand">{state.ok}</p>}
       </form>
     </details>
-  )
-}
-
-/**
- * "2026-09-12T17:30" + 60 -> "2026-09-12T18:30", by calendar arithmetic on the string.
- *
- * Deliberately not `new Date(v).getTime() + ms`: a datetime-local value carries no offset,
- * so Date parses it in the browser's zone and formatting it back would shift the wall-clock
- * time for anyone whose laptop is not on studio time. Minutes are the only unit that can
- * roll here, and Date.UTC does the day/month/year carrying without ever touching a zone.
- */
-function addMinutes(value: string, minutes: number): string {
-  if (!value) return ''
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
-  if (!m) return ''
-  const [, y, mo, d, h, mi] = m.map(Number) as unknown as number[]
-  const t = Date.UTC(y, mo - 1, d, h, mi) + minutes * 60_000
-  const out = new Date(t)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return (
-    `${out.getUTCFullYear()}-${pad(out.getUTCMonth() + 1)}-${pad(out.getUTCDate())}` +
-    `T${pad(out.getUTCHours())}:${pad(out.getUTCMinutes())}`
   )
 }

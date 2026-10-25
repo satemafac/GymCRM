@@ -84,20 +84,21 @@ pnpm verify:roster      # finding a client in the picker (accents, word order) �
 pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound client link, due-today badge
 pnpm verify:program-calendar # programs as weeks × days: copies at both steps, dates, in-person rule, stop, calendar grouping
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
-pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
+pnpm verify:studio-time  # a typed time means studio time on a UTC server, and neither an action nor a form (on a Pacific-time phone too) reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
+pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 ```
 
-All suites are expected green (**1196 assertions across 50 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1216 assertions across 51 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twelve pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the thirteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, barcode). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode). The other thirty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -233,7 +234,12 @@ fed to calendars that way, while local dev, a Mac in Eastern time, kept getting 
 had been pinned to the studio zone for months (`formatDateTime`); input never was.
 `studioTimeToIso` (`lib/studio-time.ts`) is the only way an action reads a posted time, and
 `verify:studio-time` runs under `TZ=UTC` and fails if one reaches for `new Date()`. To see times
-as production does, run the dev server with `TZ=UTC`.
+as production does, run the dev server with `TZ=UTC`. The browser makes the same mistake one step
+earlier, in the client's zone. Until 2026-10-25 the client's request form worked its end time out
+with `Date` and sent it as UTC, while its start was read at the studio, so a phone on Pacific
+time asking for 6 to 7 PM asked for 6 to 10. A form works an end time out on the clock face with
+`addWallClockMinutes`. The suite fails on `new Date()` in any component with a `datetime-local`
+field, and runs that half in a child process set to Pacific time.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed
@@ -242,6 +248,19 @@ description and checklist typed above it. `required`/`pattern` cover what the br
 (the workout builder leans on that); anything only the server can refuse — a unique link, a list
 limit — needs controlled fields, as in `program-sale.tsx`. Suspect it in any form whose action
 can return `{ error }`.
+
+**And a controlled field is not enough for a select, a checkbox or a radio.** React runs the
+form's own `reset()` at the end of the commit, after writing every field. Inputs and textareas
+come through, because React keeps their defaults in step with their values. Selects, checkboxes
+and radios do not: a select falls back to its first option and a checkbox to where it started,
+while state still holds the choice. The next submit posts what the screen shows. On 2026-10-25 a
+refused rename left an exercise's category reading "Upper Body", one Save away from re-filing
+it. A refused weekly booking came back with "Repeat weekly" unticked over the weekly fields.
+Any re-render repairs it, so typing anywhere hides it, and a Save straight after the refusal does
+not. A controlled select is `Select` (`components/ui/form`), which keeps its options' defaults in
+step. A form whose fields are all in state can cancel the reset (`onReset={(e) =>
+e.preventDefault()}`, as `book-client-form.tsx` does for its checkbox). `verify:form-reset`
+fails on a bare controlled select.
 
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it

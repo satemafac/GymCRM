@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { createPackage, setPackageActive, type ActionState } from '@/app/actions/scheduling'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { formatMoney } from '@/lib/utils'
 import { RowAction } from './row-action'
 import type { PackageRow } from '@/lib/scheduling-data'
@@ -49,7 +49,7 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
         </div>
         <div>
           <Label htmlFor="pkg-kind">Type</Label>
-          <select
+          <Select
             id="pkg-kind"
             name="kind"
             value={kind}
@@ -58,7 +58,7 @@ export function PackageManager({ packages }: { packages: PackageRow[] }) {
           >
             <option value="package">One-off package</option>
             <option value="subscription">Subscription</option>
-          </select>
+          </Select>
         </div>
         {kind === 'subscription' && (
           <div>

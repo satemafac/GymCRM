@@ -5,9 +5,10 @@
 // laptop in Eastern time reproduces. Until 2026-10-14 every session the trainer booked was
 // stored four hours early on production — `new Date("2026-10-20T18:00")` is 6 PM UTC there —
 // while local dev, on a Mac in Eastern time, kept getting it right.
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { studioTimeToIso } from '../src/lib/studio-time'
+import { addWallClockMinutes, studioTimeToIso } from '../src/lib/studio-time'
 
 let pass = 0,
   fail = 0
@@ -53,6 +54,47 @@ ok('a date with no time is refused', studioTimeToIso('2026-10-20') === null)
 ok('February 31st is refused rather than rolled into March', studioTimeToIso('2026-02-31T10:00') === null)
 ok('hour 25 is refused', studioTimeToIso('2026-10-20T25:00') === null)
 
+// ---- an end time worked out from a typed start (the forms do this in the browser) --------
+ok('an hour after 5:30 PM is 6:30 PM, on the clock face', addWallClockMinutes('2026-09-12T17:30', 60) === '2026-09-12T18:30')
+ok('it carries into the next day, month and year', addWallClockMinutes('2026-12-31T23:30', 45) === '2027-01-01T00:15')
+ok('seconds are allowed and dropped', addWallClockMinutes('2026-10-20T18:00:00', 30) === '2026-10-20T18:30')
+ok('nothing typed, or nothing readable, gives nothing', addWallClockMinutes('', 60) === '' && addWallClockMinutes('soon', 60) === '')
+const asked = { startsAt: '2026-10-30T18:00', endsAt: addWallClockMinutes('2026-10-30T18:00', 60) }
+ok(
+  'a 60-minute request reaches the database 60 minutes long',
+  Date.parse(studioTimeToIso(asked.endsAt)!) - Date.parse(studioTimeToIso(asked.startsAt)!) === 60 * 60_000,
+)
+
+// The browser is in the client's zone, which need not be the studio's: a phone on Pacific time.
+// This process is pinned to UTC, so that half runs in a child set to Pacific.
+const pacific = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      ...process.execArgv,
+      '--input-type=module',
+      '-e',
+      `import { addWallClockMinutes } from ${JSON.stringify(join(__dirname, '..', 'src', 'lib', 'studio-time.ts'))}
+       console.log(JSON.stringify({
+         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+         helper: addWallClockMinutes('2026-10-30T18:00', 60),
+         theirClockChange: addWallClockMinutes('2026-11-01T01:30', 60),
+         oldWay: new Date(new Date('2026-10-30T18:00').getTime() + 60 * 60000).toISOString(),
+       }))`,
+    ],
+    { env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8' },
+  ),
+) as { zone: string; helper: string; theirClockChange: string; oldWay: string }
+ok('the browser half runs on a phone set to Pacific time', pacific.zone === 'America/Los_Angeles')
+ok(
+  'where the old request form asked for 6 to 10 PM, not 6 to 7',
+  Date.parse(pacific.oldWay) - Date.parse(studioTimeToIso('2026-10-30T18:00')!) === 4 * 60 * 60_000,
+)
+ok('and the clock-face end is the same on that phone as anywhere', pacific.helper === '2026-10-30T19:00')
+// Reading it in the phone's own zone and back agrees on every night but the one its clocks
+// change, so only this case tells a clock-face sum from a local-time one.
+ok("even on the night that phone's clocks go back", pacific.theirClockChange === '2026-11-01T02:30')
+
 // ---- no server action reads a posted time any other way ----------------------------------
 // The helper is only right if it is used. A form's times reach actions as `parsed.data.…`,
 // `formData.get(…)` or a slot's `.startsAt` / `.endsAt`; none of those may go into new Date().
@@ -71,6 +113,26 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
 ok(
   `no server action parses a posted time with new Date()${offenders.length ? ` — ${offenders.join(', ')}` : ''}`,
   offenders.length === 0,
+)
+
+// The browser half of the same rule: a form with a typed time works nothing out with Date,
+// which would read it in the phone's zone (the request form's end time did, until 2026-10-25).
+const src = join(__dirname, '..', 'src')
+const typedTimeForms: string[] = []
+const formOffenders: string[] = []
+for (const file of (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'))) {
+  const source = readFileSync(join(src, file), 'utf8')
+  if (!source.includes('datetime-local')) continue
+  typedTimeForms.push(file)
+  source.split('\n').forEach((line, i) => {
+    if (/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line)) return
+    if (/new Date\(/.test(line)) formOffenders.push(`${file}:${i + 1}`)
+  })
+}
+ok(`the scan found the forms with a typed time (${typedTimeForms.length})`, typedTimeForms.length >= 2)
+ok(
+  `none of them uses new Date()${formOffenders.length ? ` — ${formOffenders.join(', ')}` : ''}`,
+  formOffenders.length === 0,
 )
 
 console.log(`\n${pass} passed, ${fail} failed`)

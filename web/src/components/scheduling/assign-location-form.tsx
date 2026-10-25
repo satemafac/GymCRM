@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { assignClientLocation, type ActionState } from '@/app/actions/scheduling'
-import { MiniSubmit, selectClass } from '@/components/ui/form'
+import { MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
 
@@ -24,7 +24,7 @@ export function AssignLocationForm({
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="clientId" value={clientId} />
-      <select
+      <Select
         name="locationId"
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -37,7 +37,7 @@ export function AssignLocationForm({
             {l.name}
           </option>
         ))}
-      </select>
+      </Select>
       <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
         Save location
       </MiniSubmit>

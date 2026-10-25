@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react'
 import { createInvites, type ActionState } from '@/app/actions/invitations'
-import { Label, FieldError, SubmitButton, selectClass } from '@/components/ui/form'
+import { Label, FieldError, SubmitButton, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 
 /**
@@ -46,7 +46,7 @@ export function InviteClientForm() {
 
       <div>
         <Label htmlFor="invite-role">Joining as</Label>
-        <select
+        <Select
           id="invite-role"
           name="role"
           value={role}
@@ -55,7 +55,7 @@ export function InviteClientForm() {
         >
           <option value="client">Client</option>
           <option value="trainer">Trainer — full access to your workspace</option>
-        </select>
+        </Select>
         {/* Said plainly, because it is not obvious from a dropdown and it is not reversible
             by accident: a trainer sees every client, every balance and every payment. */}
         {role === 'trainer' && (

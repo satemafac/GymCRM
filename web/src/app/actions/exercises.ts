@@ -74,36 +74,6 @@ export async function createExercise(
   return { ok: `${name} added.` }
 }
 
-// Attach or change a demo video. Kept separate from create so the trainer can fill these
-// in over time without re-entering the exercise.
-export async function setExerciseVideo(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const ctx = await requireCoach()
-  if (!ctx?.active) return { error: 'Only trainers can manage the library.' }
-
-  const id = String(formData.get('id') ?? '')
-  if (!id) return { error: 'Missing exercise.' }
-  const videoUrl = String(formData.get('videoUrl') ?? '').trim()
-  if (videoUrl && !isSafeExternalUrl(videoUrl)) {
-    return { error: 'Give a full http(s) link to the video.' }
-  }
-
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('exercises')
-    .update({ video_url: videoUrl || null })
-    .eq('id', id)
-    .eq('tenant_id', ctx.active.tenant_id)
-    .select('id')
-  if (error) return { error: error.message }
-  if (!data || data.length === 0) return { error: 'That exercise no longer exists.' }
-
-  refresh()
-  return { ok: videoUrl ? 'Video linked.' : 'Video removed.' }
-}
-
 // Archive rather than delete: a retired exercise may still be referenced by past workouts,
 // and logged_sets.exercise_id is ON DELETE RESTRICT precisely so history cannot be orphaned.
 // The trainer edits an exercise's muscle map himself.
@@ -155,12 +125,16 @@ export async function setExerciseMuscles(
 }
 
 /**
- * Rename, recategorise or re-link an exercise — from inside the workout builder.
+ * Rename, recategorise, re-link or annotate an exercise — the one edit behind every screen
+ * that offers it (O16): the workout builder, each library row and the exercise's own page.
  *
- * Terrence asked to edit exercises "directly while adding them to workouts" rather than
- * leaving for the library. This changes the exercise EVERYWHERE: every workout that uses it
- * and every client's history, which reads the name through the same row. The builder says so
- * next to the Save button, because on the row beside it "edit" means only this workout.
+ * Terrence first asked to edit exercises "directly while adding them to workouts"; on
+ * 2026-10-24 he asked to edit "every part of an exercise, specifically the category", because
+ * an exercise in no workout could only be re-filed by deleting it and adding it again. This
+ * changes the exercise EVERYWHERE: every workout that uses it and every client's history,
+ * which read the name and category through the same row. Re-filing moves nothing else —
+ * `workout_template_items.exercise_id` and `logged_sets.exercise_id` point at the row by id,
+ * and nothing copies the category anywhere.
  *
  * The video link is where his own filmed demos will go — he is recording one per exercise and
  * hosting them as unlisted YouTube videos, which the in-app player already embeds.
@@ -177,9 +151,11 @@ export async function updateExercise(
     name: formData.get('name'),
     category: formData.get('category'),
     videoUrl: formData.get('videoUrl') || undefined,
+    // A form without the field leaves the notes as they are; a blank one clears them.
+    notes: formData.has('notes') ? String(formData.get('notes')) : undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { exerciseId, name, category, videoUrl } = parsed.data
+  const { exerciseId, name, category, videoUrl, notes } = parsed.data
 
   // Checked on write AND on render (isSafeExternalUrl, lib/utils): a demo link is trainer-
   // authored and shown to his clients, so a `javascript:` URL here is a stored-XSS sink.
@@ -190,7 +166,12 @@ export async function updateExercise(
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('exercises')
-    .update({ name, category, video_url: videoUrl || null })
+    .update({
+      name,
+      category,
+      video_url: videoUrl || null,
+      ...(notes !== undefined && { notes: notes || null }),
+    })
     .eq('id', exerciseId)
     .eq('tenant_id', ctx.active.tenant_id)
     .select('id')

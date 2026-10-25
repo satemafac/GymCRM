@@ -7,6 +7,7 @@ import { getExerciseDetail, getExerciseSessions } from '@/lib/exercise-stats'
 import { isTenantClient, tenantToday } from '@/lib/check-in-data'
 import { getManagedClients } from '@/lib/scheduling-data'
 import { getProfile } from '@/lib/profile-data'
+import { getExerciseCategories } from '@/lib/coaching-data'
 import { ExerciseDetail } from '@/components/exercises/exercise-detail'
 
 // One exercise: what it works, and how you've done on it over time.
@@ -61,11 +62,13 @@ export default async function ExercisePage({
     whose = match && !match.isSelf ? match.name : null
   }
 
-  const [sessions, today] = await Promise.all([
+  const [sessions, today, categories] = await Promise.all([
     historyClientId
       ? getExerciseSessions(supabase, { tenantId, clientId: historyClientId, exerciseId: id })
       : Promise.resolve([]),
     tenantToday(supabase, tenantId),
+    // Only staff can edit an exercise (exercises_manage), so only staff need the picker's list.
+    ctx.isCoach ? getExerciseCategories(supabase, tenantId) : Promise.resolve([]),
   ])
 
   // Back to the library the way you left it, not to an unfiltered list of 128. The filter
@@ -105,6 +108,7 @@ export default async function ExercisePage({
           today={today}
           whose={whose}
           canEdit={ctx.isCoach}
+          categories={categories}
         />
       </div>
     </>

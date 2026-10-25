@@ -15,7 +15,7 @@ import {
   type ActionState,
 } from '@/app/actions/program-calendar'
 import { updateTemplate, type ActionState as WorkoutActionState } from '@/app/actions/workouts'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { TemplateBuilder } from '@/components/workouts/template-builder'
 import { useActionRefresh } from '@/lib/use-action-refresh'
@@ -199,7 +199,7 @@ function AddWorkout({
       <input type="hidden" name="day" value={day} />
       <div>
         <Label htmlFor={`add-${week}-${day}`}>{`Workout for week ${week}, day ${day}`}</Label>
-        <select
+        <Select
           id={`add-${week}-${day}`}
           name="source"
           value={source}
@@ -212,7 +212,7 @@ function AddWorkout({
             </option>
           ))}
           <option value="">A new, blank workout…</option>
-        </select>
+        </Select>
         {source !== '' && (
           <p className="mt-1 text-xs text-subtle">
             The program gets its own copy — changing it here leaves your library workout alone.

@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { PlayCircleIcon, TrophyIcon } from '@heroicons/react/24/outline'
+import { flushSync } from 'react-dom'
+import { PencilSquareIcon, PlayCircleIcon, TrophyIcon } from '@heroicons/react/24/outline'
 import {
   buildSeries,
   METRIC_LABELS,
@@ -15,7 +16,7 @@ import { cn, isSafeExternalUrl } from '@/lib/utils'
 import { youtubeEmbed } from '@/lib/video'
 import { MuscleMap } from '@/components/exercises/muscle-map'
 import { VideoPlayer } from '@/components/exercises/video-player'
-import { MuscleEditor } from '@/components/exercises/muscle-editor'
+import { ExerciseEditForm } from '@/components/exercises/exercise-edit-form'
 import { ProgressChart, formatValue } from '@/components/exercises/progress-chart'
 import { primaryMuscleLabel } from '@/lib/exercise-categories'
 
@@ -71,6 +72,7 @@ export function ExerciseDetail({
   today,
   whose,
   canEdit,
+  categories = [],
 }: {
   exerciseId: string
   name: string
@@ -85,8 +87,11 @@ export function ExerciseDetail({
   /** Whose history this is: null for "yours", otherwise a client's name (coach view). */
   whose: string | null
   canEdit: boolean
+  /** The categories it can be filed under — staff only, for the editor. */
+  categories?: string[]
 }) {
   const [tab, setTab] = useState<Tab>('summary')
+  const [editing, setEditing] = useState(false)
   const [metric, setMetric] = useState<Metric>('heaviest_weight')
   const [range, setRange] = useState<Range>('1y')
 
@@ -114,26 +119,72 @@ export function ExerciseDetail({
   const historySessions = useMemo(() => [...sessions].reverse(), [sessions])
   const embed = useMemo(() => youtubeEmbed(videoUrl), [videoUrl])
 
+  // From How to, the editor opens at the top of the page — out of sight on a phone scrolled
+  // down to the map — so focus moves into it, which brings it into view (without animation).
+  const editFromHowTo = () => {
+    flushSync(() => setEditing(true))
+    document.getElementById('exercise-editor')?.focus()
+  }
+
   return (
     <div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-medium text-fg">{name}</h1>
+          {/* The category is always shown now, not only when there is no muscle map: it is
+              the thing he most wanted to change (O16), so a re-file has to be visible here. */}
           <p className="mt-0.5 text-sm text-muted">
-            {primaryMuscles.length > 0 ? (
+            {category}
+            {primaryMuscles.length > 0 && (
               <>
+                {' · '}
                 {/* On a stretch the highlighted muscle is the one being LENGTHENED, not
                     worked, so calling it "Primary" reads as a training claim it isn't.
                     Terrence's call on the muscle-map review: "Change it to target area."  */}
                 {primaryMuscleLabel(category)}:{' '}
                 <span className="text-fg">{muscleList(primaryMuscles)}</span>
               </>
-            ) : (
-              category
             )}
           </p>
         </div>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
+            aria-controls={editing ? 'exercise-editor' : undefined}
+            className={cn(
+              'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm transition-[transform,color,border-color] duration-150 hover:border-border-strong hover:text-fg active:scale-[0.98]',
+              editing ? 'border-border-strong text-fg' : 'border-border text-muted',
+            )}
+          >
+            <PencilSquareIcon className="h-4 w-4" aria-hidden />
+            Edit
+          </button>
+        )}
       </div>
+
+      {/* Every part of the exercise, in the same editor as the library and the builder. Here,
+          above the tabs, so it is one tap from any of them — and the only editor on the page:
+          How to shows the map read-only rather than a second muscle editor beside this one. */}
+      {canEdit && editing && (
+        <div id="exercise-editor" tabIndex={-1} className="mt-4 rounded-lg">
+          <ExerciseEditForm
+            key={exerciseId}
+            exercise={{
+              id: exerciseId,
+              name,
+              category,
+              videoUrl,
+              notes,
+              primaryMuscles,
+              secondaryMuscles,
+            }}
+            categories={categories}
+            onDone={() => setEditing(false)}
+          />
+        </div>
+      )}
 
       <div
         role="tablist"
@@ -263,19 +314,11 @@ export function ExerciseDetail({
 
       {tab === 'howto' && (
         <div className="mt-5 space-y-4">
-          {/* Staff get the editable map here rather than the static one — How-to is where a
-              trainer is already looking when they think "that mapping is wrong". A client
-              sees exactly what they saw before. */}
-          {canEdit ? (
-            <MuscleEditor
-              exerciseId={exerciseId}
-              primary={primaryMuscles}
-              secondary={secondaryMuscles}
-              category={category}
-            />
-          ) : (
-            <MuscleMap primary={primaryMuscles} secondary={secondaryMuscles} />
-          )}
+          {/* Read-only for everyone now. Staff used to get the muscle editor here; it moved
+              into Edit, above, with the rest of the exercise, so the page never carries two
+              editors for one map. How to is still where he is looking when he thinks "that
+              mapping is wrong", so the button at the end of the tab opens that one editor. */}
+          <MuscleMap primary={primaryMuscles} secondary={secondaryMuscles} />
 
           {notes && <p className="whitespace-pre-wrap text-sm text-fg">{notes}</p>}
 
@@ -298,10 +341,21 @@ export function ExerciseDetail({
             !notes && (
               <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-subtle">
                 {canEdit
-                  ? 'No coaching notes yet. Add a demo link or cues from the exercise library.'
+                  ? 'No how-to notes or demo video yet.'
                   : 'The muscle map above shows what this movement works. Ask your trainer if you want a demo.'}
               </p>
             )
+          )}
+
+          {canEdit && (
+            <button
+              type="button"
+              onClick={editFromHowTo}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-4 text-sm text-muted transition-[transform,color,border-color] duration-150 hover:border-border-strong hover:text-fg active:scale-[0.98]"
+            >
+              <PencilSquareIcon className="h-4 w-4" aria-hidden />
+              Edit muscle map, notes and video
+            </button>
           )}
         </div>
       )}

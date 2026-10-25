@@ -91,7 +91,7 @@ pnpm verify:form-reset   # a controlled select is Select, a form with a controll
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 ```
 
-All suites are expected green (**1217 assertions across 51 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1224 assertions across 51 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -158,15 +158,20 @@ shared reference data, readable by anyone signed in and written only by migratio
 rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
 FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
 (the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
-salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. **The barcode
+salmon and "white rice" is rice. Below those tiers a typed word that ENDS a word in the name comes
+first, then one that starts a word, then one buried inside (20261025000003): food names are compounds
+whose last part says what they are, so "berries" finds blueberries before babyfood while "cola" no
+longer finds "Chocolate dip" before a cola. Substrings still match, so "burger" keeps the
+cheeseburger. `verify:nutrition` holds the ranking to real queries. **The barcode
 scanner (step 3) caches Open Food Facts products into that same table** (`off:<code>`, `source =
 'off'`, rank 3, so they follow the USDA's foods among equally good matches — "nutella" still finds the
 jar first) — written with the SERVICE ROLE by
 `/api/foods/barcode`, from JSON anyone can edit, so `mapOffProduct` (`lib/open-food-facts.ts`) is
 the boundary and `verify:barcode` holds it; no product reaches `foods` any other way. Codes are
 stored canonically (UPC-A and UPC-E written out as their EAN-13), so one product has one id. OFF's
-numbers are per 100 g or, for a drink, per 100 ml: a portion marked `unit: 'ml'` makes the food read
-in ml (`CatalogFood.unit`) with the same arithmetic. A log entry names the product (`food_id`) only
+numbers are per 100 g or, for a drink, per 100 ml: `foods.unit` ('g' or 'ml') says which, read from
+the serving or, when the label gives none, the packet's quantity (`offIsDrink`), and the food then
+reads in ml (`CatalogFood.unit`) with the same arithmetic. A log entry names the product (`food_id`) only
 if the cache write succeeded — `food_id` references `foods`. The camera decoder is the browser's
 `BarcodeDetector` where it exists and ZXing otherwise, deep-imported by path (`barcode-reader.ts`):
 the package index would pull every symbology, ~119 KB gzip against ~17. Credit "Product data: Open

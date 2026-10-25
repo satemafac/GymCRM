@@ -7,7 +7,7 @@
 // role, and `foods` is read by every workspace. So every way a crowd-edited product can be wrong
 // is asserted here as refused or repaired, not trusted.
 import { barcodeCandidates, checkDigit, expandUpcE, hasValidCheckDigit } from '../src/lib/barcode'
-import { mapOffProduct, offName, offServing } from '../src/lib/open-food-facts'
+import { mapOffProduct, offIsDrink, offName, offServing } from '../src/lib/open-food-facts'
 import { toCatalogFood } from '../src/lib/nutrition-data'
 import { amountLabel } from '../src/lib/nutrition'
 
@@ -144,6 +144,19 @@ if (cola.ok) {
   ok('an amount of a drink reads in ml, not grams', amountLabel(1, null, 250, food.unit) === '250 ml')
 }
 if (m.ok) ok('a food reads in grams', toCatalogFood(m.row as unknown as Record<string, unknown>).unit === 'g')
+
+// A drink whose label gives no serving is still a drink: the packet says so ("0,5 l").
+ok('a packet in ml holds a drink', offIsDrink({ product_quantity_unit: 'ml' }) && !offIsDrink({ product_quantity_unit: 'g' }))
+ok(
+  'and without that field, its printed quantity says it ("0,5 l", "33 cl" but not "400 g")',
+  offIsDrink({ quantity: '0,5 l' }) && offIsDrink({ quantity: '33 cl' }) && !offIsDrink({ quantity: '400 g e' }) && !offIsDrink({}),
+)
+const bottle = mapOffProduct('5000112548167', withBrand({ product_name: 'Coca-Cola Light', brands: 'Coca-Cola', product_quantity_unit: 'ml', quantity: '0,5 l', nutriments: { 'energy-kcal_100g': 0.2 } }))
+ok('a drink with no serving maps', bottle.ok && bottle.row.portions.length === 0 && bottle.row.unit === 'ml')
+if (bottle.ok) {
+  const food = toCatalogFood(bottle.row as unknown as Record<string, unknown>)
+  ok('and reads in ml with no serving to say so — 250 ml, not 250 g', food.unit === 'ml' && amountLabel(1, null, 250, food.unit) === '250 ml')
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail === 0 ? 0 : 1)

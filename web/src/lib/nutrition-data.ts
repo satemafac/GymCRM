@@ -20,8 +20,8 @@ export type FoodEntry = Totals & {
 
 /**
  * A food from the catalogue (public.foods): numbers per 100 g, and its household portions. A
- * drink scanned from Open Food Facts is per 100 ml instead, its serving in ml (`unit`); `grams`
- * then counts millilitres, so the arithmetic is the same and only the words change.
+ * drink scanned from Open Food Facts is per 100 ml instead (`unit`, with or without a serving);
+ * `grams` then counts millilitres, so the arithmetic is the same and only the words change.
  */
 export type CatalogFood = {
   id: string
@@ -41,7 +41,8 @@ export function toCatalogFood(r: Record<string, unknown>): CatalogFood {
     category: (r.category as string | null) ?? null,
     per100: { calories: num(r.calories), protein: num(r.protein_g), carbs: num(r.carbs_g), fat: num(r.fat_g) },
     portions: usable.map((p) => ({ label: p.label as string, grams: Number(p.grams) })),
-    unit: usable.some((p) => p.unit === 'ml') ? 'ml' : 'g',
+    // The food's own unit (20261025000003); a serving in ml said so before that column existed.
+    unit: r.unit === 'ml' || usable.some((p) => p.unit === 'ml') ? 'ml' : 'g',
   }
 }
 

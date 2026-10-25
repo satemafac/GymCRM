@@ -25,6 +25,8 @@ export const OFF_FIELDS = [
   'serving_size',
   'serving_quantity',
   'serving_quantity_unit',
+  'product_quantity_unit',
+  'quantity',
 ].join(',')
 
 export const offProductUrl = (code: string) =>
@@ -47,6 +49,8 @@ export type OffFoodRow = {
   carbs_g: number
   fat_g: number
   portions: FoodPortion[]
+  /** 'ml' for a drink, whose figures are per 100 ml. */
+  unit: 'g' | 'ml'
 }
 
 export type OffUnusable = 'not_found' | 'no_name' | 'no_nutrition' | 'implausible'
@@ -126,6 +130,13 @@ export function offServing(product: Record<string, unknown>): FoodPortion | null
   return portion
 }
 
+/** Whether the packet holds a liquid: its quantity is in ml, cl or l rather than grams. */
+export function offIsDrink(product: Record<string, unknown>): boolean {
+  const unit = clean(product.product_quantity_unit).toLowerCase()
+  if (unit) return unit === 'ml'
+  return /\d\s*(ml|cl|l)\b/i.test(clean(product.quantity))
+}
+
 /**
  * Open Food Facts' answer for one barcode → a catalogue row, or why it cannot be one.
  * `code` is the canonical barcode (`barcodeCandidates`), never the product's own `code` field.
@@ -175,6 +186,9 @@ export function mapOffProduct(code: string, body: unknown): OffMapping {
   }
 
   const serving = offServing(product)
+  // A serving says which it is in; without one the packet does ("330 ml", "0,5 l"). A drink is
+  // still a drink when its label has no serving size, and would otherwise log "250 g".
+  const unit = serving ? (serving.unit ?? 'g') : offIsDrink(product) ? 'ml' : 'g'
   return {
     ok: true,
     notes,
@@ -189,6 +203,7 @@ export function mapOffProduct(code: string, body: unknown): OffMapping {
       carbs_g: round(grams.carbs, 2),
       fat_g: round(grams.fat, 2),
       portions: serving ? [serving] : [],
+      unit,
     },
   }
 }

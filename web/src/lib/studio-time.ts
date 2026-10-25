@@ -37,6 +37,28 @@ export function studioTimeToIso(value: string, timeZone: string = STUDIO_TIME_ZO
   return null
 }
 
+/**
+ * "2026-09-12T17:30" + 60 -> "2026-09-12T18:30": a typed time moved on by some minutes, worked
+ * out on the clock face, so the answer is still studio time and reads back the same way.
+ *
+ * Deliberately not `new Date(v).getTime() + ms`. The value carries no offset, so Date reads it in
+ * the BROWSER's zone — the same mistake as the server's, one step earlier. The client's request
+ * form did that until 2026-10-25 and posted its end time as UTC while its start was read at the
+ * studio, so a phone on Pacific time asking for 6 to 7 PM asked for 6 to 10. Date.UTC carries
+ * the days, months and years without touching a zone. Anything unreadable gives ''.
+ */
+export function addWallClockMinutes(value: string, minutes: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value)
+  if (!m) return ''
+  const [y, mo, d, h, mi] = m.slice(1, 6).map(Number)
+  const out = new Date(Date.UTC(y, mo - 1, d, h, mi) + minutes * 60_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${out.getUTCFullYear()}-${pad(out.getUTCMonth() + 1)}-${pad(out.getUTCDate())}` +
+    `T${pad(out.getUTCHours())}:${pad(out.getUTCMinutes())}`
+  )
+}
+
 /** The other way: an instant as the studio's calendar date, "2026-10-27" — not the runtime's. */
 export function studioDateOf(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))

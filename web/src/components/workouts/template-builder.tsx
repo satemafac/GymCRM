@@ -10,8 +10,7 @@ import {
   updateTemplateItem,
   type ActionState,
 } from '@/app/actions/workouts'
-import { updateExercise } from '@/app/actions/exercises'
-import { MuscleEditor } from '@/components/exercises/muscle-editor'
+import { ExerciseEditForm } from '@/components/exercises/exercise-edit-form'
 import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useActionSuccess } from '@/lib/use-action-success'
@@ -89,93 +88,6 @@ function RemoveItem({
  */
 function categoriesOf(exercises: ExerciseRow[]): string[] {
   return categoryOptions(exercises.map((e) => e.category))
-}
-
-/**
- * The exercise itself — its name, category, demo video and muscle map — edited without
- * leaving the workout. Terrence asked for exactly this: "editing exercises directly while
- * adding them to workouts".
- *
- * The warning is not decoration. On the row this sits inside, "edit" means THIS workout. Here
- * it means every workout that uses the exercise and every client's history, which reads the
- * name through the same row. A trainer renaming "Back squat" to fix a typo wants that; one
- * who thinks he is changing a single workout does not, and should be told before he saves.
- */
-function ExerciseQuickEdit({
-  exercise,
-  categories,
-}: {
-  exercise: ExerciseRow
-  categories: string[]
-}) {
-  const [state, action] = useActionState<ActionState, FormData>(updateExercise, undefined)
-  useActionRefresh(state)
-
-  return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-3">
-      <form action={action} className="space-y-3">
-        <input type="hidden" name="exerciseId" value={exercise.id} />
-        <p className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning">
-          These changes apply to <strong className="font-medium">{exercise.name}</strong> in every
-          workout that uses it, not just this one.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor={`xn-${exercise.id}`}>Name</Label>
-            <Input id={`xn-${exercise.id}`} name="name" defaultValue={exercise.name} required maxLength={120} />
-          </div>
-          <div>
-            <Label htmlFor={`xc-${exercise.id}`}>Category</Label>
-            <select
-              id={`xc-${exercise.id}`}
-              name="category"
-              defaultValue={exercise.category}
-              className={selectClass}
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div>
-          <Label htmlFor={`xv-${exercise.id}`}>Demo video link</Label>
-          {/* His own demos go here. He is filming one per exercise and hosting them as
-              UNLISTED YouTube videos — private ones will not play for his clients. */}
-          <Input
-            id={`xv-${exercise.id}`}
-            name="videoUrl"
-            type="url"
-            inputMode="url"
-            defaultValue={exercise.videoUrl ?? ''}
-            placeholder="https://youtu.be/…"
-          />
-          <p className="mt-1 text-xs text-subtle">
-            Paste a YouTube link. Set your own videos to <strong className="font-medium text-muted">Unlisted</strong>, not Private — private ones will not play for clients.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <MiniSubmit className="border border-border text-fg hover:border-border-strong">
-            Save exercise
-          </MiniSubmit>
-          {state?.error && <span className="text-sm text-danger">{state.error}</span>}
-          {state?.ok && <span className="text-sm text-brand">{state.ok}</span>}
-        </div>
-      </form>
-
-      {/* Its own form and its own save: the muscle map was already built as a self-contained
-          editor with a live preview, and folding it into the form above would make one Save
-          button write two unrelated things. */}
-      <MuscleEditor
-        exerciseId={exercise.id}
-        primary={exercise.primaryMuscles}
-        secondary={exercise.secondaryMuscles}
-        category={exercise.category}
-      />
-    </div>
-  )
 }
 
 /**
@@ -289,7 +201,9 @@ function EditRow({
               aria-expanded={showExercise}
               className="inline-flex min-h-11 cursor-pointer items-center text-left text-sm text-accent transition-opacity hover:opacity-80"
             >
-              {showExercise ? 'Hide exercise details' : `Edit ${current.name} itself — name, video, muscles`}
+              {showExercise
+                ? 'Hide exercise details'
+                : `Edit ${current.name} itself — name, category, video, notes, muscles`}
             </button>
           )}
           {/* On a phone this is the ONLY Remove — the row gives its slot to the name. It
@@ -299,7 +213,11 @@ function EditRow({
         </div>
         {showExercise && current && (
           <div className="mt-2">
-            <ExerciseQuickEdit exercise={current} categories={categories} />
+            {/* The same editor as the library and the exercise's own page (O16), with the
+                warning that here, unlike on the row above, it changes every workout. Keyed by
+                the exercise: its fields hold their own state, so a swapped exercise must start
+                a fresh editor rather than show the last one's name. */}
+            <ExerciseEditForm key={current.id} exercise={current} categories={categories} inWorkout />
           </div>
         )}
       </div>

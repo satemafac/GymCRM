@@ -1,5 +1,6 @@
 import type { createClient } from '@/lib/supabase/server'
 import { toMuscles, type Muscle } from '@/lib/muscles'
+import { categoryOptions } from '@/lib/exercise-categories'
 
 type DB = Awaited<ReturnType<typeof createClient>>
 
@@ -38,6 +39,14 @@ export async function getExercises(db: DB, tenantId: string): Promise<ExerciseRo
     primaryMuscles: toMuscles(e.primary_muscles as string[] | null),
     secondaryMuscles: toMuscles(e.secondary_muscles as string[] | null),
   }))
+}
+
+// The categories an exercise can be filed under in this workspace — the standard ones, then
+// any of the trainer's own in use — for a screen that edits one exercise and so has no library
+// list to derive them from (the exercise's own page). Only the one column is read.
+export async function getExerciseCategories(db: DB, tenantId: string): Promise<string[]> {
+  const { data } = await db.from('exercises').select('category').eq('tenant_id', tenantId)
+  return categoryOptions((data ?? []).map((e) => e.category as string))
 }
 
 export type TemplateRow = {

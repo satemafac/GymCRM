@@ -648,6 +648,7 @@ that everything is very straightforward." Two asks came with it.
   each library row, reusing the builder's. The duplicate check already in `updateExercise` (same name
   in the same category) stays; workouts and logged sets follow an exercise by id, so re-filing moves
   nothing else. Small.
+  ✅ **Built 2026-10-25** (not yet deployed): one editor (`ExerciseEditForm` — name, category, video, notes with controlled fields, plus the muscle map) in the builder, on each library row ("Edit") and on the exercise's own page for staff; no migration.
 - **O17 · Suggested demo videos for the exercises he has not filmed.** He will not film ~600 soon
   and asked for an AI integration to find and link relevant YouTube videos meanwhile. **Plan:**
   - Source: the YouTube Data API (`search.list`, embeddable videos only, strict safe search) — not a

@@ -381,3 +381,50 @@ export async function sendProgramWelcomeEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// --- session reminders ---------------------------------------------------------------------
+
+// The day before a confirmed session (20261026000001). When, where, and how to cancel — never
+// a note, a weight or an injury: this sits in an inbox preview. Exported so verify:reminders
+// can read the words without sending anything.
+export function sessionReminderHtml(opts: {
+  tenantName: string
+  /** "tomorrow" / "today" / "on Thursday", in studio time. */
+  dayText: string
+  /** "Tue, Oct 27, 6:00 PM ET" */
+  whenText: string
+  locationName?: string | null
+  /** Set when the session belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): string {
+  const whose = opts.forName ? `${opts.forName}'s` : 'Your'
+  const where = opts.locationName?.trim() ? ` at <strong>${opts.locationName.trim()}</strong>` : ''
+  return wrap(
+    `<h2 style="margin:0 0 8px">Session reminder</h2>
+     <p>${whose} session with ${opts.tenantName} is ${opts.dayText}:
+        <strong>${opts.whenText}</strong>${where}.</p>
+     <p>Can't make it? Cancel in the app — open your dashboard and cancel the session there.</p>
+     <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+  )
+}
+
+export async function sendSessionReminderEmail(opts: {
+  to: string
+  subject: string
+  tenantName: string
+  dayText: string
+  whenText: string
+  locationName?: string | null
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const { error } = await resend.emails.send({
+    from,
+    to: opts.to,
+    subject: opts.subject,
+    html: sessionReminderHtml(opts),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

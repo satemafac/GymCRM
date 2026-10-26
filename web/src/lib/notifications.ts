@@ -9,6 +9,7 @@ import {
   sendPurchaseEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
+import { tenantSender } from '@/lib/tenant-sender'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -208,8 +209,8 @@ export async function notifyBookingDecision(params: {
 }): Promise<void> {
   try {
     const admin = createAdminClient()
-    const [{ data: tenant }, { data: client }] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+    const [sender, { data: client }] = await Promise.all([
+      tenantSender(admin, params.tenantId),
       admin
         .from('profiles')
         .select('full_name, email, managed_by')
@@ -251,7 +252,8 @@ export async function notifyBookingDecision(params: {
       to
         ? sendBookingDecisionEmail({
             to,
-            tenantName: tenant?.name ?? 'your studio',
+            sender,
+            tenantName: sender.name ?? 'your studio',
             whenText,
             approved: params.approved,
             forName,
@@ -368,8 +370,8 @@ export async function notifyBookingCreated(params: {
 }): Promise<void> {
   try {
     const admin = createAdminClient()
-    const [{ data: tenant }, { data: client }] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+    const [sender, { data: client }] = await Promise.all([
+      tenantSender(admin, params.tenantId),
       admin
         .from('profiles')
         .select('full_name, email, managed_by')
@@ -411,7 +413,8 @@ export async function notifyBookingCreated(params: {
       to
         ? sendBookingCreatedEmail({
             to,
-            tenantName: tenant?.name ?? 'your studio',
+            sender,
+            tenantName: sender.name ?? 'your studio',
             whenText,
             forName,
             series: s ? { slotText: `${s.slot} ET`, count: s.count, span: s.span } : undefined,
@@ -503,8 +506,8 @@ export async function notifyMessage(params: {
       return
     }
 
-    const [{ data: tenant }, { data: client }, { count: unread }] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+    const [sender, { data: client }, { count: unread }] = await Promise.all([
+      tenantSender(admin, params.tenantId),
       admin
         .from('profiles')
         .select('full_name, email, managed_by')
@@ -518,7 +521,7 @@ export async function notifyMessage(params: {
         .eq('from_staff', true)
         .is('read_at', null),
     ])
-    const tenantName = tenant?.name ?? 'your trainer'
+    const tenantName = sender.name ?? 'your trainer'
 
     let to = client?.email ?? null
     let forName: string | undefined
@@ -545,7 +548,7 @@ export async function notifyMessage(params: {
       ]),
       // `unread` includes the message just sent, so 1 means "this is the first one waiting".
       to && (unread ?? 0) <= 1
-        ? sendMessageEmail({ to, tenantName, forName })
+        ? sendMessageEmail({ to, sender, tenantName, forName })
         : Promise.resolve(),
     ])
   } catch {
@@ -681,8 +684,8 @@ export async function notifyCheckInDue(params: {
 }): Promise<{ emailed: boolean }> {
   try {
     const admin = createAdminClient()
-    const [{ data: tenant }, { data: client }, target] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+    const [sender, { data: client }, target] = await Promise.all([
+      tenantSender(admin, params.tenantId),
       admin
         .from('profiles')
         .select('full_name, email, managed_by')
@@ -719,7 +722,8 @@ export async function notifyCheckInDue(params: {
 
     const res = await sendCheckInReminderEmail({
       to,
-      tenantName: tenant?.name ?? 'your trainer',
+      sender,
+      tenantName: sender.name ?? 'your trainer',
       title: params.title,
       dueText: params.dueText,
       checkInId: params.checkInId,
@@ -777,8 +781,8 @@ export async function notifyLowCredits(params: {
 }): Promise<{ error?: string }> {
   try {
     const admin = createAdminClient()
-    const [{ data: tenant }, { data: client }, target] = await Promise.all([
-      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+    const [sender, { data: client }, target] = await Promise.all([
+      tenantSender(admin, params.tenantId),
       admin
         .from('profiles')
         .select('full_name, email, managed_by')
@@ -819,7 +823,8 @@ export async function notifyLowCredits(params: {
     if (to) {
       await sendLowCreditsEmail({
         to,
-        tenantName: tenant?.name ?? 'your trainer',
+        sender,
+        tenantName: sender.name ?? 'your trainer',
         balance: params.balance,
         forName,
       })

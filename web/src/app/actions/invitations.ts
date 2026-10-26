@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { tenantSender } from '@/lib/tenant-sender'
 import { getSessionContext } from '@/lib/auth-context'
 import { getOrigin } from '@/lib/origin'
 import { revalidatePath } from 'next/cache'
@@ -38,6 +40,7 @@ export async function createInvite(_prev: ActionState, formData: FormData): Prom
   const origin = await getOrigin()
   const result = await sendInviteEmail({
     to: parsed.data.email,
+    sender: await tenantSender(createAdminClient(), ctx.active.tenant_id),
     tenantName: ctx.active.tenants?.name ?? 'your trainer',
     inviterName: ctx.user.email,
     acceptUrl: `${origin}/invite/${data.token}`,
@@ -138,7 +141,10 @@ export async function createInvites(_prev: ActionState, formData: FormData): Pro
       acceptUrl: `${origin}/invite/${r.token}`,
     }),
   }))
-  const { sent, failed, reason } = await sendBulkEmail(messages)
+  const { sent, failed, reason } = await sendBulkEmail(
+    messages,
+    await tenantSender(createAdminClient(), tenantId),
+  )
 
   // The invitations exist either way — that is the point of reporting the failure rather than
   // rolling back. A trainer whose email is misconfigured can still hand the links out, which

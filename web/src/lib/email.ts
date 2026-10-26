@@ -1,8 +1,16 @@
 import { Resend } from 'resend'
+import { senderHeaders, type TenantSender } from '@/lib/email-sender'
 
 const apiKey = process.env.RESEND_API_KEY
 const from = process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'
 const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://untapped-potential-rho.vercel.app'
+
+// From and Reply-To for one send. A studio's email carries its business name and replies reach
+// its owner (lib/email-sender.ts is the boundary); `null` is the platform speaking for itself —
+// what a trainer gets about their own clients — and is exactly the old bare `from`. Every send
+// takes a `sender` so none can forget it: get one from tenantSender() (lib/tenant-sender.ts).
+const envelope = (sender: TenantSender | null) =>
+  senderHeaders({ businessName: sender?.name, ownerEmail: sender?.ownerEmail, platformAddress: from })
 
 // Lazily constructed so the app boots without a key (invite still records; email is skipped).
 function client(): Resend | null {
@@ -38,6 +46,8 @@ export function inviteHtml(opts: {
 
 export async function sendInviteEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   inviterName?: string | null
   acceptUrl: string
@@ -46,7 +56,7 @@ export async function sendInviteEmail(opts: {
   if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
 
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `You've been invited to ${opts.tenantName}`,
     html: inviteHtml(opts),
@@ -65,7 +75,8 @@ export async function sendBookingRequestEmail(opts: {
   if (!resend) return { sent: false, reason: 'email not configured' }
   const items = opts.lines.map((l) => `<li>${l}</li>`).join('')
   const { error } = await resend.emails.send({
-    from,
+    // To the studio's own staff: the platform telling them, so no studio identity.
+    ...envelope(null),
     to: opts.to,
     subject: `New session request from ${opts.clientName}`,
     html: wrap(
@@ -92,7 +103,8 @@ export async function sendPurchaseEmail(opts: {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
   const { error } = await resend.emails.send({
-    from,
+    // To the studio's own staff: the platform telling them, so no studio identity.
+    ...envelope(null),
     to: opts.to,
     subject: `${opts.clientName} bought ${opts.packageName}`,
     html: wrap(
@@ -109,6 +121,8 @@ export async function sendPurchaseEmail(opts: {
 
 export async function sendBookingDecisionEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   whenText: string
   approved: boolean
@@ -123,7 +137,7 @@ export async function sendBookingDecisionEmail(opts: {
     ? 'See you then.'
     : `${opts.forName ? 'The' : 'Your'} session credit has been restored — pick another time whenever you like.`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `${whose} session was ${verb}`,
     html: wrap(
@@ -143,6 +157,8 @@ export async function sendBookingDecisionEmail(opts: {
 // something new happened.
 export async function sendBookingCreatedEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   whenText: string
   /** Set when the session belongs to a family member — the guardian gets the email. */
@@ -174,7 +190,7 @@ export async function sendBookingCreatedEmail(opts: {
        <p>One session credit has been used. If the time doesn't work, cancel in the app and
           get in touch.</p>`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject,
     html: wrap(`${body}
@@ -191,6 +207,8 @@ export async function sendBookingCreatedEmail(opts: {
 // that belongs in a preview pane. The client taps through to read it behind their own login.
 export async function sendMessageEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   /** Set when the thread belongs to a family member — the guardian gets the email. */
   forName?: string
@@ -199,7 +217,7 @@ export async function sendMessageEmail(opts: {
   if (!resend) return { sent: false, reason: 'email not configured' }
   const about = opts.forName ? ` about ${opts.forName}` : ''
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `New message from ${opts.tenantName}`,
     html: wrap(
@@ -215,6 +233,8 @@ export async function sendMessageEmail(opts: {
 
 export async function sendCheckInReminderEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   title: string
   dueText: string
@@ -226,7 +246,7 @@ export async function sendCheckInReminderEmail(opts: {
   if (!resend) return { sent: false, reason: 'email not configured' }
   const whose = opts.forName ? `${opts.forName}'s` : 'Your'
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `${whose} ${opts.title} is due`,
     html: wrap(
@@ -245,6 +265,8 @@ export async function sendCheckInReminderEmail(opts: {
 // fires the moment a balance hits two would read as dunning.
 export async function sendLowCreditsEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   balance: number
   /** Set when the credits belong to a family member — the guardian gets the email. */
@@ -258,7 +280,7 @@ export async function sendLowCreditsEmail(opts: {
       ? `${whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`} used all of the sessions`
       : `${whose} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: opts.balance === 0 ? 'Out of sessions' : `${whose} sessions are running low`,
     html: wrap(
@@ -289,6 +311,7 @@ export type BulkMessage = { to: string; subject: string; html: string }
  */
 export async function sendBulkEmail(
   messages: BulkMessage[],
+  sender: TenantSender | null,
 ): Promise<{ sent: number; failed: number; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: 0, failed: messages.length, reason: 'RESEND_API_KEY not configured' }
@@ -303,7 +326,7 @@ export async function sendBulkEmail(
     const slice = messages.slice(i, i + BATCH)
     try {
       const { error } = await resend.batch.send(
-        slice.map((m) => ({ from, to: m.to, subject: m.subject, html: m.html })),
+        slice.map((m) => ({ ...envelope(sender), to: m.to, subject: m.subject, html: m.html })),
       )
       if (error) {
         failed += slice.length
@@ -358,6 +381,8 @@ export function unsubscribeUrl(token: string): string {
 /** Welcome after buying a program: what they bought, and the way in. */
 export async function sendProgramWelcomeEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   programTitle: string
   signInUrl: string
@@ -366,7 +391,7 @@ export async function sendProgramWelcomeEmail(opts: {
   if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
 
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `Your ${opts.programTitle} is ready`,
     html: wrap(`

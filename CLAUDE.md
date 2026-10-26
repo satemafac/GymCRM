@@ -88,16 +88,17 @@ pnpm verify:studio-time  # a typed time means studio time on a UTC server, and n
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
+pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 ```
 
-All suites are expected green (**1154 assertions across 50 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1224 assertions across 51 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twelve pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the thirteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode). The other thirty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -153,12 +154,33 @@ written and removed only by its client (`manages_client`), never by staff. Who t
 `has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
 answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
 one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
-shared reference data, readable by anyone signed in and written only by migrations. Its 13,355 USDA
+shared reference data, readable by anyone signed in and written only by migrations and the barcode route. Its 13,355 USDA
 rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
 FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
 (the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
-salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. The barcode
-scanner (Open Food Facts) is still to come and writes into the same log.
+salmon and "white rice" is rice. Below those tiers a typed word that ENDS a word in the name comes
+first, then one that starts a word, then one buried inside (20261025000003): food names are compounds
+whose last part says what they are, so "berries" finds blueberries before babyfood while "cola" no
+longer finds "Chocolate dip" before a cola. Substrings still match, so "burger" keeps the
+cheeseburger. `verify:nutrition` holds the ranking to real queries. **The barcode
+scanner (step 3) caches Open Food Facts products into that same table** (`off:<code>`, `source =
+'off'`, rank 3, so they follow the USDA's foods among equally good matches — "nutella" still finds the
+jar first) — written with the SERVICE ROLE by
+`/api/foods/barcode`, from JSON anyone can edit, so `mapOffProduct` (`lib/open-food-facts.ts`) is
+the boundary and `verify:barcode` holds it; no product reaches `foods` any other way. Codes are
+stored canonically (UPC-A and UPC-E written out as their EAN-13), so one product has one id. OFF's
+numbers are per 100 g or, for a drink, per 100 ml: `foods.unit` ('g' or 'ml') says which, read from
+the serving or, when the label gives none, the packet's quantity (`offIsDrink`), and the food then
+reads in ml (`CatalogFood.unit`) with the same arithmetic. A log entry names the product (`food_id`) only
+if the cache write succeeded — `food_id` references `foods`. The camera decoder is the browser's
+`BarcodeDetector` where it exists and ZXing otherwise, deep-imported by path (`barcode-reader.ts`):
+the package index would pull every symbology, ~119 KB gzip against ~17. Credit "Product data: Open
+Food Facts" (ODbL) wherever a product is shown. **A cached product is never looked up again**, so a
+mapping fix reaches only products scanned after it: on 2026-10-25 the real Coca-Cola record came
+back as "COCA-COLA SERVICES SA/NV Coca-Cola" (its brand is the company, which contains the name —
+the fixture had assumed `brands: 'Coca-Cola'`), and the row already cached kept the old name until
+it was deleted. To correct cached rows, delete them (`food_logs.food_id` is `on delete set null`;
+each entry keeps its own numbers).
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

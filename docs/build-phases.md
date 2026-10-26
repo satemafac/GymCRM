@@ -782,6 +782,14 @@ a phone to verify) → O9 periodization (waiting on his write-ups) → O3 the 50
    the rest, and let him correct them in the app (he can since 2026-09-17). It replaces the seed
    only for NEW workspaces — his own is his, and he is filling it by hand. Decide first whether
    the old exercises his list leaves out stay (meeting §5.7).
+   **Muscle-map proposal drafted 2026-10-26, awaiting his review, not seeded:**
+   [exercise-library-v2-muscles.json](exercise-library-v2-muscles.json) maps all 499 — 89 carried
+   unchanged from his reviewed maps (the round-2 end state of `_exercise_seed_muscles()`; his
+   later in-app edits on production are not visible to us), 373 proposed with confidence, 37
+   proposed for him to check, so 42 questions in all (5 ask whether a carried pair is the right
+   match). His sheet is [exercise-library-v2-muscle-review.md](exercise-library-v2-muscle-review.md);
+   `verify:library-v2` holds the JSON to `MUSCLES`, his maps and the sheet. 13 of his reviewed
+   exercises have no counterpart in v2 (listed in the JSON and on his sheet) — the §5.7 question.
 7. Multi-tenant GA: self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing ($39–49/mo flat benchmark; branded-PWA tier $79–99/mo), tenant admin
 8. Whatever the first month of real usage demands
 

@@ -90,7 +90,17 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
   programme visible → workouts playable. A programme carries workout templates that become
   ordinary `workout_assignments`, so the entire Phase 2 player works on a purchase for free.
 - Transactional notification polish (reminders for tomorrow's sessions, check-in nudges) —
-  **not built; carried to Phase 4.** The only Phase 3 line item not delivered.
+  check-in nudges shipped 2026-07-20; **session reminders built 2026-10-26, not yet deployed**
+  (migration `20261026000001` unapplied). An hourly cron reminds a client — or a family
+  member's guardian — the day before a confirmed session, by in-app/push and email: when (studio
+  time), where, and how to cancel in the app. The rule is one SQL claim,
+  `claim_due_session_reminders`: confirmed, not yet reminded, starting within 24 hours but more
+  than 2 (a missed run catches up, never for a session past or about to start), and confirmed at
+  least 36 hours ahead — a later booking or approval message already was the reminder. Claimed
+  and marked in one statement, service-role only. `verify:reminders` (36, pure, `TZ=UTC`);
+  `verify:reminders:db` (31) is written but not yet run against a local database.
+  **Open question for Terrence:** the default free-cancellation window is also 24 hours, so a
+  reminder arrives just after it closes; cancelling from it is a late cancel.
 - ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
   the Business profile screen: collected, sessions delivered, credits owed, by month.
 

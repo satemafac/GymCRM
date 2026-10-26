@@ -142,6 +142,7 @@ Everything else is covered by the automated suites; these three genuinely cannot
 | 3.2 | **Web push on a real phone** | Requires the PWA installed to a home screen (iOS mandates it). `verify:push` covers the RLS boundary, not the OS notification arriving. The in-app iOS guide (Activity tab) now tells a client how to install; that path itself is unwalked on a real device. |
 | 3.3 | **Offline logging + rest timer together** | Needs real network throttling on a device. Offline idempotency itself is covered by `verify:workouts`. |
 | 3.4 | **A real phone video over cellular** | Locally the upload path is proven with a synthetic file on localhost. What that cannot prove is a 60-second iPhone clip (quicktime, tens of MB) over a gym's 4G — the exact case the category's worst reviews are about. Film one set on his phone before real clients do. |
+| 3.5 | **A session reminder arrives the day before** | Book a client (and a family member) for about 40 hours ahead, then wait: the next day, about 24 hours before the session, the reminder should arrive as a push on the installed PWA and as an email (the guardian's, for the family member) — studio time, location, and the cancel hint, nothing else. Needs migration `20261026000001` applied, the hourly cron live and elapsed time; `verify:reminders` covers the words and `verify:reminders:db` the rule, not delivery. |
 
 ## 4. Demo/test data currently on production
 

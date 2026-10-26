@@ -10,6 +10,7 @@ import {
   quoteDisplayName,
   senderHeaders,
   MAX_DISPLAY_NAME,
+  escapeHtml,
 } from '../src/lib/email-sender'
 
 let pass = 0,
@@ -95,5 +96,25 @@ ok('an over-long address is rejected', plainAddress('a'.repeat(250) + '@x.com') 
 ok('an empty string is rejected', plainAddress('') === null)
 ok('a bad owner email leaves no Reply-To rather than a broken one', !('replyTo' in hdr('Studio', 'a@x.com, b@x.com')))
 
-console.log(`\n${pass} passed, ${fail} failed`)
-process.exit(fail === 0 ? 0 : 1)
+// ---- names inside the HTML body -----------------------------------------------
+// Through the two exported body builders too — proof the helper is APPLIED, not just correct.
+// The key is cleared before lib/email loads (it reads it at import), and nothing calls a send.
+process.env.RESEND_API_KEY = ''
+void (async () => {
+  const { inviteHtml, massEmailHtml } = await import('../src/lib/email')
+  ok('escapeHtml escapes the five markup characters', escapeHtml(`<a href="x">'&'</a>`) === '&#60;a href=&#34;x&#34;&#62;&#39;&#38;&#39;&#60;/a&#62;')
+  ok('escapeHtml leaves plain text, accents and emoji alone', escapeHtml('Énergie 💪 Fitness') === 'Énergie 💪 Fitness')
+  ok('an ampersand becomes exactly one entity', escapeHtml('&') === '&#38;')
+  {
+    const html = inviteHtml({ tenantName: '<img src=x onerror=alert(1)>', inviterName: '"><script>x</script>', acceptUrl: 'https://app.example/invite/t' })
+    ok('a business name cannot become markup in an invite', !html.includes('<img') && html.includes('&#60;img src=x'))
+    ok('nor can the inviter', !html.includes('<script'))
+  }
+  {
+    const html = massEmailHtml({ body: 'Love you <3\nSee you & yours', tenantName: 'A&B <Gym>', unsubscribeUrl: 'https://app.example/unsubscribe/t' })
+    ok('mass email still escapes the body and keeps its line breaks', html.includes('Love you &#60;3<br />See you &#38; yours'))
+    ok('mass email escapes the studio name in its footer', html.includes('train with A&#38;B &#60;Gym&#62;'))
+  }
+  console.log(`\n${pass} passed, ${fail} failed`)
+  process.exit(fail === 0 ? 0 : 1)
+})()

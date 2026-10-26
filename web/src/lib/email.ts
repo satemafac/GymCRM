@@ -1,5 +1,5 @@
 import { Resend } from 'resend'
-import { senderHeaders, type TenantSender } from '@/lib/email-sender'
+import { escapeHtml as esc, senderHeaders, type TenantSender } from '@/lib/email-sender'
 
 const apiKey = process.env.RESEND_API_KEY
 const from = process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'
@@ -37,8 +37,8 @@ export function inviteHtml(opts: {
   const inviter = opts.inviterName ? `${opts.inviterName} at ` : ''
   return `
       <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto">
-        <h2>Join ${opts.tenantName}</h2>
-        <p>${inviter}${opts.tenantName} invited you to their training platform.</p>
+        <h2>Join ${esc(opts.tenantName)}</h2>
+        <p>${esc(inviter + opts.tenantName)} invited you to their training platform.</p>
         <p><a href="${opts.acceptUrl}" style="display:inline-block;background:#00e08a;color:#04140d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Accept invitation</a></p>
         <p style="color:#6b7280;font-size:13px">Or paste this link: ${opts.acceptUrl}</p>
       </div>`
@@ -73,7 +73,7 @@ export async function sendBookingRequestEmail(opts: {
 }): Promise<{ sent: boolean; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
-  const items = opts.lines.map((l) => `<li>${l}</li>`).join('')
+  const items = opts.lines.map((l) => `<li>${esc(l)}</li>`).join('')
   const { error } = await resend.emails.send({
     // To the studio's own staff: the platform telling them, so no studio identity.
     ...envelope(null),
@@ -81,7 +81,7 @@ export async function sendBookingRequestEmail(opts: {
     subject: `New session request from ${opts.clientName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">New session request</h2>
-       <p><strong>${opts.clientName}</strong> requested:</p>
+       <p><strong>${esc(opts.clientName)}</strong> requested:</p>
        <ul>${items}</ul>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Review request')}</p>`,
     ),
@@ -109,8 +109,8 @@ export async function sendPurchaseEmail(opts: {
     subject: `${opts.clientName} bought ${opts.packageName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Package purchased</h2>
-       <p><strong>${opts.clientName}</strong> bought <strong>${opts.packageName}</strong>
-          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${opts.amountText}.</p>
+       <p><strong>${esc(opts.clientName)}</strong> bought <strong>${esc(opts.packageName)}</strong>
+          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${esc(opts.amountText)}.</p>
        <p>The credits are already on their account — they can book straight away.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),
@@ -142,8 +142,8 @@ export async function sendBookingDecisionEmail(opts: {
     subject: `${whose} session was ${verb}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Session ${verb}</h2>
-       <p>${whose} session on <strong>${opts.whenText}</strong> with ${opts.tenantName} was <strong>${verb}</strong>.</p>
-       <p>${note}</p>
+       <p>${esc(whose)} session on <strong>${esc(opts.whenText)}</strong> with ${esc(opts.tenantName)} was <strong>${verb}</strong>.</p>
+       <p>${esc(note)}</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),
   })
@@ -179,14 +179,14 @@ export async function sendBookingCreatedEmail(opts: {
       : 'Your trainer booked you a session'
   const body = s
     ? `<h2 style="margin:0 0 8px">Weekly sessions booked</h2>
-       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} every week:
-          <strong>${s.slotText}</strong>, ${s.count} session${s.count === 1 ? '' : 's'} (${s.span}).
-          ${whose} nothing to confirm — they are already in the diary.</p>
+       <p>${esc(opts.tenantName)} has booked ${esc(opts.forName ? `${opts.forName} in` : 'you in')} every week:
+          <strong>${esc(s.slotText)}</strong>, ${s.count} session${s.count === 1 ? '' : 's'} (${esc(s.span)}).
+          ${esc(whose)} nothing to confirm — they are already in the diary.</p>
        <p>${s.count} session credit${s.count === 1 ? ' has' : 's have'} been used. If a week doesn't
           work, cancel just that one in the app.</p>`
     : `<h2 style="margin:0 0 8px">Session booked</h2>
-       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} for
-          <strong>${opts.whenText}</strong>. ${whose} nothing to confirm — it is already in the diary.</p>
+       <p>${esc(opts.tenantName)} has booked ${esc(opts.forName ? `${opts.forName} in` : 'you in')} for
+          <strong>${esc(opts.whenText)}</strong>. ${esc(whose)} nothing to confirm — it is already in the diary.</p>
        <p>One session credit has been used. If the time doesn't work, cancel in the app and
           get in touch.</p>`
   const { error } = await resend.emails.send({
@@ -222,7 +222,7 @@ export async function sendMessageEmail(opts: {
     subject: `New message from ${opts.tenantName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">You have a new message</h2>
-       <p>${opts.tenantName} sent you a message${about}.</p>
+       <p>${esc(opts.tenantName)} sent you a message${esc(about)}.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard/messages`, 'Read it')}</p>
        <p style="color:#6b7280;font-size:13px">For your privacy, messages are only shown inside the app.</p>`,
     ),
@@ -250,8 +250,8 @@ export async function sendCheckInReminderEmail(opts: {
     to: opts.to,
     subject: `${whose} ${opts.title} is due`,
     html: wrap(
-      `<h2 style="margin:0 0 8px">${opts.title}</h2>
-       <p>${whose} check-in with ${opts.tenantName} is due <strong>${opts.dueText}</strong>.</p>
+      `<h2 style="margin:0 0 8px">${esc(opts.title)}</h2>
+       <p>${esc(whose)} check-in with ${esc(opts.tenantName)} is due <strong>${esc(opts.dueText)}</strong>.</p>
        <p>It takes a couple of minutes, and it's what your coaching is built on — your trainer reads every one.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard/check-ins/${opts.checkInId}`, 'Open your check-in')}</p>`,
     ),
@@ -277,15 +277,15 @@ export async function sendLowCreditsEmail(opts: {
   const whose = opts.forName ? `${opts.forName}'s` : 'Your'
   const count =
     opts.balance === 0
-      ? `${whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`} used all of the sessions`
-      : `${whose} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
+      ? `${esc(whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`)} used all of the sessions`
+      : `${esc(whose)} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
   const { error } = await resend.emails.send({
     ...envelope(opts.sender),
     to: opts.to,
     subject: opts.balance === 0 ? 'Out of sessions' : `${whose} sessions are running low`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Time to top up</h2>
-       <p>${count} with ${opts.tenantName}.</p>
+       <p>${count} with ${esc(opts.tenantName)}.</p>
        <p>Grab another package whenever you're ready — your schedule and history stay exactly as they are.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'View packages')}</p>`,
     ),
@@ -358,17 +358,13 @@ export function massEmailHtml(opts: {
   tenantName: string
   unsubscribeUrl: string
 }): string {
-  const escaped = opts.body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br />')
+  const escaped = esc(opts.body).replace(/\n/g, '<br />')
 
   return wrap(`
     <p style="white-space:pre-wrap">${escaped}</p>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0" />
     <p style="color:#6b7280;font-size:12px">
-      You're receiving this because you train with ${opts.tenantName}.
+      You're receiving this because you train with ${esc(opts.tenantName)}.
       <a href="${opts.unsubscribeUrl}" style="color:#6b7280">Unsubscribe</a>
     </p>
   `)
@@ -395,8 +391,8 @@ export async function sendProgramWelcomeEmail(opts: {
     to: opts.to,
     subject: `Your ${opts.programTitle} is ready`,
     html: wrap(`
-      <h2>Welcome to ${opts.tenantName}</h2>
-      <p>Thanks for buying <strong>${opts.programTitle}</strong>. Your account is set up — this
+      <h2>Welcome to ${esc(opts.tenantName)}</h2>
+      <p>Thanks for buying <strong>${esc(opts.programTitle)}</strong>. Your account is set up — this
          link signs you in, no password needed.</p>
       <p>${button(opts.signInUrl, 'Open my programme')}</p>
       <p style="color:#6b7280;font-size:13px">The link is single-use and expires. If it runs

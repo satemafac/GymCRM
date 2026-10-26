@@ -89,3 +89,11 @@ export function senderHeaders(opts: {
   return replyTo ? { from, replyTo } : { from }
 }
 
+
+/**
+ * Text for an email's HTML body. Business names, client names, programme and check-in titles
+ * are all typed by someone, and none of them should become markup in somebody else's inbox.
+ * Subjects are plain text and are NOT passed through this.
+ */
+export const escapeHtml = (s: string): string =>
+  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)

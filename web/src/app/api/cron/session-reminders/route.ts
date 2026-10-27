@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notifySessionReminder } from '@/lib/notifications'
+import { STUDIO_TIME_ZONE } from '@/lib/utils'
 
-// Hourly: remind each client the day before a confirmed session (20261026000001).
+// Hourly: remind each client of a confirmed session while it can still be cancelled for free
+// (20261026000001) — about three hours before the studio's window closes, never at night.
 //
-// Which bookings are due is decided by claim_due_session_reminders and nowhere else — this
-// handler sends what it is handed. The claim marks the rows in the same statement that returns
-// them, so an overlapping or repeated run cannot double-send; a run that was missed is made up
-// by the next one, up to two hours before the session.
+// Which bookings are due, and when, is decided by claim_due_session_reminders and nowhere else —
+// this handler sends what it is handed. The claim marks the rows in the same statement that
+// returns them, so an overlapping or repeated run cannot double-send; a run that was missed is
+// made up by the next one, until the free-cancellation window closes.
 export async function GET(request: NextRequest) {
   // Fails CLOSED, like every cron here: this holds the service-role key and messages clients
   // across every tenant, so an unset CRON_SECRET must lock the door rather than remove it.
@@ -27,7 +29,10 @@ export async function GET(request: NextRequest) {
   const failed: string[] = []
 
   for (const t of tenants ?? []) {
-    const { data: due, error } = await admin.rpc('claim_due_session_reminders', { _tenant: t.id })
+    const { data: due, error } = await admin.rpc('claim_due_session_reminders', {
+      _tenant: t.id,
+      _time_zone: STUDIO_TIME_ZONE,
+    })
     // One tenant's failure must not stop the rest — report it and keep going.
     if (error) {
       failed.push(t.id as string)
@@ -39,6 +44,7 @@ export async function GET(request: NextRequest) {
       client_id: string
       starts_at: string
       location_name: string | null
+      free_until: string | null
     }[]) {
       reminded++
       const res = await notifySessionReminder({
@@ -47,6 +53,7 @@ export async function GET(request: NextRequest) {
         bookingId: row.booking_id,
         startsAt: row.starts_at,
         locationName: row.location_name,
+        freeUntil: row.free_until,
       })
       if (res.emailed) emailed++
     }

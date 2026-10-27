@@ -89,18 +89,23 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
   storefront → Checkout → webhook → auto-created account → welcome email → sign-in link →
   programme visible → workouts playable. A programme carries workout templates that become
   ordinary `workout_assignments`, so the entire Phase 2 player works on a purchase for free.
-- Transactional notification polish (reminders for tomorrow's sessions, check-in nudges) —
-  check-in nudges shipped 2026-07-20; **session reminders built 2026-10-26, not yet deployed**
-  (migration `20261026000001` unapplied). An hourly cron reminds a client — or a family
-  member's guardian — the day before a confirmed session, by in-app/push and email: when (studio
-  time), where, and how to cancel in the app. The rule is one SQL claim,
-  `claim_due_session_reminders`: confirmed, not yet reminded, starting within 24 hours but more
-  than 2 (a missed run catches up, never for a session past or about to start), and confirmed at
-  least 36 hours ahead — a later booking or approval message already was the reminder. Claimed
-  and marked in one statement, service-role only. `verify:reminders` (36, pure, `TZ=UTC`);
-  `verify:reminders:db` (31) is written but not yet run against a local database.
-  **Open question for Terrence:** the default free-cancellation window is also 24 hours, so a
-  reminder arrives just after it closes; cancelling from it is a late cancel.
+- Transactional notification polish (session reminders, check-in nudges) — check-in nudges
+  shipped 2026-07-20; **session reminders built 2026-10-26, not yet deployed** (migration
+  `20261026000001` unapplied). An hourly cron reminds a client — or a family member's guardian —
+  of a confirmed session **while it can still be cancelled for free**, by in-app/push and email:
+  when (studio time), where, and "Can't make it? Cancel by 6:00 PM today to keep your credit."
+  Built in a cloud session to remind 24 hours ahead; changed on 2026-10-26 because the default
+  free-cancellation window is also 24 hours, so that reminder would have arrived the hour the
+  window closed and sent anyone who took it up into a late cancel. The rule is one SQL claim,
+  `claim_due_session_reminders`: confirmed, not yet reminded, its reminder time come — three
+  hours before the studio's own window closes (`policies.cancellation_window_hours`, as
+  `cancel_booking` reads it), moved back to 8 PM the evening before when that falls between 9 PM
+  and 8 AM — still free to cancel (a missed run catches up until the window closes), more than 2
+  hours away, and confirmed at least 12 hours before its reminder time (a later booking or
+  approval message already was the reminder). Claimed and marked in one statement,
+  service-role only. Sent under the studio's name with Reply-To its owner (Phase 3.7 §6).
+  `verify:reminders` (46, pure, `TZ=UTC`) and `verify:reminders:db` (46, run locally twice in a
+  row; four broken rules each turned it red).
 - ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
   the Business profile screen: collected, sessions delivered, credits owed, by month.
 

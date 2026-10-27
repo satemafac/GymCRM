@@ -94,7 +94,7 @@ pnpm verify:reminders    # session reminders: the words, studio time under TZ=UT
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**1344 assertions across 54 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1369 assertions across 54 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local

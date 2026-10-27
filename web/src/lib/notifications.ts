@@ -851,10 +851,12 @@ export async function notifySessionReminder(params: {
   bookingId: string
   startsAt: string
   locationName: string | null
+  /** When free cancellation ends, from the claim (`starts_at - window`). */
+  freeUntil: string | null
 }): Promise<{ emailed: boolean }> {
   try {
     const admin = createAdminClient()
-    const [{ data: tenant }, { data: client }, target] = await Promise.all([
+    const [{ data: tenant }, { data: client }, target, sender] = await Promise.all([
       admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
       admin
         .from('profiles')
@@ -862,6 +864,7 @@ export async function notifySessionReminder(params: {
         .eq('id', params.clientId)
         .maybeSingle(),
       notifyTarget(admin, params.clientId),
+      tenantSender(admin, params.tenantId),
     ])
 
     // The bell goes where notifyTarget sends it: a family member has no login, so their
@@ -888,6 +891,7 @@ export async function notifySessionReminder(params: {
       now,
       locationName: params.locationName,
       forName: bellFor,
+      freeUntil: params.freeUntil,
     })
     await pushInApp(admin, [
       {
@@ -906,13 +910,16 @@ export async function notifySessionReminder(params: {
       now,
       locationName: params.locationName,
       forName: mailFor,
+      freeUntil: params.freeUntil,
     })
     const res = await sendSessionReminderEmail({
       to,
+      sender,
       subject: mail.title,
       tenantName: tenant?.name ?? 'your trainer',
       dayText: mail.dayText,
       whenText: mail.whenText,
+      freeUntilText: mail.freeUntilText,
       locationName: params.locationName,
       forName: mailFor,
     })

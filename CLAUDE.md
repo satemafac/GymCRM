@@ -91,16 +91,17 @@ pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-onl
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary, carried maps equal his reviewed ones, sheet in step — pure
+pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, one Reply-To mailbox, HTML escaping — pure
 ```
 
-All suites are expected green (**1253 assertions across 52 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1306 assertions across 53 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fourteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fifteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender). The other thirty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from

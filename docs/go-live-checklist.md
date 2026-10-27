@@ -38,7 +38,7 @@ row here is something the trainer cannot do himself today. All four are folded i
 | Gap | Today | Fixed by |
 |---|---|---|
 | **Payments** | One platform `STRIPE_SECRET_KEY`; one Stripe account for the whole deployment | Stripe Connect — his own hosted onboarding (3.7 §5) |
-| **Sending identity** | One `RESEND_API_KEY` / `RESEND_FROM_EMAIL` for every tenant | Per-tenant From name + Reply-To on the platform domain (3.7 §6) |
+| **Sending identity** | 🟡 **Built 2026-10-26, not yet deployed.** Client-facing email is `"<business name>" <RESEND_FROM_EMAIL>`, Reply-To the owner's address; notices to staff keep the platform identity. Still one `RESEND_API_KEY` / `RESEND_FROM_EMAIL` — 2.3 (a verified sending domain) is still needed | Per-tenant From name + Reply-To on the platform domain (3.7 §6). After deploy: send one invite to a non-owner inbox and check the From name and that Reply goes to the owner |
 | **Logo & colours** | `tenants.branding` written once at signup, read by nothing | Branding screen (3.7 §7) |
 | **Moving a roster in** | `inviteSchema` takes one email; the form posts one at a time | Bulk invite (3.7 §8) |
 | **Us helping him** | No UI to invite staff — the invite form hardcodes `role=client` | Expose staff invites; `app_role`, `inviteSchema` and `accept_invitation` already support it (3.7) |

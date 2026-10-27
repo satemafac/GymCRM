@@ -90,8 +90,8 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
   programme visible → workouts playable. A programme carries workout templates that become
   ordinary `workout_assignments`, so the entire Phase 2 player works on a purchase for free.
 - Transactional notification polish (session reminders, check-in nudges) — check-in nudges
-  shipped 2026-07-20; **session reminders built 2026-10-26, not yet deployed** (migration
-  `20261026000001` unapplied). An hourly cron reminds a client — or a family member's guardian —
+  shipped 2026-07-20; ✅ **session reminders shipped 2026-10-27** (`ea0d488`, PR #4; migration
+  `20261026000001` applied and checked in the live schema first). An hourly cron reminds a client — or a family member's guardian —
   of a confirmed session **while it can still be cancelled for free**, by in-app/push and email:
   when (studio time), where, and "Can't make it? Cancel by 6:00 PM today to keep your credit."
   Built in a cloud session to remind 24 hours ahead; changed on 2026-10-26 because the default
@@ -490,7 +490,7 @@ role *inside* his tenant, never a back door around RLS.
    their `account` field. Stripe's hosted onboarding does the KYC, which is what makes this
    self-serve rather than a form we fill in for him. **Second-largest item in the phase.**
    *Load the `stripe-best-practices` skill before designing this.*
-6. 🟡 **Per-tenant sending identity — built 2026-10-26, not yet deployed.** One
+6. ✅ **Per-tenant sending identity — shipped 2026-10-27** (`588535f`, PR #5; no migration). One
    `RESEND_API_KEY` / `RESEND_FROM_EMAIL` still, and **no trainer verifies DNS** — that is a
    support ticket wearing a self-serve costume. Every email a studio sends its clients is now
    `"<business name>" <RESEND_FROM_EMAIL>` with **Reply-To: the owner's address** (earliest

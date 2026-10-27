@@ -25,7 +25,7 @@ The app is a **multi-tenant hybrid personal-trainer platform**, delivered as an 
 - **Supabase** — Postgres + Auth + Storage + Row-Level Security + Realtime. Supabase owns migrations (`web/supabase/migrations/`); **RLS is the security boundary** (the analog of the old Firestore rules).
 - **Drizzle** (`web/src/db/`) — typed query layer that mirrors the SQL schema. **Stripe** — payments. **Serwist** — PWA/service worker. **Resend** — transactional email.
 
-Current status: **Phases 0–3 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 48 migrations, none pending (2026-10-14). Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth) shipped 2026-08-15/16: client tags, mass email with a no-login unsubscribe, revenue/session reporting, and program sales. The **entire sales funnel is proven end to end on production with a real Stripe payment and a real inbox** — public storefront → Checkout → webhook → auto-created account → welcome email → sign-in link → programme visible → workouts playable. A purchased programme carries workout templates that become ordinary `workout_assignments`, so the whole Phase 2 player (prescriptions, offline logging, rest timer, PRs) works on it for free. Three capabilities were added because the work exposed them as gaps: repairing a sale sent to a mistyped email, removing a client from the roster (which the app could not do at all), and letting a buyer see what they bought. Still open in Phase 3: transactional notification polish (session reminders, check-in nudges), carried to Phase 4. Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
+Current status: **Phases 0–3 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 48 migrations, none pending (2026-10-14). Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth) shipped 2026-08-15/16: client tags, mass email with a no-login unsubscribe, revenue/session reporting, and program sales. The **entire sales funnel is proven end to end on production with a real Stripe payment and a real inbox** — public storefront → Checkout → webhook → auto-created account → welcome email → sign-in link → programme visible → workouts playable. A purchased programme carries workout templates that become ordinary `workout_assignments`, so the whole Phase 2 player (prescriptions, offline logging, rest timer, PRs) works on it for free. Three capabilities were added because the work exposed them as gaps: repairing a sale sent to a mistyped email, removing a client from the roster (which the app could not do at all), and letting a buyer see what they bought. Transactional notification polish closed 2026-10-27: session reminders (before free cancellation closes) joined the check-in nudges, and every email a studio sends now carries its business name with Reply-To its owner. Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
 
 **Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
@@ -186,6 +186,21 @@ back as "COCA-COLA SERVICES SA/NV Coca-Cola" (its brand is the company, which co
 the fixture had assumed `brands: 'Coca-Cola'`), and the row already cached kept the old name until
 it was deleted. To correct cached rows, delete them (`food_logs.food_id` is `on delete set null`;
 each entry keeps its own numbers).
+
+**A reminder has to land while the client can still act on it.** Session reminders
+(20261026000001) go out three hours before the studio's own free-cancellation window closes, read
+from `policies.cancellation_window_hours` exactly as `cancel_booking` reads it, and never between 9
+PM and 8 AM (moved back to 8 PM the evening before, on the studio's wall clock). The first cut
+reminded 24 hours ahead, the very hour a 24-hour window closes, so its "Cancel in the app" would
+have sent everyone who took it up into a late cancel; nothing in a suite could know that, only
+reading the reminder against the policy did. The rule is one SQL claim
+(`claim_due_session_reminders`), marked in the statement that returns it, and `updated_at` stands
+for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
+a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
+suite picks a time zone per claim so the time of day is under test control. **Every email a
+studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
+header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
+`...envelope(sender)`, and the two notices to the studio's own staff pass `null`.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

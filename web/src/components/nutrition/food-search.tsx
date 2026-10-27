@@ -3,17 +3,18 @@
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { logFood, type ActionState } from '@/app/actions/nutrition'
-import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
+import { Input, Label } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { amountLabel, forGrams } from '@/lib/nutrition'
+import { forGrams } from '@/lib/nutrition'
 import type { CatalogFood } from '@/lib/nutrition-data'
+import { OFF_CREDIT, PortionChooser } from '@/components/nutrition/portion-chooser'
 
-const GRAMS = '__grams'
+// Products scanned before are in the catalogue too, and turn up in search after the USDA's foods.
+const isOff = (f: CatalogFood) => f.id.startsWith('off:')
 
 /**
  * Search the USDA's everyday foods (O7, step 2) and log one by the portion: "1 cup", "2 × 1 slice",
- * or grams. The numbers are worked out from the food's per-100 g figures and logged as they stand,
- * so a later change to the catalogue never rewrites the entry.
+ * or grams — in the chooser the barcode scanner shares (`PortionChooser`).
  */
 export function FoodSearch({ day }: { day: string }) {
   const [state, act] = useActionState<ActionState, FormData>(logFood, undefined)
@@ -22,9 +23,6 @@ export function FoodSearch({ day }: { day: string }) {
   const [results, setResults] = useState<CatalogFood[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [picked, setPicked] = useState<CatalogFood | null>(null)
-  const [portion, setPortion] = useState(GRAMS)
-  const [quantity, setQuantity] = useState('1')
-  const [grams, setGrams] = useState('100')
   const controller = useRef<AbortController | null>(null)
 
   // A new success closes the chooser and clears the search for the next food — once per result.
@@ -58,18 +56,6 @@ export function FoodSearch({ day }: { day: string }) {
     return () => clearTimeout(t)
   }, [q])
 
-  const choose = (f: CatalogFood) => {
-    setPicked(f)
-    setPortion(f.portions.length ? '0' : GRAMS)
-    setQuantity('1')
-    setGrams('100')
-  }
-
-  const chosen = picked && portion !== GRAMS ? picked.portions[Number(portion)] : null
-  const qty = Number(quantity) || 0
-  const totalGrams = chosen ? chosen.grams * qty : Number(grams) || 0
-  const numbers = picked ? forGrams(picked.per100, totalGrams) : null
-  const amount = picked ? amountLabel(qty, chosen, totalGrams) : ''
   const term = q.trim()
 
   return (
@@ -115,12 +101,12 @@ export function FoodSearch({ day }: { day: string }) {
               <li key={f.id}>
                 <button
                   type="button"
-                  onClick={() => choose(f)}
+                  onClick={() => setPicked(f)}
                   className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-card"
                 >
                   <span className="min-w-0 text-sm text-fg">{f.name}</span>
                   <span className="shrink-0 text-xs tabular-nums text-subtle">
-                    {`${first ? first.label : '100 g'} · ${k.toLocaleString('en-US')} kcal`}
+                    {`${first ? first.label : `100 ${f.unit}`} · ${k.toLocaleString('en-US')} kcal`}
                   </span>
                 </button>
               </li>
@@ -129,61 +115,25 @@ export function FoodSearch({ day }: { day: string }) {
         </ul>
       )}
 
-      {picked && numbers && (
-        <form action={act} className="space-y-3 rounded-lg border border-brand/40 bg-elevated p-3">
-          <input type="hidden" name="day" value={day} />
-          <input type="hidden" name="name" value={picked.name} />
-          <input type="hidden" name="amount" value={amount} />
-          <input type="hidden" name="calories" value={numbers.calories} />
-          <input type="hidden" name="protein" value={numbers.protein} />
-          <input type="hidden" name="carbs" value={numbers.carbs} />
-          <input type="hidden" name="fat" value={numbers.fat} />
-          <input type="hidden" name="source" value="usda" />
-          <input type="hidden" name="foodId" value={picked.id} />
-          <p className="text-sm font-medium text-fg">{picked.name}</p>
-          <div className="grid grid-cols-[1fr_6rem] gap-3">
-            <div>
-              <Label htmlFor="food-portion">Portion</Label>
-              <Select id="food-portion" className={selectClass} value={portion} onChange={(e) => setPortion(e.target.value)}>
-                {picked.portions.map((p, i) => (
-                  <option key={p.label} value={String(i)}>
-                    {`${p.label} (${p.grams} g)`}
-                  </option>
-                ))}
-                <option value={GRAMS}>Grams</option>
-              </Select>
-            </div>
-            {portion === GRAMS ? (
-              <div>
-                <Label htmlFor="food-grams">Grams</Label>
-                <Input id="food-grams" type="number" inputMode="decimal" min={1} max={5000} step="1" value={grams} onChange={(e) => setGrams(e.target.value)} />
-              </div>
-            ) : (
-              <div>
-                <Label htmlFor="food-qty">How many</Label>
-                <Input id="food-qty" type="number" inputMode="decimal" min={0.25} max={50} step="0.25" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-              </div>
-            )}
-          </div>
-          <p className="text-sm tabular-nums text-muted">
-            {`${numbers.calories.toLocaleString('en-US')} kcal · P ${numbers.protein} · C ${numbers.carbs} · F ${numbers.fat}`}
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <MiniSubmit className="bg-brand px-4 text-brand-foreground hover:opacity-90">Add</MiniSubmit>
-            <button
-              type="button"
-              onClick={() => setPicked(null)}
-              className="inline-flex min-h-11 cursor-pointer items-center px-2 text-sm text-muted transition-colors hover:text-fg"
-            >
-              Back to results
-            </button>
-          </div>
-        </form>
+      {picked && (
+        <PortionChooser
+          key={picked.id}
+          food={picked}
+          day={day}
+          source={isOff(picked) ? 'off' : 'usda'}
+          foodId={picked.id}
+          action={act}
+          onBack={() => setPicked(null)}
+          backLabel="Back to results"
+          credit={isOff(picked) ? OFF_CREDIT : undefined}
+        />
       )}
 
       {state?.ok && <p role="status" className="text-sm text-muted">{state.ok}</p>}
       {state?.error && <p role="alert" className="text-sm text-danger">{state.error}</p>}
-      <p className="text-xs text-subtle">Food data: USDA FoodData Central.</p>
+      <p className="text-xs text-subtle">
+        {!picked && results.some(isOff) ? `Food data: USDA FoodData Central. ${OFF_CREDIT}.` : 'Food data: USDA FoodData Central.'}
+      </p>
     </div>
   )
 }

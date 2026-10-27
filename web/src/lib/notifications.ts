@@ -7,8 +7,10 @@ import {
   sendCheckInReminderEmail,
   sendLowCreditsEmail,
   sendPurchaseEmail,
+  sendSessionReminderEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
+import { sessionReminder } from '@/lib/session-reminder'
 import { tenantSender } from '@/lib/tenant-sender'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
@@ -834,5 +836,95 @@ export async function notifyLowCredits(params: {
     // Still never throws into the trainer's tap — but it reports, so the button can't claim
     // a reminder was sent when nothing was written.
     return { error: e instanceof Error ? e.message : 'Could not send the reminder.' }
+  }
+}
+
+// The day before a confirmed session (20261026000001). The cron has already claimed and marked
+// the booking, so this is best-effort like every other notify* here: a bounced email must not
+// throw, and it is never retried — a missing reminder is better than a doubled one.
+//
+// In-app and push to notifyTarget, so a dependent's reminder lands on the guardian's phone;
+// email to the client, or to the guardian, addressed about the family member by name.
+export async function notifySessionReminder(params: {
+  tenantId: string
+  clientId: string
+  bookingId: string
+  startsAt: string
+  locationName: string | null
+  /** When free cancellation ends, from the claim (`starts_at - window`). */
+  freeUntil: string | null
+}): Promise<{ emailed: boolean }> {
+  try {
+    const admin = createAdminClient()
+    const [{ data: tenant }, { data: client }, target, sender] = await Promise.all([
+      admin.from('tenants').select('name').eq('id', params.tenantId).maybeSingle(),
+      admin
+        .from('profiles')
+        .select('full_name, email, auth_user_id, managed_by')
+        .eq('id', params.clientId)
+        .maybeSingle(),
+      notifyTarget(admin, params.clientId),
+      tenantSender(admin, params.tenantId),
+    ])
+
+    // The bell goes where notifyTarget sends it: a family member has no login, so their
+    // guardian's phone is reminded — about them, by name.
+    const bellFor =
+      !client?.auth_user_id && client?.managed_by ? client.full_name || 'Your family member' : undefined
+    // The email follows the other booking emails: the client's own inbox when there is one,
+    // else the guardian's, addressed on the family member's behalf.
+    let to = client?.email ?? null
+    let mailFor: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('id', client.managed_by)
+        .maybeSingle()
+      to = guardian?.email ?? null
+      mailFor = client.full_name || 'Your family member'
+    }
+
+    const now = new Date()
+    const bell = sessionReminder({
+      startsAt: params.startsAt,
+      now,
+      locationName: params.locationName,
+      forName: bellFor,
+      freeUntil: params.freeUntil,
+    })
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'session_reminder',
+        booking_id: params.bookingId,
+        title: bell.title,
+        body: bell.body,
+      },
+    ])
+    if (!to) return { emailed: false }
+
+    const mail = sessionReminder({
+      startsAt: params.startsAt,
+      now,
+      locationName: params.locationName,
+      forName: mailFor,
+      freeUntil: params.freeUntil,
+    })
+    const res = await sendSessionReminderEmail({
+      to,
+      sender,
+      subject: mail.title,
+      tenantName: tenant?.name ?? 'your trainer',
+      dayText: mail.dayText,
+      whenText: mail.whenText,
+      freeUntilText: mail.freeUntilText,
+      locationName: params.locationName,
+      forName: mailFor,
+    })
+    return { emailed: res.sent }
+  } catch {
+    return { emailed: false }
   }
 }

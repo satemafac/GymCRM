@@ -402,3 +402,59 @@ export async function sendProgramWelcomeEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// --- session reminders ---------------------------------------------------------------------
+
+// A confirmed session, while it can still be cancelled for free (20261026000001). When, where,
+// and until when cancelling keeps the credit — never a note, a weight or an injury: this sits in
+// an inbox preview. Exported so verify:reminders can read the words without sending anything.
+export function sessionReminderHtml(opts: {
+  tenantName: string
+  /** "tomorrow" / "today" / "on Thursday", in studio time. */
+  dayText: string
+  /** "Tue, Oct 27, 6:00 PM ET" */
+  whenText: string
+  /** "6:00 PM today" — the end of free cancellation; null when the studio has no window. */
+  freeUntilText: string | null
+  locationName?: string | null
+  /** Set when the session belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): string {
+  const whose = opts.forName ? `${esc(opts.forName)}'s` : 'Your'
+  const where = opts.locationName?.trim() ? ` at <strong>${esc(opts.locationName.trim())}</strong>` : ''
+  const cancel = opts.freeUntilText
+    ? `Can't make it? Cancel in the app by <strong>${esc(opts.freeUntilText)}</strong> and the session
+       credit comes back. After that, cancelling counts as a late cancellation.`
+    : `Can't make it? Cancel in the app — open your dashboard and cancel the session there.`
+  return wrap(
+    `<h2 style="margin:0 0 8px">Session reminder</h2>
+     <p>${whose} session with ${esc(opts.tenantName)} is ${esc(opts.dayText)}:
+        <strong>${esc(opts.whenText)}</strong>${where}.</p>
+     <p>${cancel}</p>
+     <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+  )
+}
+
+export async function sendSessionReminderEmail(opts: {
+  to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
+  subject: string
+  tenantName: string
+  dayText: string
+  whenText: string
+  freeUntilText: string | null
+  locationName?: string | null
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const { error } = await resend.emails.send({
+    ...envelope(opts.sender),
+    to: opts.to,
+    subject: opts.subject,
+    html: sessionReminderHtml(opts),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

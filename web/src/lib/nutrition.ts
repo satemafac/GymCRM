@@ -136,8 +136,8 @@ export function forGrams(per100: Totals, grams: number): Totals {
   return { calories: Math.round(per100.calories * k), protein: r(per100.protein), carbs: r(per100.carbs), fat: r(per100.fat) }
 }
 
-/** "1 cup", or "1.5 × 1 cup", or "150 g" — how an amount reads in the log. */
-export function amountLabel(quantity: number, portion: { label: string } | null, grams: number): string {
-  if (!portion) return `${Math.round(grams * 10) / 10} g`
+/** "1 cup", or "1.5 × 1 cup", or "150 g" (or "250 ml", for a drink) — how an amount reads in the log. */
+export function amountLabel(quantity: number, portion: { label: string } | null, grams: number, unit: 'g' | 'ml' = 'g'): string {
+  if (!portion) return `${Math.round(grams * 10) / 10} ${unit}`
   return quantity === 1 ? portion.label : `${quantity} × ${portion.label}`
 }

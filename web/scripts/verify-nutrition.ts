@@ -168,6 +168,18 @@ async function run() {
     ok('the way survey foods name fish still ranks first — "salmon" is "Fish, salmon…"', /^Fish, salmon/.test((await first('salmon')) ?? ''))
     ok('plurals are let go — "eggs" finds an egg, not eggnog', /^Egg,/.test((await first('eggs')) ?? ''))
     ok('a word typed second still decides — "white rice" is rice', /^Rice, white/.test((await first('white rice')) ?? ''))
+    // 20261025000003: a word that ends a word in a name before one that starts a word, and that
+    // before one buried inside a word. "cola" brought up "Pina Colada", then "Chocolate dip".
+    const top = async (q: string, n: number) =>
+      (((await client.rpc('search_foods', { _q: q, _limit: n })).data ?? []) as { name: string }[]).map((f) => f.name)
+    const colas = await top('cola', 5)
+    ok('"cola" is cola — every one of the first five has it as a word', colas.length === 5 && colas.every((n) => /(^|[^a-z])cola([^a-z]|$)/i.test(n)))
+    const berries = await top('berries', 5)
+    ok(
+      'and a compound counts as ending in it — "berries" still brings up blueberries, not babyfood first',
+      berries.some((n) => /^Blueberries, raw/.test(n)) && !berries.some((n) => /babyfood|cereal/i.test(n)),
+    )
+    ok('a word inside another is still found, last — "burger" finds the cheeseburger', (await top('burger', 50)).some((n) => /cheeseburger/i.test(n)))
     const stranger = await mk().rpc('search_foods', { _q: 'banana', _limit: 3 })
     ok('nobody signed out can search', !!stranger.error)
     const scribble = await client.from('foods').insert({ id: `usda:test:${stamp}`, source: 'usda', name: `${tag} fake`, calories: 1 })

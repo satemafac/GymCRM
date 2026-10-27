@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
 - `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
 - `docs/exercise-library-v2.json` — his expanded 500-exercise library (received 2026-10-07): proposed categories, no muscle maps, not seeded yet
+- `docs/exercise-library-v2-muscles.json` — muscle maps proposed for that library (2026-10-26), awaiting his review via `docs/exercise-library-v2-muscle-review.md`; not seeded
 - `docs/data-model.md` — Postgres/Supabase data model (v2.3, 2026-08-14)
 - `docs/go-live-checklist.md` — everything deferred to launch: content Terrence owes, infra config, device-only checks, demo data to strip, and roadmap items deliberately not built
 
@@ -89,17 +90,18 @@ pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
+pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary, carried maps equal his reviewed ones, sheet in step — pure
 pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, one Reply-To mailbox, HTML escaping — pure
 ```
 
-All suites are expected green (**1277 assertions across 52 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1306 assertions across 53 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fourteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fifteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, email-sender). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender). The other thirty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from

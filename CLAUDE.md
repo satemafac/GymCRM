@@ -89,18 +89,19 @@ pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
+pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, one Reply-To mailbox, HTML escaping — pure
 pnpm verify:reminders    # session reminders: the words, studio time under TZ=UTC, nothing private, the cron's locked door — pure
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**COUNT_TBD**) — `pnpm verify:all` runs
+All suites are expected green (**1344 assertions across 54 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fourteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the fifteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, reminders). The other thirty-one need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, email-sender, reminders). The other thirty-one need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from

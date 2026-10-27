@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getSessionContext } from '@/lib/auth-context'
+import { tenantSender } from '@/lib/tenant-sender'
 import { campaignSchema } from '@/lib/validators'
 import { massEmailHtml, sendBulkEmail, unsubscribeUrl, type BulkMessage } from '@/lib/email'
 
@@ -70,12 +71,8 @@ export async function sendCampaign(_prev: ActionState, formData: FormData): Prom
   // From here on the service role, because `email_recipients` has no write policy for anyone —
   // that is what makes an opt-out impossible for a trainer to undo.
   const admin = createAdminClient()
-  const { data: tenant } = await admin
-    .from('tenants')
-    .select('name')
-    .eq('id', tenantId)
-    .maybeSingle()
-  const tenantName = (tenant?.name as string) ?? 'your trainer'
+  const sender = await tenantSender(admin, tenantId)
+  const tenantName = sender.name ?? 'your trainer'
 
   // Give everyone in the segment a recipient row (and therefore a token) if they lack one.
   // Ignoring conflicts leaves an existing row — and any opt-out on it — untouched.
@@ -123,7 +120,7 @@ export async function sendCampaign(_prev: ActionState, formData: FormData): Prom
     return { error: `Nobody in "${segmentName}" can be emailed — they have all opted out.` }
   }
 
-  const result = await sendBulkEmail(messages)
+  const result = await sendBulkEmail(messages, sender)
 
   // Record what happened, not what was attempted.
   await admin.from('email_campaigns').insert({

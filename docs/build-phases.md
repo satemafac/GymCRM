@@ -485,11 +485,33 @@ role *inside* his tenant, never a back door around RLS.
    their `account` field. Stripe's hosted onboarding does the KYC, which is what makes this
    self-serve rather than a form we fill in for him. **Second-largest item in the phase.**
    *Load the `stripe-best-practices` skill before designing this.*
-6. **Per-tenant sending identity.** One `RESEND_API_KEY` / `RESEND_FROM_EMAIL` today. **Do not
-   make each trainer verify DNS** — that is a support ticket wearing a self-serve costume. Send
-   from the platform domain with a per-tenant From display name and a Reply-To pointing at his
-   real address; offer true domain verification later for tenants who want it. Pairs with the
-   Phase 3.6 sending-domain work.
+6. 🟡 **Per-tenant sending identity — built 2026-10-26, not yet deployed.** One
+   `RESEND_API_KEY` / `RESEND_FROM_EMAIL` still, and **no trainer verifies DNS** — that is a
+   support ticket wearing a self-serve costume. Every email a studio sends its clients is now
+   `"<business name>" <RESEND_FROM_EMAIL>` with **Reply-To: the owner's address** (earliest
+   active `owner` → `profiles.email`), so Reply reaches the trainer. True per-tenant domain
+   verification stays a later option for tenants who want it; it still pairs with the 2.3
+   sending-domain work, which this does not replace (a shared `resend.dev` sender still only
+   delivers to the account owner).
+
+   **Who gets which identity.** Studio identity: invites (single and bulk), booking
+   confirmed/declined/created, the message notice, check-in due, low credits, the programme
+   welcome and mass email. **Platform identity** (bare `RESEND_FROM_EMAIL`, as before): the two
+   notices that go TO the studio's own staff — a client's booking request and a purchase —
+   because that is the app talking to the trainer, and a Reply-To pointing him at his own
+   address is noise. Supabase Auth's emails are Supabase's and untouched. No tenant name, no
+   owner, an owner email that is not one plain mailbox, or a failed lookup each fall back to
+   today's header for that part only.
+
+   **The boundary is `lib/email-sender.ts`** (pure): the business name is trainer-typed text in
+   a mail header, so control characters, line separators and bidi overrides are stripped, angle
+   brackets dropped, the name quoted per RFC 5322 and capped at 64 code points, and a Reply-To
+   must be a single plain address. `tenantSender()` (`lib/tenant-sender.ts`) is the one lookup;
+   every send takes a required `sender` (null = platform), so the compiler finds a caller that
+   forgets. Found on the way and fixed: every name and title in email HTML was interpolated
+   raw — one `escapeHtml` now sits at each interpolation. `verify:email-sender` (53, pure), seen
+   red with each guard removed. **Still to prove on prod:** what Gmail/Apple Mail show as From,
+   that Reply goes to the owner, and that an emoji name survives Resend's header encoding.
 7. ✅ **Branding screen — built 2026-09-23.** Logo and accent colour, on the Business
    profile, applied across the whole signed-in app: his mark replaces the business name in
    the header, and the accent overrides `--color-brand`.

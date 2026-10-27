@@ -1,0 +1,6530 @@
+{
+  "source": "Muscle maps for docs/exercise-library-v2.json (Terrence's 500-exercise list, 499 unique), drafted 2026-10-26.",
+  "status": "PROPOSAL for Terrence's review — not seeded anywhere, no migration. Review sheet: docs/exercise-library-v2-muscle-review.md.",
+  "reviewed_map": "His reviewed maps are the end state of _exercise_seed_muscles() as last defined in 20260830000001_muscle_map_round2.sql (20260810000001 seeded it, 20260811000001 corrected Renegade row, round 2 holds his fifteen answers; 20261011000002 merged Core and Stability into Core/Stability without touching a map). 127 names (Renegade row is listed twice with one map). Edits he has made in the app on production since are NOT visible here and are not reflected.",
+  "rules": {
+    "vocabulary": "MUSCLES in web/src/lib/muscles.ts, pinned by the exercises_muscles_known check constraint",
+    "primary": "1 to 3 muscles",
+    "secondary": "0 to 4 muscles, none also primary",
+    "full_body": "only ever the sole primary, never a secondary. A proposal that is full body lists nothing else, unless it reuses one of his full-body maps (Burpee, Battle rope) unchanged — he reviewed those with secondaries under full body, and the carried ones keep them exactly",
+    "carried": "basis 'carried' with 'from': the same movement as one of his reviewed exercises, under a fuller name; the map is his, unchanged",
+    "proposed": "basis 'proposed': our map; 'based_on' names the reviewed exercise it starts from, where there is one",
+    "confidence": "'sure' (standard) or 'review' (a question for him, in 'note')"
+  },
+  "counts": {
+    "total": 499,
+    "carried": 89,
+    "carried_review": 5,
+    "proposed_sure": 373,
+    "proposed_review": 37,
+    "review": 42
+  },
+  "reviewed_but_not_in_v2": [
+    "Any iso",
+    "Bike",
+    "Calf raise",
+    "Calf raise iso",
+    "KB stability series",
+    "Lumbar rotations",
+    "Rev skullcrusher",
+    "Rocky sit-ups",
+    "SL stand with manipulation",
+    "Sled",
+    "Stairmaster",
+    "Toe touches",
+    "Treadmill"
+  ],
+  "exercises": [
+    {
+      "name": "Barbell Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Incline Bench Press (30°)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Incline DB bench",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Incline Bench Press (45°)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Incline DB bench",
+      "confidence": "review",
+      "note": "At 45° the front delts do much more of the work. Keep them as secondary, or make them co-primary with chest?"
+    },
+    {
+      "name": "Barbell Decline Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Wide-Grip Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Close-Grip Bench Press",
+      "primary": [
+        "chest",
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure",
+      "note": "close grip makes triceps co-primary"
+    },
+    {
+      "name": "Barbell Floor Press",
+      "primary": [
+        "chest",
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Pause Bench Press (2-Sec Stop)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Spoto Press (Stop 2\" Above Chest)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Pin Press (Concentric Only)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Incline Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Incline DB bench",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Decline Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Incline Bench Press (30°)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "carried",
+      "from": "Incline DB bench",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Incline Bench Press (45°)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Incline DB bench",
+      "confidence": "review",
+      "note": "Same question as the barbell 45° press: at 45° are the front delts co-primary?"
+    },
+    {
+      "name": "Dumbbell Decline Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "SA incline bench",
+      "confidence": "sure",
+      "note": "one arm adds the obliques, as your SA incline bench has"
+    },
+    {
+      "name": "Single-Arm Dumbbell Incline Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps",
+        "obliques"
+      ],
+      "basis": "carried",
+      "from": "SA incline bench",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Offset Dumbbell Bench Press (One Hip off Bench)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "obliques",
+        "glutes",
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SA incline bench",
+      "confidence": "review",
+      "note": "With one hip off the bench, the obliques and glutes hold you up. Is the core the point (make obliques co-primary), or is it still a chest press?"
+    },
+    {
+      "name": "Alternating Dumbbell Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Neutral-Grip Flat Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell bench press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Floor Press",
+      "primary": [
+        "chest",
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Hex Press (Flat)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Hex press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Hex Press (Incline)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Hex press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Hex Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Hex press",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Flat Floor Press",
+      "primary": [
+        "chest",
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Incline Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Incline DB bench",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Bottoms-Up Bench Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "forearms",
+        "front_delts",
+        "triceps",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Bottoms-up: is the point the chest, or the grip and shoulder stability? We kept chest primary with forearms secondary."
+    },
+    {
+      "name": "Cable Standing Flat Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Incline Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Decline Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Chest Press (Seated)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Incline Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Decline Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Plate-Loaded Converging Chest Press",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Flat Chest Fly",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Incline Chest Fly",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Standing Chest Fly (Mid Pulley)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Low-to-High Chest Fly",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable High-to-Low Chest Fly",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Pec Deck Fly",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Chest fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standard Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Incline Push-Up (Hands Elevated)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Decline Push-Up (Feet Elevated)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Diamond Push-Up",
+      "primary": [
+        "triceps",
+        "chest"
+      ],
+      "secondary": [
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Deficit Push-Up (Hands on Blocks)",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Resisted Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Clapping / Plyometric Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Spiderman Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "obliques",
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Archer Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hands-on-Stability Ball Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "abs",
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SB push up",
+      "confidence": "review",
+      "note": "Which was your old \"SB push up\" — hands on the ball, or feet on the ball? Both get its map for now."
+    },
+    {
+      "name": "Feet-on-Stability Ball Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "abs",
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SB push up",
+      "confidence": "review",
+      "note": "Same question as hands-on-ball: is this your old \"SB push up\"?"
+    },
+    {
+      "name": "Single-Leg Stability Ball Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "abs",
+        "obliques",
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SB push up",
+      "confidence": "sure"
+    },
+    {
+      "name": "Ring / TRX Suspension Push-Up",
+      "primary": [
+        "chest"
+      ],
+      "secondary": [
+        "abs",
+        "triceps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Push up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Pull-Up (Overhand Wide Grip)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "Pull up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Chin-Up (Underhand Close Grip)",
+      "primary": [
+        "lats",
+        "biceps"
+      ],
+      "secondary": [
+        "upper_back"
+      ],
+      "basis": "carried",
+      "from": "Chin up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Neutral-Grip Pull-Up",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Pull up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Pull-Up",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Pull up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Chin-Up",
+      "primary": [
+        "lats",
+        "biceps"
+      ],
+      "secondary": [
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Chin up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Eccentric-Only Slow Pull-Up",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Pull up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Assisted Pull-Up",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Pull up variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "L-Sit Pull-Up",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "abs",
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Pull up variations",
+      "confidence": "sure",
+      "note": "the L-sit adds abs and hip flexors"
+    },
+    {
+      "name": "Lat Pulldown (Wide Pronated Grip)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back"
+      ],
+      "basis": "carried",
+      "from": "Lat pulldown",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lat Pulldown (Close Neutral Grip)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Lat pulldown",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lat Pulldown (Reverse Supinated Grip)",
+      "primary": [
+        "lats",
+        "biceps"
+      ],
+      "secondary": [
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Chin up variations",
+      "confidence": "sure",
+      "note": "underhand like a chin-up, where you made biceps co-primary"
+    },
+    {
+      "name": "Single-Arm Cable Lat Pulldown",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Lat pulldown",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Cable Lat Pulldown",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Lat pulldown",
+      "confidence": "sure"
+    },
+    {
+      "name": "Straight-Arm Cable Pulldown",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Resistance Band Lat Pulldown",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Lat pulldown",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Bent-Over Row (Overhand)",
+      "primary": [
+        "lats",
+        "upper_back"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Bent-Over Row (Underhand / Yates Grip)",
+      "primary": [
+        "lats",
+        "upper_back"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Pendlay Row (Dead Stop)",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell T-Bar Row",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Row (Bench Supported)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "carried",
+      "from": "SA DB row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Single-Arm Tripod Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SA DB row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Kroc Row (High Volume / Momentum)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "forearms",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "SA DB row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Meadows Row (Landmine Angle)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "rear_delts",
+        "biceps"
+      ],
+      "basis": "proposed",
+      "based_on": "SA DB row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Dumbbell Bent-Over Row",
+      "primary": [
+        "lats",
+        "upper_back"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Chest-Supported Incline Bench Row",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Machine row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Seal Row (Flat Bench)",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Machine row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SA DB row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Gorilla Row (Alternating from Floor)",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Cable Row (V-Bar Close Grip)",
+      "primary": [
+        "lats",
+        "upper_back"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Machine row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Cable Row (Wide Neutral Grip)",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Machine row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Seated Cable Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "carried",
+      "from": "SA cable row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Single-Arm Cable Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "rear_delts",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "SA cable row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Anti-Rotation Single-Arm Cable Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps",
+        "obliques",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SA cable row",
+      "confidence": "sure",
+      "note": "the anti-rotation adds obliques"
+    },
+    {
+      "name": "Plate-Loaded Machine Iso-Row",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Machine row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Chest-Supported Machine Row",
+      "primary": [
+        "upper_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "carried",
+      "from": "Machine row",
+      "confidence": "review",
+      "note": "We took your old \"Machine row\" to be this chest-supported one. Right machine?"
+    },
+    {
+      "name": "Inverted Bodyweight Row (Barbell)",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "lats",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "carried",
+      "from": "Inverted row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Inverted Row (Feet Elevated)",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "lats",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Inverted row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Inverted Row",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "lats",
+        "biceps",
+        "rear_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Inverted row",
+      "confidence": "sure"
+    },
+    {
+      "name": "TRX / Ring Inverted Row",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "lats",
+        "biceps",
+        "rear_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Inverted row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Renegade Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "abs",
+        "upper_back",
+        "biceps",
+        "obliques"
+      ],
+      "basis": "carried",
+      "from": "Renegade row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Renegade Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "abs",
+        "upper_back",
+        "biceps",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Renegade row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Renegade Row with Push-Up",
+      "primary": [
+        "lats",
+        "chest"
+      ],
+      "secondary": [
+        "abs",
+        "obliques",
+        "upper_back",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Renegade row",
+      "confidence": "review",
+      "note": "The push-up adds chest and triceps. Is chest co-primary with lats here, or keep lats alone?"
+    },
+    {
+      "name": "Elevated-Feet Renegade Row",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "abs",
+        "upper_back",
+        "biceps",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Renegade row",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell High Pull",
+      "primary": [
+        "traps",
+        "side_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps"
+      ],
+      "basis": "carried",
+      "from": "High pull",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell High Pull",
+      "primary": [
+        "traps",
+        "side_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps"
+      ],
+      "basis": "proposed",
+      "based_on": "High pull",
+      "confidence": "review",
+      "note": "Your old High pull is upper-body only. A kettlebell high pull usually starts from a hinge — add glutes and hamstrings?"
+    },
+    {
+      "name": "Single-Arm Kettlebell High Pull",
+      "primary": [
+        "traps",
+        "side_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "biceps"
+      ],
+      "basis": "proposed",
+      "based_on": "High pull",
+      "confidence": "review",
+      "note": "Same question as the kettlebell high pull: add glutes and hamstrings for the hinge?"
+    },
+    {
+      "name": "Sumo Deadlift High Pull",
+      "primary": [
+        "traps",
+        "glutes"
+      ],
+      "secondary": [
+        "quads",
+        "hamstrings",
+        "side_delts",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "A big combined lift (deadlift into a high pull). Traps and glutes first, or call it full body?"
+    },
+    {
+      "name": "Dumbbell Pullover (Across Bench)",
+      "primary": [
+        "lats",
+        "chest"
+      ],
+      "secondary": [
+        "triceps"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Pullovers are argued both ways. We made lats and chest co-primary — which do you coach it for?"
+    },
+    {
+      "name": "Barbell Pullover",
+      "primary": [
+        "lats",
+        "chest"
+      ],
+      "secondary": [
+        "triceps"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Same as the dumbbell pullover: lats, chest, or both?"
+    },
+    {
+      "name": "Cable Rope Facepull",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Facepull + raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Facepull to Overhead Press",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "traps",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Facepull + raise",
+      "confidence": "review",
+      "note": "Is this your old \"Facepull + raise\"? We used its map and added front delts for the press."
+    },
+    {
+      "name": "Banded Facepull with External Rotation",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Facepull + raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Prone Bench Y-T-W-A Raises",
+      "primary": [
+        "upper_back",
+        "rear_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "ITYA",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Band ITYAs",
+      "primary": [
+        "upper_back",
+        "rear_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "carried",
+      "from": "ITYA",
+      "confidence": "review",
+      "note": "We took your old \"ITYA\" to be this standing band version. Right?"
+    },
+    {
+      "name": "TRX Suspension Y-Fly",
+      "primary": [
+        "upper_back",
+        "rear_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "ITYA",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Shrug",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "Shrug variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Shrug (Standing)",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Shrug variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Trap Bar Shrug",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Shrug variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Incline Bench Dumbbell Shrug",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "upper_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Shrug variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Overhead Barbell Shrug",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "An uncommon lift. Traps primary, shoulders secondary — is that how you use it?"
+    },
+    {
+      "name": "Barbell Overhead Press (Standing OHP)",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Push Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "quads",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure",
+      "note": "the leg drive adds quads and glutes"
+    },
+    {
+      "name": "Barbell Behind-the-Neck Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Barbell Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Dumbbell Shoulder Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "carried",
+      "from": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Dumbbell Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Arnold Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "obliques",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Bottoms-Up Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "forearms",
+        "triceps",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Double Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Landmine Overhead Press",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "triceps",
+        "obliques",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Dual Landmine Press",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Overhead Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Shoulder Press",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Shoulder press variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure",
+      "note": "your old Front/lat raise, split into its lateral half"
+    },
+    {
+      "name": "Seated Dumbbell Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Leaning Cable Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Cable Cuffed Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Resistance Band Lateral Raise",
+      "primary": [
+        "side_delts"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure",
+      "note": "your old Front/lat raise, split into its front half"
+    },
+    {
+      "name": "Alternating Dumbbell Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Rope Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Cable Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weight Plate Front Raise",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "chest",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Front/lat raise",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Bent-Over Rear Delt Fly",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Cable delt fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Incline Bench Prone Rear Delt Fly",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Cable delt fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Cable Rear Delt Fly (Cross-Over)",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "side_delts"
+      ],
+      "basis": "carried",
+      "from": "Cable delt fly",
+      "confidence": "sure",
+      "note": "your crossover rear delt fly"
+    },
+    {
+      "name": "Reverse Pec Deck Fly (Machine)",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back",
+        "side_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Cable delt fly",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lying Dumbbell External Shoulder Rotation",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "External rotations work the rotator cuff, which the body map doesn't have. We marked rear delts as the nearest. OK?"
+    },
+    {
+      "name": "Standing Cable External Shoulder Rotation",
+      "primary": [
+        "rear_delts"
+      ],
+      "secondary": [
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Same as the lying external rotation: rear delts as the stand-in for the rotator cuff. OK?"
+    },
+    {
+      "name": "Half-Kneeling Kettlebell Halo",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Kettlebell Around-the-World",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "KB around the world",
+      "confidence": "review",
+      "note": "Your reviewed map says obliques first, but the new list files this under shoulders. Keep obliques, or shoulders first?"
+    },
+    {
+      "name": "Half-Kneeling Kettlebell Windmill",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "KB windmills",
+      "confidence": "review",
+      "note": "Kneeling takes the hamstring and adductor stretch out, so we dropped them. Also filed under shoulders now — keep obliques first?"
+    },
+    {
+      "name": "Standing Kettlebell Windmill",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "hamstrings",
+        "front_delts",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "KB windmills",
+      "confidence": "review",
+      "note": "Your reviewed map says obliques first, but the new list files this under shoulders. Keep obliques, or shoulders first?"
+    },
+    {
+      "name": "Double Kettlebell Windmill",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "hamstrings",
+        "front_delts",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "KB windmills",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Bottoms-Up Waiter Walk",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "forearms",
+        "abs",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Bottoms up carry",
+      "confidence": "review",
+      "note": "Is this your old \"Bottoms up carry\"? We gave it the same map."
+    },
+    {
+      "name": "Standing Wall Slides (Bodyweight)",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "rear_delts",
+        "traps"
+      ],
+      "basis": "carried",
+      "from": "Wall slides",
+      "confidence": "sure"
+    },
+    {
+      "name": "Banded W-Slides",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "rear_delts",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "Wall slides",
+      "confidence": "sure"
+    },
+    {
+      "name": "Handstand Hold against Wall",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Wall-Walk to Handstand",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Handstand Push-Up (Deficit / Standard)",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Pike Push-Up (Feet Elevated)",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "triceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Standing Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "EZ-Bar Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Alternating Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Incline Bench Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Hammer Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "review",
+      "note": "Hammer curls work the forearm more than a normal curl. Keep forearms secondary, or make them co-primary?"
+    },
+    {
+      "name": "Dumbbell Cross-Body Hammer Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "review",
+      "note": "Same as the hammer curl: forearms secondary or co-primary?"
+    },
+    {
+      "name": "Dumbbell Zottman Curl (Twisting Eccentric)",
+      "primary": [
+        "biceps",
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure",
+      "note": "the reverse-grip lowering is for the forearms"
+    },
+    {
+      "name": "Dumbbell Concentrated Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "Concentration curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "EZ-Bar Preacher Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "Preacher curls",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Preacher Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Preacher curls",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Preacher Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Preacher curls",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Low Cable Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "High Cable Drag Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Biceps Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Reverse-Grip Barbell Curl",
+      "primary": [
+        "biceps",
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Curl",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "DB curl variation",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Lying Triceps Extension (Skullcrusher)",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "carried",
+      "from": "Skullcrusher",
+      "confidence": "sure"
+    },
+    {
+      "name": "EZ-Bar Skullcrusher",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Skullcrusher",
+      "confidence": "sure"
+    },
+    {
+      "name": "Incline Dumbbell Skullcrusher",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Skullcrusher",
+      "confidence": "sure"
+    },
+    {
+      "name": "Declining Dumbbell Skullcrusher",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Skullcrusher",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Overhead Triceps Extension",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Dumbbell Standing Overhead Triceps Extension",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Rope Triceps Pushdown",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Straight-Bar Triceps Pushdown",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Reverse-Grip Cable Pushdown",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Overhead Cable Triceps Rope Extension",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cross-Body Dual Cable Triceps Extension",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Triceps Kickback",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "carried",
+      "from": "Tri kickback",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Triceps Kickback",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri kickback",
+      "confidence": "sure"
+    },
+    {
+      "name": "Parallel Bar Dips (Chest/Triceps Emphasis)",
+      "primary": [
+        "triceps",
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Parallel Bar Dips",
+      "primary": [
+        "triceps",
+        "chest"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bench Dips (Bodyweight / Weighted)",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts",
+        "chest"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Triceps Extension (TRX / Barbell)",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Overhead Triceps Extension",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Tri ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Skullcrusher",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Skullcrusher",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Wrist Curl (Over Knees)",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Reverse Wrist Curl",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Wrist Curl",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Farmer's Wrist Roller",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Plate Pinch Hold (Isometric)",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Pull-Up Bar Dead Hang (Timed Grip)",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [
+        "lats"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Towel Hangs",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [
+        "lats",
+        "biceps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Fat Gripz Barbell Curl",
+      "primary": [
+        "biceps",
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Pinch Hold",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Bottoms-Up Static Hold",
+      "primary": [
+        "forearms",
+        "front_delts"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Bottoms up carry",
+      "confidence": "review",
+      "note": "Filed under grip. Your Bottoms up carry is shoulders first (front delts). Same here, or grip first as we have it?"
+    },
+    {
+      "name": "Ankle/Wrist Extension Isometrics",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Ankle or wrist? We read it as wrist work (forearms). If it is for ankles too, calves should be added."
+    },
+    {
+      "name": "Reverse Wrist Roller Cable Attachment",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Radial Deviation Raises",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Ulnar Deviation Raises",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Rice Bucket Grip Rotary Circuit",
+      "primary": [
+        "forearms"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Back Squat (High Bar)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Barbell squat",
+      "confidence": "sure",
+      "note": "we took your Barbell squat to be the high-bar back squat"
+    },
+    {
+      "name": "Barbell Back Squat (Low Bar)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Front Squat",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "upper_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Box Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Pause Squat (3-Second Stop)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Tempo Squat (4-1-1-0)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Safety Squat Bar Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "upper_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Zercher Squat (Bar in Elbow Crease)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "upper_back",
+        "abs",
+        "biceps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Overhead Barbell Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "front_delts",
+        "upper_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Barbell squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Front Squat",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hack Squat (Machine)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Pendulum Squat (Machine)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Belt Squat (Machine / Dip Belt)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "adductors",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Goblet Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Goblet squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Heels-Elevated Goblet Squat",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abs",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Goblet squat",
+      "confidence": "sure",
+      "note": "heels up shifts it onto the quads"
+    },
+    {
+      "name": "Dual Kettlebell Front Rack Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Goblet squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Goblet Pulse Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Goblet squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Wall Squat (With Dumbbells)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SB squat",
+      "confidence": "review",
+      "note": "Is this your old \"SB squat\" (ball between your back and the wall)? We gave it the same map."
+    },
+    {
+      "name": "Barbell Static Split Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Split squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Bulgarian Split Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Split squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Bulgarian Split Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Split squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Deficit Bulgarian Split Squat (Front Foot Elevated)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Split squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bulgarian Split Squat Iso-Hold + Jump Complex",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Bulg split squat complex",
+      "confidence": "review",
+      "note": "Is this your old \"Bulg split squat complex\"? We used its map and added calves for the jump."
+    },
+    {
+      "name": "Bulgarian Split Squat 1.5 Reps (Full Down, Half Up, Down, Full Up)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Split squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Forward Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Walking lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Forward Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Walking lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Reverse Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "carried",
+      "from": "reverse lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Reverse Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "reverse lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Rack Reverse Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "reverse lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Walking Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Walking lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Walking Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Walking lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Overhead Dumbbell Walking Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors",
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Walking lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Alternating Dumbbell Pendulum Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Pendulum lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Landmine Pendulum Lunge",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Pendulum lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Step-Up (Flat Box)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "step up",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Step-Up with Knee Drive",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "Step up w/ knee drive",
+      "confidence": "sure"
+    },
+    {
+      "name": "Explosive Step-Up Jump (Bodyweight)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "step up",
+      "confidence": "sure"
+    },
+    {
+      "name": "Step-Up to Reverse Lunge Continuous Flow",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Step up knee drive rev lunge",
+      "confidence": "review",
+      "note": "Is this your old \"Step up knee drive rev lunge\"? The old one had a knee drive; if this one doesn't, hip flexors come off."
+    },
+    {
+      "name": "Lateral Step-Up (Box Side-Facing)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Crossover Step-Up",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abductors",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Pistol Squat (Full Depth)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "TRX Assisted Pistol Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bench Single-Leg Box Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Skater Squat (Rear Knee Touch)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Airborne Stride Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Stability Ball Wall Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abductors",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SB squat",
+      "confidence": "sure"
+    },
+    {
+      "name": "Split Stance Iso-Hold (90/90 Angle)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Split stance iso",
+      "confidence": "sure"
+    },
+    {
+      "name": "Split Stance Iso with Below-Leg Kettlebell Pass",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Split stance iso",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Leg Extension",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [],
+      "basis": "carried",
+      "from": "Leg ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Extension",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Leg ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Iso-Hold Leg Extension (Top Lockout)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Leg ext",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sissy Squat (Bodyweight / Plate-Weighted)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "45-Degree Leg Press (Wide / Close Stance)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg 45-Degree Leg Press",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Horizontal Cable Leg Extension",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Leg ext",
+      "confidence": "review",
+      "note": "Not sure what this one looks like. We read it as a knee extension on a cable (quads only). Right?"
+    },
+    {
+      "name": "Weighted Wall Sit (Plate on Lap)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Wall sit",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Wall Sit Hold",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Wall sit",
+      "confidence": "sure"
+    },
+    {
+      "name": "Wall Sit with Adductor Squeeze Block",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "adductors",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Wall sit",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Squat Jump",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Squat jump",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Jump Squat",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Squat jump",
+      "confidence": "sure"
+    },
+    {
+      "name": "Depth Jump to Squat Jump",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Squat jump",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sled Push (Heavy Drive)",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "carried",
+      "from": "Sled push",
+      "confidence": "sure"
+    },
+    {
+      "name": "Backward Sled Drag (Quad Burnout)",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Forward Sled Sprint",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Sled push",
+      "confidence": "review",
+      "note": "Pushing the sled fast, or sprinting with it harnessed behind you? We assumed pushing, like Sled push."
+    },
+    {
+      "name": "Conventional Barbell Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes",
+        "lower_back"
+      ],
+      "secondary": [
+        "traps",
+        "quads",
+        "forearms",
+        "lats"
+      ],
+      "basis": "carried",
+      "from": "Deadlift",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sumo Barbell Deadlift",
+      "primary": [
+        "glutes",
+        "quads",
+        "adductors"
+      ],
+      "secondary": [
+        "hamstrings",
+        "lower_back",
+        "traps",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Trap Bar Deadlift (High Handles)",
+      "primary": [
+        "quads",
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back",
+        "traps",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Trap Bar Deadlift (Low Handles)",
+      "primary": [
+        "quads",
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back",
+        "traps",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Deficit Deadlift (1-2\" Block)",
+      "primary": [
+        "hamstrings",
+        "glutes",
+        "lower_back"
+      ],
+      "secondary": [
+        "traps",
+        "quads",
+        "forearms",
+        "lats"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadlift",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Rack Pull (Below / Above Knee)",
+      "primary": [
+        "glutes",
+        "lower_back",
+        "traps"
+      ],
+      "secondary": [
+        "hamstrings",
+        "forearms",
+        "upper_back",
+        "lats"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadlift",
+      "confidence": "sure"
+    },
+    {
+      "name": "Snatch-Grip Barbell Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes",
+        "lower_back"
+      ],
+      "secondary": [
+        "traps",
+        "upper_back",
+        "quads",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadlift",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Straight-Leg Deadlift",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "lower_back"
+      ],
+      "basis": "carried",
+      "from": "Straight leg RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Jefferson Curl (Segmented Spine Hinge)",
+      "primary": [
+        "lower_back",
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "A Jefferson curl is mostly a spine mobility drill. Lower back and hamstrings primary — is that how you use it?"
+    },
+    {
+      "name": "Single-Leg Dumbbell Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "SL RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Kettlebell Romanian Deadlift (Contralateral Loading)",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Kettlebell Romanian Deadlift (Ipsilateral Loading)",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "SL RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "B-Stance Dumbbell Romanian Deadlift (Kickstand)",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "basis": "carried",
+      "from": "B stance RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "B-Stance Barbell Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "based_on": "B stance RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Landmine Romanian Deadlift",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SL RDL",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Good Morning",
+      "primary": [
+        "hamstrings",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Safety Squat Bar Good Morning",
+      "primary": [
+        "hamstrings",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Barbell Good Morning",
+      "primary": [
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Banded Good Morning",
+      "primary": [
+        "hamstrings",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Hip Thrust",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Barbell Hip Thrust",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "B-Stance Barbell Hip Thrust",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Resisted Barbell Hip Thrust",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads"
+      ],
+      "basis": "proposed",
+      "based_on": "Banded hip thrusts",
+      "confidence": "review",
+      "note": "Your old \"Banded hip thrusts\" had abductors (band round the knees). Is the band here round the knees or over the hips? Over the hips, as we assumed, means no abductors."
+    },
+    {
+      "name": "Pause Barbell Hip Thrust (3-Sec Peak Hold)",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Smith Machine Hip Thrust",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Glute Bridge",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "carried",
+      "from": "Glute bridge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Glute Bridge (Bench Elevated)",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Glute bridge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Feet-Elevated Glute Bridge on Stability Ball",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Glute bridge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Banded Monster Walks (Lateral Glute)",
+      "primary": [
+        "abductors",
+        "glutes"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Cable Glute Kickback",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Standing Glute Kickback",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Seated Hip Abduction",
+      "primary": [
+        "abductors"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Hip adductor/abductor",
+      "confidence": "sure",
+      "note": "your old adductor/abductor machine, split in two"
+    },
+    {
+      "name": "Cable Hip Abduction",
+      "primary": [
+        "abductors"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Hip adductor/abductor",
+      "confidence": "sure"
+    },
+    {
+      "name": "Nordic Hamstring Curl (Bodyweight Assist)",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "Nordic ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Assisted Nordic Hamstring Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Nordic ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Eccentric-Only Nordic Hamstring Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Nordic ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Hamstring Curl (Bilateral)",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "SB ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Stability Ball Hamstring Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "SL SB ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Bridge to Hamstring Curl Flow",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "SB ham curl",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lying Machine Leg Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Ham curl machine (1,1,2)",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Machine Leg Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Ham curl machine (1,1,2)",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Machine Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Ham curl machine (1,1,2)",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hamstring Curl (1,1,2 Tempo Method)",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "Ham curl machine (1,1,2)",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Single-Leg Cable Hamstring Curl",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Lying Leg Curl (Squeezed Between Feet)",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Glute-Bridge Hamstring Walkouts",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Hammy walkouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Hamstring Walkout",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Hammy walkouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "GHD Reverse Hyperextension",
+      "primary": [
+        "lower_back",
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Rev hyper",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bench Reverse Hyperextension (Weighted)",
+      "primary": [
+        "lower_back",
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Rev hyper",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Resisted Reverse Hyper",
+      "primary": [
+        "lower_back",
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Rev hyper",
+      "confidence": "sure"
+    },
+    {
+      "name": "45-Degree Hyperextension (Glute/Ham Emphasis)",
+      "primary": [
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg 45-Degree Hyperextension",
+      "primary": [
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Swing (Russian - Eye Level)",
+      "primary": [
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Swing (American - Overhead)",
+      "primary": [
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Swing",
+      "primary": [
+        "glutes",
+        "hamstrings"
+      ],
+      "secondary": [
+        "lower_back",
+        "obliques",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Clean",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Hang clean",
+      "confidence": "review",
+      "note": "You called the hang clean full body. Same for a kettlebell clean, or glutes and hamstrings first?"
+    },
+    {
+      "name": "Barbell Hang Power Clean",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "traps",
+        "quads",
+        "glutes",
+        "hamstrings"
+      ],
+      "basis": "carried",
+      "from": "Hang clean",
+      "confidence": "review",
+      "note": "Power clean (caught high) versus your old \"Hang clean\" — we treated them as the same lift. Right?"
+    },
+    {
+      "name": "Dumbbell Lateral Lunge",
+      "primary": [
+        "adductors",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abductors"
+      ],
+      "basis": "carried",
+      "from": "Lateral lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Goblet Lateral Lunge",
+      "primary": [
+        "adductors",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Lateral lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Landmine Lateral Lunge",
+      "primary": [
+        "adductors",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Lateral lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Slide-Board Lateral Lunge",
+      "primary": [
+        "adductors",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Lateral lunge",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Cossack Squat",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "quads",
+        "glutes",
+        "abductors"
+      ],
+      "basis": "carried",
+      "from": "Cossack squats",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Front-Rack Cossack Squat",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "quads",
+        "glutes",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Cossack squats",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Cossack Squat (Barbell)",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "quads",
+        "glutes",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Cossack squats",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Adductor Rockback",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Adductor rockbacks",
+      "confidence": "sure"
+    },
+    {
+      "name": "Adductor Rockback with Thoracic Spine Reach",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Adductor rockbacks",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Adductor Rockback",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Adductor rockbacks",
+      "confidence": "sure"
+    },
+    {
+      "name": "Machine Seated Hip Adduction",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Hip adductor/abductor",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Standing Hip Adduction",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Hip adductor/abductor",
+      "confidence": "sure"
+    },
+    {
+      "name": "Copenhagen Plank Iso Hold (Bent Knee)",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "obliques",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Copenhagen",
+      "confidence": "sure"
+    },
+    {
+      "name": "Copenhagen Plank Iso Hold (Straight Leg)",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "obliques",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Copenhagen",
+      "confidence": "sure",
+      "note": "we took your Copenhagen to be the full, straight-leg one"
+    },
+    {
+      "name": "Dynamic Copenhagen Hip Raise",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "obliques",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Copenhagen",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Lateral Leg Swings",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "abductors",
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Lat leg swings",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dynamic Bent-Over Lateral Swings",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "abductors",
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Lat leg swings",
+      "confidence": "review",
+      "note": "Not sure of this one. We copied \"Lat leg swings\". Is it a hip drill like that?"
+    },
+    {
+      "name": "Standing Cable Pallof Press",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Paloff rot variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Tall-Kneeling Cable Pallof Press",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Paloff rot variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Cable Pallof Press",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Paloff rot variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Pallof Press with Overhead Extension",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Paloff rot variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Cable Pallof Press with Rotation",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Paloff rot variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "High-to-Low Cable Horizontal Woodchop",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Woodchop",
+      "confidence": "sure"
+    },
+    {
+      "name": "Low-to-High Cable Woodchop",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Woodchop",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Dumbbell Rotational Woodchop",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Woodchop",
+      "confidence": "sure"
+    },
+    {
+      "name": "Half-Kneeling Cable Woodchop",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Woodchop",
+      "confidence": "sure"
+    },
+    {
+      "name": "Floor Windshield Wipers (Bent Knee)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Windshield wipers",
+      "confidence": "sure"
+    },
+    {
+      "name": "Floor Windshield Wipers (Straight Leg)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Windshield wipers",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hanging Windshield Wipers (Pull-Up Bar)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "hip_flexors",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Windshield wipers",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Rotational Medball Wall Slam",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "glutes",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Rotational Landmine Full-Twist",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sled Lateral Drag",
+      "primary": [
+        "abductors",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sled Crossover Walk",
+      "primary": [
+        "quads",
+        "abductors"
+      ],
+      "secondary": [
+        "adductors",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "review",
+      "note": "Not a standard lift. We guessed quads and outer hip first. How do you coach it?"
+    },
+    {
+      "name": "Side-Shuffle Reactive Drills",
+      "primary": [
+        "quads",
+        "abductors"
+      ],
+      "secondary": [
+        "adductors",
+        "calves",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Curtsy Lunge (Dumbbell Loaded)",
+      "primary": [
+        "glutes",
+        "quads"
+      ],
+      "secondary": [
+        "adductors",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bodyweight Deadbug (Standard)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Deadbug",
+      "confidence": "sure"
+    },
+    {
+      "name": "Deadbug with Kettlebell Overhead Pullover",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "lats"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadbug",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Squeeze Deadbug",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadbug",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Resisted Deadbug",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadbug",
+      "confidence": "sure"
+    },
+    {
+      "name": "Contralateral Deadbug Iso-Hold (Wall Supported)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Deadbug iso",
+      "confidence": "sure"
+    },
+    {
+      "name": "Ab Wheel Rollout (Kneeling)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "lats",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Rollouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "Ab Wheel Rollout (Standing Full)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "lats",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Rollouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Rollout",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "lats",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Rollouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "TRX / Ring Rollout",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "lats",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Rollouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Rollout",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "lats",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Rollouts",
+      "confidence": "sure"
+    },
+    {
+      "name": "Forearm Plank Hold",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts",
+        "glutes"
+      ],
+      "basis": "carried",
+      "from": "Plank variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "High Plank Position (Push-Up Position)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "front_delts",
+        "glutes"
+      ],
+      "basis": "carried",
+      "from": "High plank position",
+      "confidence": "sure"
+    },
+    {
+      "name": "Plank Shoulder Tap",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Plank shoulder tap",
+      "confidence": "sure"
+    },
+    {
+      "name": "Anti-Rotation Plank Shoulder Tap (Narrow Feet)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Plank shoulder tap",
+      "confidence": "sure"
+    },
+    {
+      "name": "Elevated-Feet Plank Shoulder Tap",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "Plank shoulder tap",
+      "confidence": "sure"
+    },
+    {
+      "name": "High-to-Low Plank (Plank Up-Downs)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "triceps",
+        "front_delts",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Plank variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Plank Jack",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "front_delts",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Stir-the-Pot (Plank Forearms on Ball)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "based_on": "SB plank",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Plank with Single-Leg Raise",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "SB plank",
+      "confidence": "sure"
+    },
+    {
+      "name": "Saw Plank on Slider / Gliders",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "front_delts",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "RKC Plank (Maximum Tension Hold)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts",
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Plank variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Side Plank (Forearm)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "abductors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Side Plank with Top Leg Abduction",
+      "primary": [
+        "obliques",
+        "abductors"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Side Plank Thread-Through",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Dumbbell Side Bridge",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abductors",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Stability Ball Crunch",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Ball crunch",
+      "confidence": "sure"
+    },
+    {
+      "name": "Stability Ball Cable Crunch",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Ball crunch",
+      "confidence": "sure"
+    },
+    {
+      "name": "High Cable Kneeling Ab Crunch",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hanging Straight Leg Raise",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Leg raises",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hanging Knee Tuck Raise",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Leg raises",
+      "confidence": "sure"
+    },
+    {
+      "name": "Captain’s Chair Leg Raise",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Leg raises",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lying Floor Leg Raise",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Leg raises",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lie-Down 6-Inch Static Leg Hold",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "6 inches",
+      "confidence": "sure"
+    },
+    {
+      "name": "Leg Raises Over Kettlebell (Lateral Hurdles)",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "abs",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Leg raise over KB",
+      "confidence": "sure",
+      "note": "your answer — hip flexors first"
+    },
+    {
+      "name": "Incline Bench Reverse Crunch",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Rev crunch",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hanging Reverse Crunch",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Rev crunch",
+      "confidence": "sure"
+    },
+    {
+      "name": "Slow Tempo Bicycle Crunch",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Bicycle crunches",
+      "confidence": "sure"
+    },
+    {
+      "name": "Band-Resisted Bicycle Crunch",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs",
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Bicycle crunches",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Russian Twist (Bodyweight)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Russian twists",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Kettlebell Russian Twist",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Russian twists",
+      "confidence": "sure"
+    },
+    {
+      "name": "Medicine Ball Russian Twist",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Russian twists",
+      "confidence": "sure"
+    },
+    {
+      "name": "Weighted Frog Sit-Up",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Frog sit ups",
+      "confidence": "sure"
+    },
+    {
+      "name": "Butterfly Sit-Up (Anchors Free)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Frog sit ups",
+      "confidence": "review",
+      "note": "A butterfly sit-up looks like your frog sit-up. Same movement? (Same map either way.)"
+    },
+    {
+      "name": "Jackknife Sit-Up",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Leg raises",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dumbbell Standing Side Bend",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [],
+      "basis": "carried",
+      "from": "Side bends",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cable Standing Side Bend",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Side bends",
+      "confidence": "sure"
+    },
+    {
+      "name": "45-Degree Hyperextension Side Bend",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Side bends",
+      "confidence": "sure"
+    },
+    {
+      "name": "Flutter Kicks (Low Amplitude)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Flutter kicks",
+      "confidence": "sure"
+    },
+    {
+      "name": "Scissor Kicks (Horizontal Cross)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "Scissor kicks",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hollow Body Hold",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hollow Body Rock",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Superman Static Hold",
+      "primary": [
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "upper_back"
+      ],
+      "basis": "carried",
+      "from": "Superman",
+      "confidence": "sure"
+    },
+    {
+      "name": "Superman Alternating Raise",
+      "primary": [
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Superman",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dynamic Superman Swimmer",
+      "primary": [
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "Superman",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bird Dog (Standard)",
+      "primary": [
+        "abs",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "carried",
+      "from": "Bird dog variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bird Dog with Single-Arm Dumbbell Row",
+      "primary": [
+        "abs",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes",
+        "lats"
+      ],
+      "basis": "proposed",
+      "based_on": "Bird dog variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bird Dog Iso-Hold (Extended)",
+      "primary": [
+        "abs",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Bird dog variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bird Dog Elbow-to-Knee Touch",
+      "primary": [
+        "abs",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Bird dog variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bench-Supported Bird Dog (Narrow Base)",
+      "primary": [
+        "abs",
+        "lower_back"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "basis": "proposed",
+      "based_on": "Bird dog variations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Plank Kettlebell Drag-Through",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "KB drag",
+      "confidence": "sure",
+      "note": "your \"plank drag through\""
+    },
+    {
+      "name": "Bear Crawl Kettlebell Drag",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts",
+        "quads"
+      ],
+      "basis": "proposed",
+      "based_on": "KB drag",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Diaphragmatic Bracing (Timed)",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Bracing",
+      "confidence": "sure"
+    },
+    {
+      "name": "Heavy Farmer Carry Brace",
+      "primary": [
+        "forearms",
+        "traps"
+      ],
+      "secondary": [
+        "abs",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Farmers carry",
+      "confidence": "review",
+      "note": "Your Farmers carry is grip and traps first. This one sits in core and says \"brace\" — core first instead?"
+    },
+    {
+      "name": "Wall-Supported Anti-Extension Bracing",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques"
+      ],
+      "basis": "carried",
+      "from": "Bracing",
+      "confidence": "sure",
+      "note": "your \"bracing against a wall or a rack\""
+    },
+    {
+      "name": "Standing Kettlebell Suitcase Hold (Isometric)",
+      "primary": [
+        "obliques"
+      ],
+      "secondary": [
+        "forearms",
+        "abs",
+        "traps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Trap Bar Farmer's Carry",
+      "primary": [
+        "forearms",
+        "traps"
+      ],
+      "secondary": [
+        "abs",
+        "obliques"
+      ],
+      "basis": "proposed",
+      "based_on": "Farmers carry",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Heavy Dumbbell Farmer's Carry",
+      "primary": [
+        "forearms",
+        "traps"
+      ],
+      "secondary": [
+        "abs",
+        "obliques"
+      ],
+      "basis": "carried",
+      "from": "Farmers carry",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Suitcase Carry",
+      "primary": [
+        "abs",
+        "obliques"
+      ],
+      "secondary": [
+        "forearms",
+        "traps"
+      ],
+      "basis": "proposed",
+      "based_on": "SA farmers march",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Waiter's Walk (Overhead)",
+      "primary": [
+        "front_delts"
+      ],
+      "secondary": [
+        "traps",
+        "obliques",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Bottoms up carry",
+      "confidence": "sure"
+    },
+    {
+      "name": "Mixed Carry (One Overhead, One Suitcase)",
+      "primary": [
+        "obliques",
+        "abs"
+      ],
+      "secondary": [
+        "front_delts",
+        "forearms",
+        "traps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Kettlebell Farmer's March",
+      "primary": [
+        "abs",
+        "obliques"
+      ],
+      "secondary": [
+        "forearms",
+        "traps"
+      ],
+      "basis": "carried",
+      "from": "SA farmers march",
+      "confidence": "sure"
+    },
+    {
+      "name": "Overhead Dual Kettlebell Waiter March",
+      "primary": [
+        "front_delts",
+        "side_delts"
+      ],
+      "secondary": [
+        "traps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dual Kettlebell Front Rack Carry",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "upper_back",
+        "front_delts",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Zercher Carry",
+      "primary": [
+        "upper_back",
+        "abs"
+      ],
+      "secondary": [
+        "biceps",
+        "traps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Sandbag / Medicine Ball Hug Carry",
+      "primary": [
+        "upper_back",
+        "abs"
+      ],
+      "secondary": [
+        "biceps",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Arm Dumbbell Hang Clean",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Hang clean",
+      "confidence": "review",
+      "note": "Same as the kettlebell clean: full body like your hang clean?"
+    },
+    {
+      "name": "Single-Arm Kettlebell Hang Clean",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Hang clean",
+      "confidence": "review",
+      "note": "Same as the kettlebell clean: full body like your hang clean?"
+    },
+    {
+      "name": "Dual Kettlebell Thruster (Squat to Overhead)",
+      "primary": [
+        "quads",
+        "glutes",
+        "front_delts"
+      ],
+      "secondary": [
+        "side_delts",
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Barbell Thruster",
+      "primary": [
+        "quads",
+        "glutes",
+        "front_delts"
+      ],
+      "secondary": [
+        "side_delts",
+        "triceps",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standard Burpee",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Burpee with Push-Up",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Kettlebell Burpee to Deadlift",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Pull-Up Bar Burpee",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Lateral Bar-Facing Burpee",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Burpee Broad Jump",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "chest",
+        "quads",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Burpee",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Medball Chest Pass to Wall",
+      "primary": [
+        "chest",
+        "triceps"
+      ],
+      "secondary": [
+        "front_delts",
+        "abs"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Overhead Medball Slam",
+      "primary": [
+        "abs",
+        "lats"
+      ],
+      "secondary": [
+        "front_delts",
+        "triceps"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Decline Medball Overhead Toss",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques",
+        "front_delts"
+      ],
+      "basis": "carried",
+      "from": "Decline medball OH toss",
+      "confidence": "sure"
+    },
+    {
+      "name": "Battle Rope Alternating Waves",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "front_delts",
+        "forearms",
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Battle rope",
+      "confidence": "sure",
+      "note": "your \"full body conditioning\""
+    },
+    {
+      "name": "Battle Rope Double Arm Slams",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "front_delts",
+        "forearms",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Battle rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "Battle Rope Jumping Jacks",
+      "primary": [
+        "full_body"
+      ],
+      "secondary": [
+        "front_delts",
+        "forearms",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Battle rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Unders Jump Rope",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "quads",
+        "forearms"
+      ],
+      "basis": "carried",
+      "from": "Jump rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "Double-Unders Jump Rope",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "quads",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Jump rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "Boxer Skip Jump Rope",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "quads",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Jump rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "High-Knee Jump Rope",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "quads",
+        "forearms"
+      ],
+      "basis": "proposed",
+      "based_on": "Jump rope",
+      "confidence": "sure"
+    },
+    {
+      "name": "Hill Sprints",
+      "primary": [
+        "hamstrings",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Sprints",
+      "confidence": "sure"
+    },
+    {
+      "name": "Resisted Sled Sprints",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "hamstrings"
+      ],
+      "basis": "proposed",
+      "based_on": "Sled push",
+      "confidence": "sure"
+    },
+    {
+      "name": "Curved Treadmill Sprints",
+      "primary": [
+        "hamstrings",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Sprints",
+      "confidence": "sure"
+    },
+    {
+      "name": "40-Yard Dash Repeats",
+      "primary": [
+        "hamstrings",
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Sprints",
+      "confidence": "sure"
+    },
+    {
+      "name": "Aerobic Threshold Tempo Runs (70% Effort)",
+      "primary": [
+        "quads",
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves",
+        "glutes"
+      ],
+      "basis": "carried",
+      "from": "Tempo runs",
+      "confidence": "sure"
+    },
+    {
+      "name": "Interval Shuttle Runs (5-10-15 Yards)",
+      "primary": [
+        "quads",
+        "hamstrings"
+      ],
+      "secondary": [
+        "glutes",
+        "calves",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "Sprints",
+      "confidence": "sure"
+    },
+    {
+      "name": "Reactive Red Light / Green Light Change-of-Direction Drills",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "glutes",
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "Redlight greenlight",
+      "confidence": "sure",
+      "note": "your \"reactive sprint/agility game\""
+    },
+    {
+      "name": "Mountain Climbers (Standard Fast)",
+      "primary": [
+        "abs",
+        "hip_flexors"
+      ],
+      "secondary": [
+        "front_delts",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Cross-Body Mountain Climbers",
+      "primary": [
+        "obliques",
+        "abs"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "front_delts"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Slider Glider Mountain Climbers",
+      "primary": [
+        "abs",
+        "hip_flexors"
+      ],
+      "secondary": [
+        "front_delts",
+        "quads"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "World's Greatest Stretch with Thoracic Reach",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "adductors",
+        "hamstrings",
+        "upper_back"
+      ],
+      "basis": "carried",
+      "from": "World's greatest",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dynamic World's Greatest Lunge Flow",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "adductors",
+        "hamstrings",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "World's greatest",
+      "confidence": "sure"
+    },
+    {
+      "name": "Elevated-Hand World's Greatest Stretch",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "adductors",
+        "hamstrings",
+        "upper_back"
+      ],
+      "basis": "proposed",
+      "based_on": "World's greatest",
+      "confidence": "sure"
+    },
+    {
+      "name": "90/90 Hip Switch (Dynamic)",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "glutes",
+        "adductors"
+      ],
+      "basis": "carried",
+      "from": "90/90",
+      "confidence": "sure",
+      "note": "we took your 90/90 to be the hip switch"
+    },
+    {
+      "name": "90/90 Hip Lift / Extension",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "90/90",
+      "confidence": "sure"
+    },
+    {
+      "name": "90/90 PAILs / RAILs Isometric Holds",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "glutes",
+        "adductors"
+      ],
+      "basis": "proposed",
+      "based_on": "90/90",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Windshield-Wiper Knee Drops",
+      "primary": [
+        "obliques",
+        "lower_back"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Knee drops",
+      "confidence": "sure",
+      "note": "your \"also called windshield wipers\""
+    },
+    {
+      "name": "Tandem Gait Heel-to-Toe Walking",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "carried",
+      "from": "Heel to toe walking",
+      "confidence": "sure"
+    },
+    {
+      "name": "Backward Heel-to-Toe Balance Walk",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Heel to toe walking",
+      "confidence": "sure"
+    },
+    {
+      "name": "Eyes-Closed Tandem Balance Walk",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Heel to toe walking",
+      "confidence": "sure"
+    },
+    {
+      "name": "Banded Ankle Distraction Stretch",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Ankle rotations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Standing Ankle Mobility Wall Drives",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [],
+      "basis": "proposed",
+      "based_on": "Ankle rotations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Ankle Circles & Rotations",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [],
+      "basis": "carried",
+      "from": "Ankle rotations",
+      "confidence": "sure"
+    },
+    {
+      "name": "Single-Leg Toe Touch Reach",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "calves",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Quadruped Segmented Cat-Cow",
+      "primary": [
+        "lower_back"
+      ],
+      "secondary": [
+        "abs",
+        "upper_back"
+      ],
+      "basis": "carried",
+      "from": "Cat cow",
+      "confidence": "sure"
+    },
+    {
+      "name": "Bench-Supported Thoracic Cat-Cow",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "lower_back",
+        "abs"
+      ],
+      "basis": "proposed",
+      "based_on": "Cat cow",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dynamic Sun Salutation (Downward Dog to Cobra)",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "lats",
+        "lower_back",
+        "calves"
+      ],
+      "basis": "carried",
+      "from": "Downward dog to cobra",
+      "confidence": "sure"
+    },
+    {
+      "name": "Downward Dog to Hindu Push-Up Transition",
+      "primary": [
+        "front_delts",
+        "chest"
+      ],
+      "secondary": [
+        "triceps",
+        "hamstrings",
+        "lower_back"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    },
+    {
+      "name": "Dynamic Pigeon Stretch",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Pigeon",
+      "confidence": "sure"
+    },
+    {
+      "name": "Elevated Box Pigeon Stretch",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "proposed",
+      "based_on": "Pigeon",
+      "confidence": "sure"
+    },
+    {
+      "name": "Seated Figure-4 Glute Stretch",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "basis": "carried",
+      "from": "Figure 4",
+      "confidence": "sure"
+    },
+    {
+      "name": "Quadruped Thread-the-Needle Reach",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "rear_delts",
+        "lats"
+      ],
+      "basis": "carried",
+      "from": "Thread the needle",
+      "confidence": "sure"
+    },
+    {
+      "name": "Deep Goblet Squat Ankle/Hip Pry",
+      "primary": [
+        "hip_flexors"
+      ],
+      "secondary": [
+        "adductors",
+        "quads",
+        "calves"
+      ],
+      "basis": "proposed",
+      "based_on": "Squat mobility",
+      "confidence": "review",
+      "note": "Is this your old \"Squat mobility\"? We gave it the same map."
+    },
+    {
+      "name": "Side-Lying Open Book Thoracic Rotation",
+      "primary": [
+        "upper_back"
+      ],
+      "secondary": [
+        "obliques",
+        "chest"
+      ],
+      "basis": "proposed",
+      "confidence": "sure"
+    }
+  ]
+}

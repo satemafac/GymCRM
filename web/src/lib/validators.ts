@@ -258,14 +258,19 @@ export const updateTemplateItemSchema = templateItemSchema
   .omit({ templateId: true })
   .extend({ id: z.string().uuid('Missing exercise row') })
 
-// Renaming, recategorising or re-linking an exercise from inside the builder. This edits the
-// exercise EVERYWHERE — every workout that uses it and every client's history — which the UI
-// says in words, because it is not what "edit" means on the row beside it.
+// Renaming, recategorising, re-linking or annotating an exercise — from the builder, the
+// library or the exercise's own page (O16), all through one form. This edits the exercise
+// EVERYWHERE — every workout that uses it and every client's history — which the UI says in
+// words, because in the builder it is not what "edit" means on the row beside it.
+//
+// `notes` is the exercise's own how-to text (shown on its How to tab), not a workout row's
+// coaching note. Absent means "leave it alone"; present and blank means "clear it".
 export const updateExerciseSchema = z.object({
   exerciseId: z.string().uuid('Missing exercise'),
   name: z.string().trim().min(1, 'Give the exercise a name').max(120),
   category: z.string().trim().min(1, 'Pick a category').max(60),
   videoUrl: z.string().trim().max(500).optional(),
+  notes: z.string().trim().max(2000, 'Keep the notes under 2,000 characters').optional(),
 })
 
 export const assignWorkoutSchema = z.object({

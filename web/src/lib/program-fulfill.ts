@@ -1,6 +1,7 @@
 import 'server-only'
 import type { createAdminClient } from '@/lib/supabase/admin'
 import { sendProgramWelcomeEmail } from '@/lib/email'
+import { tenantSender } from '@/lib/tenant-sender'
 import { tenantToday } from '@/lib/check-in-data'
 
 type Admin = ReturnType<typeof createAdminClient>
@@ -68,13 +69,9 @@ export async function provisionProgramPurchase(
     .select('title, kind')
     .eq('id', opts.programId)
     .maybeSingle()
-  const { data: tenant } = await admin
-    .from('tenants')
-    .select('name')
-    .eq('id', opts.tenantId)
-    .maybeSingle()
+  const sender = await tenantSender(admin, opts.tenantId)
   const programTitle = (program?.title as string) ?? 'your programme'
-  const tenantName = (tenant?.name as string) ?? 'your trainer'
+  const tenantName = sender.name ?? 'your trainer'
 
   // Existing login? Reuse it. Creating a second user for an address that already has one would
   // orphan whichever the person doesn't sign into.
@@ -179,6 +176,7 @@ export async function provisionProgramPurchase(
 
   await sendProgramWelcomeEmail({
     to: email,
+    sender,
     tenantName,
     programTitle,
     signInUrl: hashedToken

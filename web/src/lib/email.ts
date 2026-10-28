@@ -1,8 +1,16 @@
 import { Resend } from 'resend'
+import { escapeHtml as esc, senderHeaders, type TenantSender } from '@/lib/email-sender'
 
 const apiKey = process.env.RESEND_API_KEY
 const from = process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'
 const appUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://untapped-potential-rho.vercel.app'
+
+// From and Reply-To for one send. A studio's email carries its business name and replies reach
+// its owner (lib/email-sender.ts is the boundary); `null` is the platform speaking for itself —
+// what a trainer gets about their own clients — and is exactly the old bare `from`. Every send
+// takes a `sender` so none can forget it: get one from tenantSender() (lib/tenant-sender.ts).
+const envelope = (sender: TenantSender | null) =>
+  senderHeaders({ businessName: sender?.name, ownerEmail: sender?.ownerEmail, platformAddress: from })
 
 // Lazily constructed so the app boots without a key (invite still records; email is skipped).
 function client(): Resend | null {
@@ -29,8 +37,8 @@ export function inviteHtml(opts: {
   const inviter = opts.inviterName ? `${opts.inviterName} at ` : ''
   return `
       <div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto">
-        <h2>Join ${opts.tenantName}</h2>
-        <p>${inviter}${opts.tenantName} invited you to their training platform.</p>
+        <h2>Join ${esc(opts.tenantName)}</h2>
+        <p>${esc(inviter + opts.tenantName)} invited you to their training platform.</p>
         <p><a href="${opts.acceptUrl}" style="display:inline-block;background:#00e08a;color:#04140d;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Accept invitation</a></p>
         <p style="color:#6b7280;font-size:13px">Or paste this link: ${opts.acceptUrl}</p>
       </div>`
@@ -38,6 +46,8 @@ export function inviteHtml(opts: {
 
 export async function sendInviteEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   inviterName?: string | null
   acceptUrl: string
@@ -46,7 +56,7 @@ export async function sendInviteEmail(opts: {
   if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
 
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `You've been invited to ${opts.tenantName}`,
     html: inviteHtml(opts),
@@ -63,14 +73,15 @@ export async function sendBookingRequestEmail(opts: {
 }): Promise<{ sent: boolean; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
-  const items = opts.lines.map((l) => `<li>${l}</li>`).join('')
+  const items = opts.lines.map((l) => `<li>${esc(l)}</li>`).join('')
   const { error } = await resend.emails.send({
-    from,
+    // To the studio's own staff: the platform telling them, so no studio identity.
+    ...envelope(null),
     to: opts.to,
     subject: `New session request from ${opts.clientName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">New session request</h2>
-       <p><strong>${opts.clientName}</strong> requested:</p>
+       <p><strong>${esc(opts.clientName)}</strong> requested:</p>
        <ul>${items}</ul>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Review request')}</p>`,
     ),
@@ -92,13 +103,14 @@ export async function sendPurchaseEmail(opts: {
   const resend = client()
   if (!resend) return { sent: false, reason: 'email not configured' }
   const { error } = await resend.emails.send({
-    from,
+    // To the studio's own staff: the platform telling them, so no studio identity.
+    ...envelope(null),
     to: opts.to,
     subject: `${opts.clientName} bought ${opts.packageName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Package purchased</h2>
-       <p><strong>${opts.clientName}</strong> bought <strong>${opts.packageName}</strong>
-          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${opts.amountText}.</p>
+       <p><strong>${esc(opts.clientName)}</strong> bought <strong>${esc(opts.packageName)}</strong>
+          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${esc(opts.amountText)}.</p>
        <p>The credits are already on their account — they can book straight away.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),
@@ -109,6 +121,8 @@ export async function sendPurchaseEmail(opts: {
 
 export async function sendBookingDecisionEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   whenText: string
   approved: boolean
@@ -123,13 +137,13 @@ export async function sendBookingDecisionEmail(opts: {
     ? 'See you then.'
     : `${opts.forName ? 'The' : 'Your'} session credit has been restored — pick another time whenever you like.`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `${whose} session was ${verb}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Session ${verb}</h2>
-       <p>${whose} session on <strong>${opts.whenText}</strong> with ${opts.tenantName} was <strong>${verb}</strong>.</p>
-       <p>${note}</p>
+       <p>${esc(whose)} session on <strong>${esc(opts.whenText)}</strong> with ${esc(opts.tenantName)} was <strong>${verb}</strong>.</p>
+       <p>${esc(note)}</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),
   })
@@ -143,6 +157,8 @@ export async function sendBookingDecisionEmail(opts: {
 // something new happened.
 export async function sendBookingCreatedEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   whenText: string
   /** Set when the session belongs to a family member — the guardian gets the email. */
@@ -163,18 +179,18 @@ export async function sendBookingCreatedEmail(opts: {
       : 'Your trainer booked you a session'
   const body = s
     ? `<h2 style="margin:0 0 8px">Weekly sessions booked</h2>
-       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} every week:
-          <strong>${s.slotText}</strong>, ${s.count} session${s.count === 1 ? '' : 's'} (${s.span}).
-          ${whose} nothing to confirm — they are already in the diary.</p>
+       <p>${esc(opts.tenantName)} has booked ${esc(opts.forName ? `${opts.forName} in` : 'you in')} every week:
+          <strong>${esc(s.slotText)}</strong>, ${s.count} session${s.count === 1 ? '' : 's'} (${esc(s.span)}).
+          ${esc(whose)} nothing to confirm — they are already in the diary.</p>
        <p>${s.count} session credit${s.count === 1 ? ' has' : 's have'} been used. If a week doesn't
           work, cancel just that one in the app.</p>`
     : `<h2 style="margin:0 0 8px">Session booked</h2>
-       <p>${opts.tenantName} has booked ${opts.forName ? `${opts.forName} in` : 'you in'} for
-          <strong>${opts.whenText}</strong>. ${whose} nothing to confirm — it is already in the diary.</p>
+       <p>${esc(opts.tenantName)} has booked ${esc(opts.forName ? `${opts.forName} in` : 'you in')} for
+          <strong>${esc(opts.whenText)}</strong>. ${esc(whose)} nothing to confirm — it is already in the diary.</p>
        <p>One session credit has been used. If the time doesn't work, cancel in the app and
           get in touch.</p>`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject,
     html: wrap(`${body}
@@ -191,6 +207,8 @@ export async function sendBookingCreatedEmail(opts: {
 // that belongs in a preview pane. The client taps through to read it behind their own login.
 export async function sendMessageEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   /** Set when the thread belongs to a family member — the guardian gets the email. */
   forName?: string
@@ -199,12 +217,12 @@ export async function sendMessageEmail(opts: {
   if (!resend) return { sent: false, reason: 'email not configured' }
   const about = opts.forName ? ` about ${opts.forName}` : ''
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `New message from ${opts.tenantName}`,
     html: wrap(
       `<h2 style="margin:0 0 8px">You have a new message</h2>
-       <p>${opts.tenantName} sent you a message${about}.</p>
+       <p>${esc(opts.tenantName)} sent you a message${esc(about)}.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard/messages`, 'Read it')}</p>
        <p style="color:#6b7280;font-size:13px">For your privacy, messages are only shown inside the app.</p>`,
     ),
@@ -215,6 +233,8 @@ export async function sendMessageEmail(opts: {
 
 export async function sendCheckInReminderEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   title: string
   dueText: string
@@ -226,12 +246,12 @@ export async function sendCheckInReminderEmail(opts: {
   if (!resend) return { sent: false, reason: 'email not configured' }
   const whose = opts.forName ? `${opts.forName}'s` : 'Your'
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `${whose} ${opts.title} is due`,
     html: wrap(
-      `<h2 style="margin:0 0 8px">${opts.title}</h2>
-       <p>${whose} check-in with ${opts.tenantName} is due <strong>${opts.dueText}</strong>.</p>
+      `<h2 style="margin:0 0 8px">${esc(opts.title)}</h2>
+       <p>${esc(whose)} check-in with ${esc(opts.tenantName)} is due <strong>${esc(opts.dueText)}</strong>.</p>
        <p>It takes a couple of minutes, and it's what your coaching is built on — your trainer reads every one.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard/check-ins/${opts.checkInId}`, 'Open your check-in')}</p>`,
     ),
@@ -245,6 +265,8 @@ export async function sendCheckInReminderEmail(opts: {
 // fires the moment a balance hits two would read as dunning.
 export async function sendLowCreditsEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   balance: number
   /** Set when the credits belong to a family member — the guardian gets the email. */
@@ -255,15 +277,15 @@ export async function sendLowCreditsEmail(opts: {
   const whose = opts.forName ? `${opts.forName}'s` : 'Your'
   const count =
     opts.balance === 0
-      ? `${whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`} used all of the sessions`
-      : `${whose} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
+      ? `${esc(whose.toLowerCase() === 'your' ? "You've" : `${opts.forName} has`)} used all of the sessions`
+      : `${esc(whose)} balance is down to <strong>${opts.balance} session${opts.balance === 1 ? '' : 's'}</strong>`
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: opts.balance === 0 ? 'Out of sessions' : `${whose} sessions are running low`,
     html: wrap(
       `<h2 style="margin:0 0 8px">Time to top up</h2>
-       <p>${count} with ${opts.tenantName}.</p>
+       <p>${count} with ${esc(opts.tenantName)}.</p>
        <p>Grab another package whenever you're ready — your schedule and history stay exactly as they are.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'View packages')}</p>`,
     ),
@@ -289,6 +311,7 @@ export type BulkMessage = { to: string; subject: string; html: string }
  */
 export async function sendBulkEmail(
   messages: BulkMessage[],
+  sender: TenantSender | null,
 ): Promise<{ sent: number; failed: number; reason?: string }> {
   const resend = client()
   if (!resend) return { sent: 0, failed: messages.length, reason: 'RESEND_API_KEY not configured' }
@@ -303,7 +326,7 @@ export async function sendBulkEmail(
     const slice = messages.slice(i, i + BATCH)
     try {
       const { error } = await resend.batch.send(
-        slice.map((m) => ({ from, to: m.to, subject: m.subject, html: m.html })),
+        slice.map((m) => ({ ...envelope(sender), to: m.to, subject: m.subject, html: m.html })),
       )
       if (error) {
         failed += slice.length
@@ -335,17 +358,13 @@ export function massEmailHtml(opts: {
   tenantName: string
   unsubscribeUrl: string
 }): string {
-  const escaped = opts.body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br />')
+  const escaped = esc(opts.body).replace(/\n/g, '<br />')
 
   return wrap(`
     <p style="white-space:pre-wrap">${escaped}</p>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0" />
     <p style="color:#6b7280;font-size:12px">
-      You're receiving this because you train with ${opts.tenantName}.
+      You're receiving this because you train with ${esc(opts.tenantName)}.
       <a href="${opts.unsubscribeUrl}" style="color:#6b7280">Unsubscribe</a>
     </p>
   `)
@@ -358,6 +377,8 @@ export function unsubscribeUrl(token: string): string {
 /** Welcome after buying a program: what they bought, and the way in. */
 export async function sendProgramWelcomeEmail(opts: {
   to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
   tenantName: string
   programTitle: string
   signInUrl: string
@@ -366,17 +387,73 @@ export async function sendProgramWelcomeEmail(opts: {
   if (!resend) return { sent: false, reason: 'RESEND_API_KEY not configured' }
 
   const { error } = await resend.emails.send({
-    from,
+    ...envelope(opts.sender),
     to: opts.to,
     subject: `Your ${opts.programTitle} is ready`,
     html: wrap(`
-      <h2>Welcome to ${opts.tenantName}</h2>
-      <p>Thanks for buying <strong>${opts.programTitle}</strong>. Your account is set up — this
+      <h2>Welcome to ${esc(opts.tenantName)}</h2>
+      <p>Thanks for buying <strong>${esc(opts.programTitle)}</strong>. Your account is set up — this
          link signs you in, no password needed.</p>
       <p>${button(opts.signInUrl, 'Open my programme')}</p>
       <p style="color:#6b7280;font-size:13px">The link is single-use and expires. If it runs
          out, use "Forgot password" on the sign-in page to set one.</p>
     `),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
+// --- session reminders ---------------------------------------------------------------------
+
+// A confirmed session, while it can still be cancelled for free (20261026000001). When, where,
+// and until when cancelling keeps the credit — never a note, a weight or an injury: this sits in
+// an inbox preview. Exported so verify:reminders can read the words without sending anything.
+export function sessionReminderHtml(opts: {
+  tenantName: string
+  /** "tomorrow" / "today" / "on Thursday", in studio time. */
+  dayText: string
+  /** "Tue, Oct 27, 6:00 PM ET" */
+  whenText: string
+  /** "6:00 PM today" — the end of free cancellation; null when the studio has no window. */
+  freeUntilText: string | null
+  locationName?: string | null
+  /** Set when the session belongs to a family member — the guardian gets the email. */
+  forName?: string
+}): string {
+  const whose = opts.forName ? `${esc(opts.forName)}'s` : 'Your'
+  const where = opts.locationName?.trim() ? ` at <strong>${esc(opts.locationName.trim())}</strong>` : ''
+  const cancel = opts.freeUntilText
+    ? `Can't make it? Cancel in the app by <strong>${esc(opts.freeUntilText)}</strong> and the session
+       credit comes back. After that, cancelling counts as a late cancellation.`
+    : `Can't make it? Cancel in the app — open your dashboard and cancel the session there.`
+  return wrap(
+    `<h2 style="margin:0 0 8px">Session reminder</h2>
+     <p>${whose} session with ${esc(opts.tenantName)} is ${esc(opts.dayText)}:
+        <strong>${esc(opts.whenText)}</strong>${where}.</p>
+     <p>${cancel}</p>
+     <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
+  )
+}
+
+export async function sendSessionReminderEmail(opts: {
+  to: string
+  /** The studio this is from — tenantSender(); null keeps the platform identity. */
+  sender: TenantSender | null
+  subject: string
+  tenantName: string
+  dayText: string
+  whenText: string
+  freeUntilText: string | null
+  locationName?: string | null
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const { error } = await resend.emails.send({
+    ...envelope(opts.sender),
+    to: opts.to,
+    subject: opts.subject,
+    html: sessionReminderHtml(opts),
   })
   if (error) return { sent: false, reason: error.message }
   return { sent: true }

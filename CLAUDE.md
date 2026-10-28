@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docs/competitor-ux-notes.md` — UX teardown of client-provided My PT Hub/Vagaro screenshots with design directives for our PWA
 - `docs/exercise-library-seed.json` — the trainer's curated 127-exercise library (6 categories), seed data for Phase 2
 - `docs/exercise-library-v2.json` — his expanded 500-exercise library (received 2026-10-07): proposed categories, no muscle maps, not seeded yet
+- `docs/exercise-library-v2-muscles.json` — muscle maps proposed for that library (2026-10-26), awaiting his review via `docs/exercise-library-v2-muscle-review.md`; not seeded
 - `docs/data-model.md` — Postgres/Supabase data model (v2.3, 2026-08-14)
 - `docs/go-live-checklist.md` — everything deferred to launch: content Terrence owes, infra config, device-only checks, demo data to strip, and roadmap items deliberately not built
 
@@ -24,7 +25,7 @@ The app is a **multi-tenant hybrid personal-trainer platform**, delivered as an 
 - **Supabase** — Postgres + Auth + Storage + Row-Level Security + Realtime. Supabase owns migrations (`web/supabase/migrations/`); **RLS is the security boundary** (the analog of the old Firestore rules).
 - **Drizzle** (`web/src/db/`) — typed query layer that mirrors the SQL schema. **Stripe** — payments. **Serwist** — PWA/service worker. **Resend** — transactional email.
 
-Current status: **Phases 0–3 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 48 migrations, none pending (2026-10-14). Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth) shipped 2026-08-15/16: client tags, mass email with a no-login unsubscribe, revenue/session reporting, and program sales. The **entire sales funnel is proven end to end on production with a real Stripe payment and a real inbox** — public storefront → Checkout → webhook → auto-created account → welcome email → sign-in link → programme visible → workouts playable. A purchased programme carries workout templates that become ordinary `workout_assignments`, so the whole Phase 2 player (prescriptions, offline logging, rest timer, PRs) works on it for free. Three capabilities were added because the work exposed them as gaps: repairing a sale sent to a mistyped email, removing a client from the roster (which the app could not do at all), and letting a buyer see what they bought. Still open in Phase 3: transactional notification polish (session reminders, check-in nudges), carried to Phase 4. Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
+Current status: **Phases 0–3 are complete and fully live in production** (schema *and* app code) — see `docs/build-phases.md`. Phase 0 (foundation), Phase 1 (scheduling, package credits, Stripe, family sub-accounts) and Phase 2 (exercise library, workout builder + offline actuals logging, check-in forms/timeline/compliance) are deployed at **untapped-potential-rho.vercel.app**; 48 migrations, none pending (2026-10-14). Web push is wired and activated (VAPID keys set). Phase 2 also carries the post-demo additions of 2026-08-10/11 — exercise detail with muscle diagrams, training balance, rest timer, consistency + duration. Phase 3 (growth) shipped 2026-08-15/16: client tags, mass email with a no-login unsubscribe, revenue/session reporting, and program sales. The **entire sales funnel is proven end to end on production with a real Stripe payment and a real inbox** — public storefront → Checkout → webhook → auto-created account → welcome email → sign-in link → programme visible → workouts playable. A purchased programme carries workout templates that become ordinary `workout_assignments`, so the whole Phase 2 player (prescriptions, offline logging, rest timer, PRs) works on it for free. Three capabilities were added because the work exposed them as gaps: repairing a sale sent to a mistyped email, removing a client from the roster (which the app could not do at all), and letting a buyer see what they bought. Transactional notification polish closed 2026-10-27: session reminders (before free cancellation closes) joined the check-in nudges, and every email a studio sends now carries its business name with Reply-To its owner. Phase 5 (AI assistant) is designed but deliberately deferred post-MVP.
 
 **Migrate before deploying, and verify the schema rather than the CLI message.** `supabase db push` prints a pg-delta certificate error and still says "Finished" whether or not it applied — confirm with `pnpm exec supabase db dump --linked --schema public | grep <column>`.
 
@@ -84,19 +85,25 @@ pnpm verify:roster      # finding a client in the picker (accents, word order) �
 pnpm verify:tasks       # the trainer's to-do list: staff-only, roster-bound client link, due-today badge
 pnpm verify:program-calendar # programs as weeks × days: copies at both steps, dates, in-person rule, stop, calendar grouping
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
-pnpm verify:studio-time  # a typed time means studio time on a UTC server, and no action reads one with new Date() — pure, under TZ=UTC
+pnpm verify:studio-time  # a typed time means studio time on a UTC server, and neither an action nor a form (on a Pacific-time phone too) reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
 pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
+pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
+pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
+pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary, carried maps equal his reviewed ones, sheet in step — pure
+pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, one Reply-To mailbox, HTML escaping — pure
+pnpm verify:reminders    # session reminders: the words, studio time under TZ=UTC, nothing private, the cron's locked door — pure
+pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**1149 assertions across 49 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1413 assertions across 55 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the eleven pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the sixteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time). The other thirty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders). The other thirty-one need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -152,12 +159,48 @@ written and removed only by its client (`manages_client`), never by staff. Who t
 `has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
 answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
 one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
-shared reference data, readable by anyone signed in and written only by migrations. Its 13,355 USDA
+shared reference data, readable by anyone signed in and written only by migrations and the barcode route. Its 13,355 USDA
 rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
 FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS
 (the part of USDA's name before the first comma, or the species under "Fish,"/"Beef,"), so "salmon" is
-salmon and "white rice" is rice; `verify:nutrition` holds the ranking to real queries. The barcode
-scanner (Open Food Facts) is still to come and writes into the same log.
+salmon and "white rice" is rice. Below those tiers a typed word that ENDS a word in the name comes
+first, then one that starts a word, then one buried inside (20261025000003): food names are compounds
+whose last part says what they are, so "berries" finds blueberries before babyfood while "cola" no
+longer finds "Chocolate dip" before a cola. Substrings still match, so "burger" keeps the
+cheeseburger. `verify:nutrition` holds the ranking to real queries. **The barcode
+scanner (step 3) caches Open Food Facts products into that same table** (`off:<code>`, `source =
+'off'`, rank 3, so they follow the USDA's foods among equally good matches — "nutella" still finds the
+jar first) — written with the SERVICE ROLE by
+`/api/foods/barcode`, from JSON anyone can edit, so `mapOffProduct` (`lib/open-food-facts.ts`) is
+the boundary and `verify:barcode` holds it; no product reaches `foods` any other way. Codes are
+stored canonically (UPC-A and UPC-E written out as their EAN-13), so one product has one id. OFF's
+numbers are per 100 g or, for a drink, per 100 ml: `foods.unit` ('g' or 'ml') says which, read from
+the serving or, when the label gives none, the packet's quantity (`offIsDrink`), and the food then
+reads in ml (`CatalogFood.unit`) with the same arithmetic. A log entry names the product (`food_id`) only
+if the cache write succeeded — `food_id` references `foods`. The camera decoder is the browser's
+`BarcodeDetector` where it exists and ZXing otherwise, deep-imported by path (`barcode-reader.ts`):
+the package index would pull every symbology, ~119 KB gzip against ~17. Credit "Product data: Open
+Food Facts" (ODbL) wherever a product is shown. **A cached product is never looked up again**, so a
+mapping fix reaches only products scanned after it: on 2026-10-25 the real Coca-Cola record came
+back as "COCA-COLA SERVICES SA/NV Coca-Cola" (its brand is the company, which contains the name —
+the fixture had assumed `brands: 'Coca-Cola'`), and the row already cached kept the old name until
+it was deleted. To correct cached rows, delete them (`food_logs.food_id` is `on delete set null`;
+each entry keeps its own numbers).
+
+**A reminder has to land while the client can still act on it.** Session reminders
+(20261026000001) go out three hours before the studio's own free-cancellation window closes, read
+from `policies.cancellation_window_hours` exactly as `cancel_booking` reads it, and never between 9
+PM and 8 AM (moved back to 8 PM the evening before, on the studio's wall clock). The first cut
+reminded 24 hours ahead, the very hour a 24-hour window closes, so its "Cancel in the app" would
+have sent everyone who took it up into a late cancel; nothing in a suite could know that, only
+reading the reminder against the policy did. The rule is one SQL claim
+(`claim_due_session_reminders`), marked in the statement that returns it, and `updated_at` stands
+for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
+a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
+suite picks a time zone per claim so the time of day is under test control. **Every email a
+studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
+header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
+`...envelope(sender)`, and the two notices to the studio's own staff pass `null`.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most
@@ -222,7 +265,12 @@ fed to calendars that way, while local dev, a Mac in Eastern time, kept getting 
 had been pinned to the studio zone for months (`formatDateTime`); input never was.
 `studioTimeToIso` (`lib/studio-time.ts`) is the only way an action reads a posted time, and
 `verify:studio-time` runs under `TZ=UTC` and fails if one reaches for `new Date()`. To see times
-as production does, run the dev server with `TZ=UTC`.
+as production does, run the dev server with `TZ=UTC`. The browser makes the same mistake one step
+earlier, in the client's zone. Until 2026-10-25 the client's request form worked its end time out
+with `Date` and sent it as UTC, while its start was read at the studio, so a phone on Pacific
+time asking for 6 to 7 PM asked for 6 to 10. A form works an end time out on the clock face with
+`addWallClockMinutes`. The suite fails on `new Date()` in any component with a `datetime-local`
+field, and runs that half in a child process set to Pacific time.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed
@@ -231,6 +279,19 @@ description and checklist typed above it. `required`/`pattern` cover what the br
 (the workout builder leans on that); anything only the server can refuse — a unique link, a list
 limit — needs controlled fields, as in `program-sale.tsx`. Suspect it in any form whose action
 can return `{ error }`.
+
+**And a controlled field is not enough for a select, a checkbox or a radio.** React runs the
+form's own `reset()` at the end of the commit, after writing every field. Inputs and textareas
+come through, because React keeps their defaults in step with their values. Selects, checkboxes
+and radios do not: a select falls back to its first option and a checkbox to where it started,
+while state still holds the choice. The next submit posts what the screen shows. On 2026-10-25 a
+refused rename left an exercise's category reading "Upper Body", one Save away from re-filing
+it. A refused weekly booking came back with "Repeat weekly" unticked over the weekly fields.
+Any re-render repairs it, so typing anywhere hides it, and a Save straight after the refusal does
+not. A controlled select is `Select` (`components/ui/form`), which keeps its options' defaults in
+step. A form whose fields are all in state can cancel the reset (`onReset={(e) =>
+e.preventDefault()}`, as `book-client-form.tsx` does for its checkbox). `verify:form-reset`
+fails on a bare controlled select.
 
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it

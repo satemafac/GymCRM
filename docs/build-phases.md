@@ -89,8 +89,23 @@ Recommended first feature phase: it fixes the live pain (Acuity's dead client ap
   storefront → Checkout → webhook → auto-created account → welcome email → sign-in link →
   programme visible → workouts playable. A programme carries workout templates that become
   ordinary `workout_assignments`, so the entire Phase 2 player works on a purchase for free.
-- Transactional notification polish (reminders for tomorrow's sessions, check-in nudges) —
-  **not built; carried to Phase 4.** The only Phase 3 line item not delivered.
+- Transactional notification polish (session reminders, check-in nudges) — check-in nudges
+  shipped 2026-07-20; ✅ **session reminders shipped 2026-10-27** (`ea0d488`, PR #4; migration
+  `20261026000001` applied and checked in the live schema first). An hourly cron reminds a client — or a family member's guardian —
+  of a confirmed session **while it can still be cancelled for free**, by in-app/push and email:
+  when (studio time), where, and "Can't make it? Cancel by 6:00 PM today to keep your credit."
+  Built in a cloud session to remind 24 hours ahead; changed on 2026-10-26 because the default
+  free-cancellation window is also 24 hours, so that reminder would have arrived the hour the
+  window closed and sent anyone who took it up into a late cancel. The rule is one SQL claim,
+  `claim_due_session_reminders`: confirmed, not yet reminded, its reminder time come — three
+  hours before the studio's own window closes (`policies.cancellation_window_hours`, as
+  `cancel_booking` reads it), moved back to 8 PM the evening before when that falls between 9 PM
+  and 8 AM — still free to cancel (a missed run catches up until the window closes), more than 2
+  hours away, and confirmed at least 12 hours before its reminder time (a later booking or
+  approval message already was the reminder). Claimed and marked in one statement,
+  service-role only. Sent under the studio's name with Reply-To its owner (Phase 3.7 §6).
+  `verify:reminders` (46, pure, `TZ=UTC`) and `verify:reminders:db` (46, run locally twice in a
+  row; four broken rules each turned it red).
 - ✅ **Basic revenue/session reporting — shipped and verified on production 2026-08-15.** On
   the Business profile screen: collected, sessions delivered, credits owed, by month.
 
@@ -475,11 +490,33 @@ role *inside* his tenant, never a back door around RLS.
    their `account` field. Stripe's hosted onboarding does the KYC, which is what makes this
    self-serve rather than a form we fill in for him. **Second-largest item in the phase.**
    *Load the `stripe-best-practices` skill before designing this.*
-6. **Per-tenant sending identity.** One `RESEND_API_KEY` / `RESEND_FROM_EMAIL` today. **Do not
-   make each trainer verify DNS** — that is a support ticket wearing a self-serve costume. Send
-   from the platform domain with a per-tenant From display name and a Reply-To pointing at his
-   real address; offer true domain verification later for tenants who want it. Pairs with the
-   Phase 3.6 sending-domain work.
+6. ✅ **Per-tenant sending identity — shipped 2026-10-27** (`588535f`, PR #5; no migration). One
+   `RESEND_API_KEY` / `RESEND_FROM_EMAIL` still, and **no trainer verifies DNS** — that is a
+   support ticket wearing a self-serve costume. Every email a studio sends its clients is now
+   `"<business name>" <RESEND_FROM_EMAIL>` with **Reply-To: the owner's address** (earliest
+   active `owner` → `profiles.email`), so Reply reaches the trainer. True per-tenant domain
+   verification stays a later option for tenants who want it; it still pairs with the 2.3
+   sending-domain work, which this does not replace (a shared `resend.dev` sender still only
+   delivers to the account owner).
+
+   **Who gets which identity.** Studio identity: invites (single and bulk), booking
+   confirmed/declined/created, the message notice, check-in due, low credits, the programme
+   welcome and mass email. **Platform identity** (bare `RESEND_FROM_EMAIL`, as before): the two
+   notices that go TO the studio's own staff — a client's booking request and a purchase —
+   because that is the app talking to the trainer, and a Reply-To pointing him at his own
+   address is noise. Supabase Auth's emails are Supabase's and untouched. No tenant name, no
+   owner, an owner email that is not one plain mailbox, or a failed lookup each fall back to
+   today's header for that part only.
+
+   **The boundary is `lib/email-sender.ts`** (pure): the business name is trainer-typed text in
+   a mail header, so control characters, line separators and bidi overrides are stripped, angle
+   brackets dropped, the name quoted per RFC 5322 and capped at 64 code points, and a Reply-To
+   must be a single plain address. `tenantSender()` (`lib/tenant-sender.ts`) is the one lookup;
+   every send takes a required `sender` (null = platform), so the compiler finds a caller that
+   forgets. Found on the way and fixed: every name and title in email HTML was interpolated
+   raw — one `escapeHtml` now sits at each interpolation. `verify:email-sender` (53, pure), seen
+   red with each guard removed. **Still to prove on prod:** what Gmail/Apple Mail show as From,
+   that Reply goes to the owner, and that an emoji name survives Resend's header encoding.
 7. ✅ **Branding screen — built 2026-09-23.** Logo and accent colour, on the Business
    profile, applied across the whole signed-in app: his mark replaces the business name in
    the header, and the accent overrides `--color-brand`.
@@ -648,6 +685,7 @@ that everything is very straightforward." Two asks came with it.
   each library row, reusing the builder's. The duplicate check already in `updateExercise` (same name
   in the same category) stays; workouts and logged sets follow an exercise by id, so re-filing moves
   nothing else. Small.
+  ✅ **Shipped 2026-10-25** (`af28706`, PR #2): one editor (`ExerciseEditForm` — name, category, video, notes with controlled fields, plus the muscle map) in the builder, on each library row ("Edit") and on the exercise's own page for staff; archiving stays its own button on the row; no migration. Walking it found two form bugs, fixed in the same merge: a refused save could leave a select (the category here, the mass-email audience, the invite role, ten forms in all) or the booking form's "Repeat weekly" showing a choice other than the one held, one Save from posting it (`Select`, `verify:form-reset`); and a client's session request on a phone outside Eastern time asked for the wrong end time (`addWallClockMinutes`).
 - **O17 · Suggested demo videos for the exercises he has not filmed.** He will not film ~600 soon
   and asked for an AI integration to find and link relevant YouTube videos meanwhile. **Plan:**
   - Source: the YouTube Data API (`search.list`, embeddable videos only, strict safe search) — not a
@@ -761,8 +799,26 @@ a phone to verify) → O9 periodization (waiting on his write-ups) → O3 the 50
    part before the first comma says what the food is — so "salmon" is "Fish, salmon", "white rice"
    is rice, "eggs" is egg rather than eggnog. 20261017000001 (the catalogue, search) and
    20261017000002 (the data, generated by `scripts/build-usda-foods.py`); `verify:nutrition` now 38.
-   *Next:* **step 3**, the barcode scanner with Open Food Facts (needs a real phone to verify the
-   camera).
+   ✅ **Step 3, the barcode scanner — shipped 2026-10-26** (`79620a9`, PR #3; migration 20261025000003 applied first). "Scan
+   barcode" beside search opens the rear camera with a viewfinder; Android Chrome reads with its
+   own `BarcodeDetector`, the iPhone (which has none, installed or not) with ZXing's UPC/EAN reader,
+   loaded only when the camera opens (~17 KB gzip). Typing the number is always offered. The
+   number's check digit is tested before anything is asked; `GET /api/foods/barcode` reads a product
+   scanned before from `foods` (`off:<code>`), or asks Open Food Facts and caches a usable answer
+   with the service role — only through `mapOffProduct` (`lib/open-food-facts.ts`), the boundary:
+   kJ converted, impossible calories or macros refused, names cleaned and cut to 200, a serving only
+   when the label weighs it, a drink kept in ml. A found product opens the same portion chooser
+   search uses (now `PortionChooser`) and logs with `source = 'off'`, credited "Product data: Open
+   Food Facts" (ODbL). Scanned products also turn up in search, after the USDA's foods (rank 3).
+   `verify:barcode` (67, pure, no network; five mutations each turn it red). Built in a cloud
+   session with no camera and no route to Open Food Facts; verified locally before shipping —
+   real lookups (Nutella, Coca-Cola, a UPC-A and a UPC-E code, an unknown one) and a client walk
+   by typed barcode. The walk found three things, fixed in the same merge: the portion chooser's
+   select needed `Select`; a company brand ("COCA-COLA SERVICES SA/NV") was put in front of a name
+   that already said it; and a drink with no serving size read in grams (now `foods.unit`). The
+   same migration (20261025000003) made search rank a word that ends a word before one that starts
+   one before one buried inside, so "cola" no longer opens with "Chocolate dip". A real camera read
+   on an iPhone and an Android phone is still unproven — go-live checklist §3.5.
 4. ✅ **A grouped sidebar on desktop (O11) and a trainer to-do list (O12)** — *built and deployed
    2026-10-12, brought forward because O10 needed a place in the nav.* `lib/nav.ts` is one list per role,
    rendered as the phone bar (six, order unchanged) and as a Main/Manage sidebar under the business
@@ -781,6 +837,14 @@ a phone to verify) → O9 periodization (waiting on his write-ups) → O3 the 50
    the rest, and let him correct them in the app (he can since 2026-09-17). It replaces the seed
    only for NEW workspaces — his own is his, and he is filling it by hand. Decide first whether
    the old exercises his list leaves out stay (meeting §5.7).
+   **Muscle-map proposal drafted 2026-10-26, awaiting his review, not seeded:**
+   [exercise-library-v2-muscles.json](exercise-library-v2-muscles.json) maps all 499 — 89 carried
+   unchanged from his reviewed maps (the round-2 end state of `_exercise_seed_muscles()`; his
+   later in-app edits on production are not visible to us), 373 proposed with confidence, 37
+   proposed for him to check, so 42 questions in all (5 ask whether a carried pair is the right
+   match). His sheet is [exercise-library-v2-muscle-review.md](exercise-library-v2-muscle-review.md);
+   `verify:library-v2` holds the JSON to `MUSCLES`, his maps and the sheet. 13 of his reviewed
+   exercises have no counterpart in v2 (listed in the JSON and on his sheet) — the §5.7 question.
 7. Multi-tenant GA: self-serve trainer onboarding, per-tenant Stripe Connect, tenant subscription billing ($39–49/mo flat benchmark; branded-PWA tier $79–99/mo), tenant admin
 8. Whatever the first month of real usage demands
 

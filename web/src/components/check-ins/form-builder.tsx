@@ -9,7 +9,7 @@ import {
   removeQuestion,
   type ActionState,
 } from '@/app/actions/check-ins'
-import { Input, Label, MiniSubmit, SubmitButton, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, SubmitButton, Select, selectClass } from '@/components/ui/form'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useActionSuccess } from '@/lib/use-action-success'
@@ -143,7 +143,7 @@ function AddQuestion({ formId }: { formId: string }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`type-${formId}`}>Answer type</Label>
-          <select
+          <Select
             id={`type-${formId}`}
             name="type"
             className={selectClass}
@@ -155,7 +155,7 @@ function AddQuestion({ formId }: { formId: string }) {
                 {TYPE_LABEL[t]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         {type === 'scale' && (

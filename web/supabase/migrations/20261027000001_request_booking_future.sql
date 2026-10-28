@@ -10,6 +10,9 @@
 -- create_booking (the trainer's own single booking) is deliberately left alone here.
 --
 -- Body as last defined in 20260709000001_family_accounts.sql, plus the one check.
+--
+-- Written 2026-10-25 as 20261025000001; renumbered 2026-10-27 to land after 20261026000001,
+-- already applied in production, so `supabase db push` applies it in order.
 
 create or replace function public.request_booking(
   _tenant uuid,

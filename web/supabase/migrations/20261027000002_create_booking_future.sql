@@ -1,11 +1,13 @@
 -- A trainer can only book a client into a session that has not started yet.
 --
--- The client's own request was given this rule in 20261025000001. The trainer's single booking
+-- The client's own request was given this rule in 20261027000001. The trainer's single booking
 -- had the same hole: a past time went in 'confirmed', took a credit on the spot, and told the
 -- client about a session that was already over. The weekly series has refused a past start
 -- since 20261014000002; this is the same rule in the same words for the one-off booking.
 --
 -- Body as last defined in 20260909000001_trainer_booking.sql, plus the one check.
+--
+-- Written 2026-10-25 as 20261025000002; renumbered 2026-10-27, as 20261027000001 was.
 
 create or replace function public.create_booking(
   _tenant uuid,

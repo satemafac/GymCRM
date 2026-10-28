@@ -25,6 +25,11 @@
 //     ACTIVE staff member once each, and never the canceller. Each says whether the credit came
 //     back, which for a client's late cancel it did not, and none carries the reason typed.
 //
+// The client is one the suite makes (tb-client-<stamp>, signed in as itself), never the seed
+// client: until 2026-10-27 this ran on client@untapped.dev and left 16 ledger rows on them every
+// run, though it put the balance back. The last assertion compares every ledger, balance,
+// booking and membership with how the run found them.
+//
 // Runs under tsx with --conditions=react-server: lib/booking-cancel.ts reaches lib/push.ts,
 // which imports 'server-only'. The Resend and VAPID keys are cleared before that code loads,
 // so a run never emails or pushes to anyone.
@@ -71,7 +76,6 @@ const KID = 'Cancel Kid'
 async function run() {
   const client = mk(),
     trainer = mk()
-  await client.auth.signInWithPassword({ email: 'client@untapped.dev', password: 'devpassword123' })
   await trainer.auth.signInWithPassword({
     email: 'trainer@untapped.dev',
     password: 'devpassword123',
@@ -85,12 +89,7 @@ async function run() {
     .eq('slug', 'untapped-potential')
     .single()
   const tenantId = t.id
-  const { data: cp } = await admin
-    .from('profiles')
-    .select('id')
-    .eq('email', 'client@untapped.dev')
-    .single()
-  const clientId = cp.id
+  let clientId = null
   const { data: tp } = await admin
     .from('profiles')
     .select('id')
@@ -164,23 +163,58 @@ async function run() {
       .eq('type', 'booking_cancelled')
       .is('booking_id', null)
       .gte('created_at', runStart)
-      .in('recipient_id', [clientId, trainerId])
+      .in('recipient_id', [clientId, trainerId].filter(Boolean))
   }
   // The people this suite makes, by stamp: every one has a tb- address, and the family member
   // has her own name. Not by the ids collected along the way — a run that dies half-way still
   // gets swept, by this run's finally or the next run's start.
+  // Logins too: the suite's own client signs in, and a profile outlives its login.
   const clearPeople = async () => {
-    const [{ data: tb }, { data: kids }] = await Promise.all([
-      admin.from('profiles').select('id').like('email', 'tb-%@untapped.dev'),
-      admin.from('profiles').select('id').eq('full_name', KID).eq('managed_by', clientId),
-    ])
-    const ids = [...(tb ?? []), ...(kids ?? [])].map((p) => p.id)
+    const { data: tb } = await admin.from('profiles').select('id, auth_user_id').like('email', 'tb-%@untapped.dev')
+    const tbIds = (tb ?? []).map((p) => p.id)
+    const { data: kids } = tbIds.length
+      ? await admin.from('profiles').select('id').eq('full_name', KID).in('managed_by', tbIds)
+      : { data: [] }
+    const ids = [...(kids ?? []).map((p) => p.id), ...tbIds]
     if (ids.length === 0) return
+    for (const p of tb ?? []) if (p.auth_user_id) await admin.auth.admin.deleteUser(p.auth_user_id)
+    await admin.from('notifications').delete().in('recipient_id', ids)
+    await admin.from('credit_ledger').delete().in('client_id', ids)
+    await admin.from('credit_balances').delete().in('client_id', ids)
     await admin.from('tenant_members').delete().in('user_id', ids)
     await admin.from('profiles').delete().in('id', ids)
   }
+  // What "as it found them" means: how long every ledger is, every balance, every booking and
+  // notification, and who belongs to what.
+  const dbState = async () => {
+    const count = async (table) => (await admin.from(table).select('*', { count: 'exact', head: true })).count
+    const { data: bal } = await admin.from('credit_balances').select('tenant_id, client_id, balance, expires_at').order('client_id')
+    return JSON.stringify({
+      ledger: await count('credit_ledger'),
+      bookings: await count('bookings'),
+      notifications: await count('notifications'),
+      members: await count('tenant_members'),
+      profiles: await count('profiles'),
+      bal,
+    })
+  }
   await clearBookings()
   await clearPeople()
+  const found = await dbState()
+
+  // ---- the suite's own client ----------------------------------------------------------------
+  const clientEmail = `tb-client-${stamp}@untapped.dev`
+  const { data: made, error: madeErr } = await admin.auth.admin.createUser({
+    email: clientEmail,
+    password: 'devpassword123',
+    email_confirm: true,
+    user_metadata: { full_name: 'Booking Client' },
+  })
+  if (madeErr) throw new Error(`could not create the suite's client: ${madeErr.message}`)
+  clientId = made.user.id
+  await admin.from('tenant_members').insert({ tenant_id: tenantId, user_id: clientId, role: 'client', status: 'active' })
+  const { data: signedIn } = await client.auth.signInWithPassword({ email: clientEmail, password: 'devpassword123' })
+  ok('fixture: the suite signs in as a client of its own', signedIn?.user?.id === clientId)
 
   try {
     // ---- the gate -----------------------------------------------------------
@@ -633,6 +667,7 @@ async function run() {
     await clearBookings()
     await clearPeople()
   }
+  ok('everyone else is as the suite found them: ledgers, balances, bookings, notifications, memberships', (await dbState()) === found)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail === 0 ? 0 : 1)

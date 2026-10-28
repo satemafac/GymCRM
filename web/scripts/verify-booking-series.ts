@@ -13,8 +13,11 @@
 //   * stopping cancels what has not happened and returns those credits, and nothing else;
 //   * the client can see their own series, and another client cannot.
 //
-// Everything lives in 2090, which nothing else touches, and is cleared in a `finally` along with
-// the test client's balance, which is put back as it was found.
+// Everything lives in 2090, which nothing else touches. The client is one the suite makes
+// (series-client-<stamp>, signed in as itself), never the seed client: until 2026-10-27 this ran
+// on client@untapped.dev and, though it put the balance back, left 34 ledger rows on them every
+// run. Its people are swept by prefix at the start and in a `finally`, and the last assertion
+// compares every ledger, balance, booking and membership with how the run found them.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { weeklyDates } from '../src/lib/weekly-series'
@@ -57,13 +60,56 @@ async function run() {
   const trainer = mk()
   const client = mk()
   await trainer.auth.signInWithPassword({ email: 'trainer@untapped.dev', password: 'devpassword123' })
-  await client.auth.signInWithPassword({ email: 'client@untapped.dev', password: 'devpassword123' })
 
   const { data: t } = await admin.from('tenants').select('id').eq('slug', 'untapped-potential').single()
   const tenantId = t!.id as string
   const id = async (email: string) => (await admin.from('profiles').select('id').eq('email', email).single()).data!.id as string
-  const clientId = await id('client@untapped.dev')
   const trainerId = await id('trainer@untapped.dev')
+  const stamp = Date.now()
+
+  // Everyone this suite makes is series-…@untapped.dev, so a run that died half-way is swept by the
+  // next run's start as well as by its own finally. Logins first, then what hangs off a profile.
+  const clearPeople = async () => {
+    const { data: mine } = await admin.from('profiles').select('id, auth_user_id').like('email', 'series-%@untapped.dev')
+    for (const p of mine ?? []) {
+      if (p.auth_user_id) await admin.auth.admin.deleteUser(p.auth_user_id as string)
+      await admin.from('credit_ledger').delete().eq('client_id', p.id)
+      await admin.from('credit_balances').delete().eq('client_id', p.id)
+      await admin.from('tenant_members').delete().eq('user_id', p.id)
+      await admin.from('profiles').delete().eq('id', p.id)
+    }
+  }
+  // What "as it found them" means: how long every ledger is, every balance, every booking and
+  // series, and who belongs to what.
+  const dbState = async () => {
+    const count = async (table: string) => (await admin.from(table).select('*', { count: 'exact', head: true })).count
+    const { data: bal } = await admin.from('credit_balances').select('tenant_id, client_id, balance, expires_at').order('client_id')
+    return JSON.stringify({
+      ledger: await count('credit_ledger'),
+      bookings: await count('bookings'),
+      series: await count('booking_series'),
+      members: await count('tenant_members'),
+      profiles: await count('profiles'),
+      bal,
+    })
+  }
+  await cleanup(tenantId)
+  await clearPeople()
+  const found = await dbState()
+
+  // ---- the suite's own client ------------------------------------------------------------------
+  const clientEmail = `series-client-${stamp}@untapped.dev`
+  const { data: made, error: madeErr } = await admin.auth.admin.createUser({
+    email: clientEmail,
+    password: 'devpassword123',
+    email_confirm: true,
+    user_metadata: { full_name: 'Series Client' },
+  })
+  if (madeErr) throw new Error(`could not create the suite's client: ${madeErr.message}`)
+  const clientId = made.user.id
+  await admin.from('tenant_members').insert({ tenant_id: tenantId, user_id: clientId, role: 'client', status: 'active' })
+  const { data: signedIn } = await client.auth.signInWithPassword({ email: clientEmail, password: 'devpassword123' })
+  ok('fixture: the suite signs in as a client of its own', signedIn?.user?.id === clientId)
 
   const balanceOf = async (who: string) =>
     ((await admin.from('credit_balances').select('balance').eq('tenant_id', tenantId).eq('client_id', who).maybeSingle()).data
@@ -76,8 +122,6 @@ async function run() {
     const { error } = await trainer.rpc('adjust_credits', { _tenant: tenantId, _client: who, _amount: delta })
     if (error) throw new Error(`could not set credits: ${error.message}`)
   }
-  const balanceBefore = await balanceOf(clientId)
-  const stamp = Date.now()
   let otherId: string | null = null
   let outsiderId: string | null = null
 
@@ -267,23 +311,9 @@ async function run() {
     ok("a client cannot see another client's series", !theirs.error && (peek.data ?? []).length === 0)
   } finally {
     await cleanup(tenantId)
-    await setCredits(clientId, balanceBefore).catch(() => {})
-    if (otherId) {
-      await admin.from('credit_ledger').delete().eq('client_id', otherId)
-      await admin.from('credit_balances').delete().eq('client_id', otherId)
-      await admin.from('tenant_members').delete().eq('user_id', otherId)
-    }
-    const ids = [otherId, outsiderId].filter(Boolean) as string[]
-    if (ids.length) await admin.from('profiles').delete().in('id', ids)
-    // Rows left by a run that died before its ids were known, found by their names.
-    const { data: strays } = await admin.from('profiles').select('id').like('email', 'series-%@untapped.dev')
-    for (const s of strays ?? []) {
-      await admin.from('credit_ledger').delete().eq('client_id', s.id)
-      await admin.from('credit_balances').delete().eq('client_id', s.id)
-      await admin.from('tenant_members').delete().eq('user_id', s.id)
-      await admin.from('profiles').delete().eq('id', s.id)
-    }
+    await clearPeople()
   }
+  ok('everyone else is as the suite found them: ledgers, balances, bookings, series, memberships', (await dbState()) === found)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail === 0 ? 0 : 1)

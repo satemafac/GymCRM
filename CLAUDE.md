@@ -96,7 +96,7 @@ pnpm verify:reminders    # session reminders: the words, studio time under TZ=UT
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**1413 assertions across 55 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1419 assertions across 55 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -311,7 +311,12 @@ client's real thread, marked it read, and ended by deleting every message in the
 removed its users' logins but not their profiles (42 had piled up). A suite that needs a clean
 slate makes its own clients (both now do), and one that calls something global (the nightly
 `expire_credits()` sweep) puts back whoever else it reached. Both end by asserting everyone else
-is as they found them.
+is as they found them. **A balance put back is not a ledger put back:** with that wipe gone,
+the weekly-series, trainer-booking and family suites turned out to leave 52 rows of credit history
+on client@untapped.dev every full run, each having restored the balance. On 2026-10-27 they moved
+onto stamped logins of their own (`series-…`, `tb-…`, `family-…@untapped.dev`) with the same
+closing comparison, and two full runs now leave the database identical. Sign in as the seed client
+only to read; book, cancel and adjust credits on a client the suite made.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

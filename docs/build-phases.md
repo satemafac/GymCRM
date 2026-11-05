@@ -671,6 +671,70 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-11-05 — eight asks from his clients' first weeks
+
+He has been collecting feedback from the people he has set up, and wants to go through it on the
+call this Sunday (2026-11-08). Each ask checked against the code the day it arrived. Two are things
+we already have or have begun; the other six are new: O18–O23.
+
+1. **Exercise videos playing in the app** — the top request, from three of his clients. *Verified:*
+   a YouTube link already plays inside the app, on the exercise's How to tab
+   (`VideoPlayer`, `youtube-nocookie.com`, since 2026-09-17), and any other link opens outside it.
+   What clients are missing is a video at all: most of his ~600 exercises have none. That is
+   **O17** (suggested demo videos), now with three clients behind it. **Ask Sunday:** do any of his
+   own links point somewhere other than YouTube (those open outside the app), and does he set
+   them to Unlisted rather than Private (private ones will not play for anyone else)?
+2. **O18 · A Nutrition tab for the trainer.** *Verified:* the tab is client-only (`lib/nav.ts`); a
+   trainer who opens `/dashboard/nutrition` is sent to Clients, and sees nutrition one client at a
+   time, on each client's page. **Plan:** a roster view of the same numbers the client sees —
+   who logged today, calories and protein against target, their week's adherence, when they last
+   logged — sorted with whoever needs a nudge first, each row opening that client's section. Read
+   only, as the log is the client's own. A nav entry with a group and a `phone` flag (the phone
+   bar is full at six, so it lives in the sidebar and on Today). Medium.
+3. **O19 · A calendar of booked sessions, not just availability.** *Verified:* the only calendar
+   is the client's slot picker (`month-calendar.tsx`); the trainer's Scheduling screen shows
+   availability, and his sessions are a list — Today has the next two weeks, each client's page
+   all of theirs. **Plan:** a week view (day view on a phone, month as an overview) of confirmed
+   and requested sessions with the client's name, built on the same rows Today reads — weekly
+   series are ordinary bookings, so nothing special. A tap opens the session; an empty slot
+   offers "Book a client in" at that time. Studio time throughout. Medium; the biggest of the
+   eight.
+4. **O20 · Reminder times he chooses.** *Verified:* there is no workout reminder at all. Check-in
+   reminders go out from the daily cron at **08:00 UTC — 3 AM Eastern since the clocks went back, 4 AM
+   in summer** — so
+   "move them to the evening" is also a fix. **Plan:** (a) move the check-in reminder to the
+   evening of its due day by default; (b) a per-studio time for each kind (check-ins, workouts),
+   stored on `tenants.policies` and read on the studio's wall clock — an hourly sweep sending
+   what is due that hour, the shape session reminders already use (`claim_due_session_reminders`);
+   (c) a **workout reminder** for a workout scheduled today, at his time (5 AM by his ask). Note
+   that session reminders deliberately never send between 9 PM and 8 AM; a 5 AM workout nudge is
+   his call to make, but **ask Sunday** whether it should be per client (early risers only).
+   Small for (a), medium for (b) and (c).
+5. **O21 · Tell him when a client finishes a workout.** *Verified:* a finished workout is recorded
+   (`workout_assignments.completed_at`) and shows on the client's page, but nothing notifies
+   him — there is no notification type for it. **Plan:** `workout_completed` in-app and push,
+   from the moment the client marks it done: who, which workout, how long. Never the weights or
+   notes (lock screens). **Ask Sunday:** every workout, or a daily digest once the roster grows?
+   Small.
+6. **O22 · Edit, remove, and send a hidden package to one client.** *Verified:* a package can be
+   created and archived/restored (`createPackage`, `setPackageActive`) and nothing else; a client
+   can only buy what is visible to everyone. **Plan:** edit the name, description and credits;
+   a new price becomes a new Stripe price (prices cannot be changed, and existing subscribers keep
+   theirs); remove one that nobody has bought, archive the rest; and **"send to a client"** — a
+   payment link to a Checkout for that package and that client only, so an archived or private
+   package can be sold one-to-one without appearing in the shop. Load `stripe-best-practices`
+   first. Medium.
+7. **O23 · Clear missed check-ins from the overdue screen.** *Verified:* missed check-ins stay on
+   the trainer's Check-ins screen with no way to dismiss them. **Plan:** "Dismiss" on a missed
+   check-in, and clear-all per client, kept as a status (`dismissed`) rather than a delete so the
+   client's history stays true. **Ask Sunday:** should a dismissed one still count against
+   compliance? Small.
+8. **Editing an exercise's category after it is made** — **shipped 2026-10-25 as O16**
+   (`af28706`): Library → Edit on the row, Edit on the exercise's own page, and the builder's
+   exercise editor. Asked again, so either it is hard to find or his installed app is on an old
+   version. **Sunday:** show him where it is, and have him close and reopen the installed app
+   (the service worker updates on the next launch).
+
 ### His email, 2026-10-24 — two asks, queued at the front
 
 He is using it day to day: "the people I have set up on it haven't had any issues and mentioned
@@ -701,9 +765,17 @@ that everything is very straightforward." Two asks came with it.
   - Needs from Stalanic a YouTube Data API key in Vercel ([go-live 2.8](go-live-checklist.md)); from
     him, channels to prefer or avoid, and yes or no to the model.
 
-**The order from here (2026-10-24):** O16 → O17 → nutrition step 3 (the barcode scanner, which needs
-a phone to verify) → O9 periodization (waiting on his write-ups) → O3 the 500-exercise library
-(waiting on his sign-off). The numbered list below is the plan of 2026-10-04 with its progress.
+**The order from here (2026-11-05):** the small fixes first, each a few hours: O20a (check-in
+reminders out of 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins) → O19 the
+calendar → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
+reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
+YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
+→ O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition
+step 3 (the barcode scanner) shipped 2026-10-25/26.
+
+*Was (2026-10-24):* O16 → O17 → nutrition step 3 (the barcode scanner, which needs a phone to
+verify) → O9 periodization (waiting on his write-ups) → O3 the 500-exercise library (waiting on his
+sign-off). The numbered list below is the plan of 2026-10-04 with its progress.
 
 1. **Programs (O4), recurring workouts (O6) and selling them (O8) — one model.** A programme is
    weeks × days of existing workout templates (HubFit's "Calendar" programme). Assigning it with

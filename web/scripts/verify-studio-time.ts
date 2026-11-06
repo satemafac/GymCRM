@@ -66,9 +66,13 @@ ok(
 )
 
 // The browser is in the client's zone, which need not be the studio's: a phone on Pacific time.
-// This process is pinned to UTC, so that half runs in a child set to Pacific.
-const pacific = JSON.parse(
-  execFileSync(
+// This process is pinned to UTC, so that half runs in a child set to Pacific. If the child cannot
+// run at all it is one FAIL that says why, not a crash that hides every assertion after it: a
+// cloud session's container crashed here on 2026-10-26 and the report could only say "crashes".
+type Pacific = { zone: string; helper: string; theirClockChange: string; oldWay: string }
+let pacific: Pacific = { zone: '', helper: '', theirClockChange: '', oldWay: '' }
+try {
+  const out = execFileSync(
     process.execPath,
     [
       ...process.execArgv,
@@ -82,9 +86,15 @@ const pacific = JSON.parse(
          oldWay: new Date(new Date('2026-10-30T18:00').getTime() + 60 * 60000).toISOString(),
        }))`,
     ],
-    { env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8' },
-  ),
-) as { zone: string; helper: string; theirClockChange: string; oldWay: string }
+    { env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+  // The last line is the answer; anything before it (a runtime warning) is not.
+  pacific = JSON.parse(out.trim().split('\n').pop() ?? '{}') as Pacific
+} catch (e) {
+  const err = e as { stderr?: string | Buffer; message?: string }
+  const why = String(err.stderr ?? err.message ?? e).trim().split('\n').slice(0, 3).join(' | ')
+  ok(`the Pacific-time child runs at all — ${why}`, false)
+}
 ok('the browser half runs on a phone set to Pacific time', pacific.zone === 'America/Los_Angeles')
 ok(
   'where the old request form asked for 6 to 10 PM, not 6 to 7',

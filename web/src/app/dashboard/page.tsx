@@ -34,7 +34,7 @@ import { BuyPackages } from '@/components/booking/buy-packages'
 import { BookingHistory } from '@/components/booking/booking-history'
 import { BookClientForm } from '@/components/booking/book-client-form'
 import { SessionWhen, TrainerSessionList } from '@/components/booking/session-list'
-import { studioDateOf } from '@/lib/studio-time'
+import { studioDateOf, studioWallClockOf } from '@/lib/studio-time'
 import { formatProgramDate } from '@/lib/program-calendar'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
@@ -206,7 +206,7 @@ async function ClientView({
   // tonight's sweep has not run yet.
   const expiryDays = expiresAt ? daysUntil(expiresAt) : 0
   // One clock reading for every Cancel dialog below. A late cancel keeps the credit, so its
-  // dialog must not promise it back.
+  // dialog must not promise it back. The request form's earliest time comes from it too.
   const nowIso = new Date().toISOString()
 
   return (
@@ -361,7 +361,7 @@ async function ClientView({
           )
         ) : (
           <div className="mt-4">
-            <RequestSessionForm clientId={isSelf ? undefined : activeId} />
+            <RequestSessionForm clientId={isSelf ? undefined : activeId} min={studioWallClockOf(nowIso)} />
           </div>
         )}
       </section>

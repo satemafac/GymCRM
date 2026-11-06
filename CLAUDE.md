@@ -66,17 +66,17 @@ pnpm verify:programs    # public storefront: published-only, replay-safe purchas
 pnpm verify:ios         # iOS add-to-Home-Screen guidance rule — pure unit tests
 pnpm verify:refresh     # dashboard auto-refresh timing: active/idle/hidden/return — pure unit tests
 pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy numbers), append-only acceptances
-pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late
+pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late; on a client of its own, leaving everyone else as it found them
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
-pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not
+pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past
 pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
 pnpm verify:video       # YouTube link parsing, the embed allowlist + the iframe sandbox — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
 pnpm verify:invites     # bulk + staff invites: who may invite, and at what role
 pnpm verify:parse-emails # pasted-list parsing (spreadsheet/mail-client/CSV) — pure unit tests
 pnpm verify:branding    # tenant logo + accent: contrast, style-injection, the write boundary
-pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order
+pnpm verify:messages    # in-app messaging: private threads, forgery, read receipts, inbox order; on clients of its own, leaving every other conversation as it found it
 pnpm verify:builder-edit # editing a workout row in place + the same-workspace exercise guard
 pnpm verify:template-copy # renaming (upcoming follows, history doesn't) + the atomic copy Programs builds on
 pnpm verify:categories  # one category list (in step with his v2 library) + the Core/Stability merge
@@ -96,7 +96,7 @@ pnpm verify:reminders    # session reminders: the words, studio time under TZ=UT
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**1398 assertions across 55 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1419 assertions across 55 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -303,7 +303,20 @@ one week three suites leaked: `verify:programs` left a "Shred Day 1" workout and
 assignment behind on EVERY run since August (and wiped every program in the seed workspace), and
 two new suites left rows when a run crashed or was broken on purpose — the rows a broken guard
 lets through are exactly the ones in no list. Leaks surface as phantom data in the next manual
-walk ("Later · 6 workouts" on a two-week program), so they cost more than disk.
+walk ("Later · 6 workouts" on a two-week program), so they cost more than disk. The opposite
+failure is worse: until 2026-10-25 `verify:expiry` STARTED by deleting every ledger row and
+subscription in the seed workspace and zeroing every balance, so each run took client@untapped.dev
+to 0 credits and erased their history under the next walk. `verify:messages` wrote into that
+client's real thread, marked it read, and ended by deleting every message in the workspace, and it
+removed its users' logins but not their profiles (42 had piled up). A suite that needs a clean
+slate makes its own clients (both now do), and one that calls something global (the nightly
+`expire_credits()` sweep) puts back whoever else it reached. Both end by asserting everyone else
+is as they found them. **A balance put back is not a ledger put back:** with that wipe gone,
+the weekly-series, trainer-booking and family suites turned out to leave 52 rows of credit history
+on client@untapped.dev every full run, each having restored the balance. On 2026-10-27 they moved
+onto stamped logins of their own (`series-…`, `tb-…`, `family-…@untapped.dev`) with the same
+closing comparison, and two full runs now leave the database identical. Sign in as the seed client
+only to read; book, cancel and adjust credits on a client the suite made.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

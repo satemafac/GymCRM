@@ -63,3 +63,21 @@ export function addWallClockMinutes(value: string, minutes: number): string {
 export function studioDateOf(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
 }
+
+/**
+ * An instant as a datetime-local value on the studio's clock, "2026-10-27T18:00" — what a typed
+ * time's `min` needs. Only a hint for the picker: the database refuses a past start either way.
+ */
+export function studioWallClockOf(iso: string, timeZone: string = STUDIO_TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(iso))
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}

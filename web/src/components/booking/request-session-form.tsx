@@ -21,7 +21,9 @@ function Submit() {
 
 // Client picks a start + duration; endsAt is derived client-side so the server
 // action receives a concrete window. The trainer then approves or declines.
-export function RequestSessionForm({ clientId }: { clientId?: string }) {
+// `min` is now on the studio's clock, worked out on the server: a hint for the picker, since
+// request_booking refuses a past start whatever the browser lets through.
+export function RequestSessionForm({ clientId, min }: { clientId?: string; min?: string }) {
   const [state, action] = useActionState<ActionState, FormData>(requestBooking, undefined)
   const [start, setStart] = useState('')
   const [duration, setDuration] = useState('60')
@@ -41,6 +43,7 @@ export function RequestSessionForm({ clientId }: { clientId?: string }) {
           id="start"
           type="datetime-local"
           required
+          min={min}
           value={start}
           onChange={(e) => setStart(e.target.value)}
         />

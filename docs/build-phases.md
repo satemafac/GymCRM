@@ -723,6 +723,13 @@ we already have or have begun; the other six are new: O18–O23.
    from the moment the client marks it done: who, which workout, how long. Never the weights or
    notes (lock screens). **Ask Sunday:** every workout, or a daily digest once the roster grows?
    Small.
+   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000002`, the `workout_completed`
+   type): finishing a workout tells every active staff member once, in-app and by push, linking
+   to the workout — "Sam finished Leg Day · 35 min · 3 sets", never a weight or the client's
+   note. The finish is filtered on `status <> 'completed'`, so a second tap or a retry tells him
+   nothing more and keeps the first note. The action's body is `lib/workout-finish.ts`, driven by
+   `verify:workout-done` (19) as a real client with the trainer reading his own bell. No email;
+   per workout until he answers the digest question.
 6. **O22 · Edit, remove, and send a hidden package to one client.** *Verified:* a package can be
    created and archived/restored (`createPackage`, `setPackageActive`) and nothing else; a client
    can only buy what is visible to everyone. **Plan:** edit the name, description and credits;

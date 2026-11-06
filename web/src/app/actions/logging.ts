@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
+import { finishWorkoutAndNotify } from '@/lib/workout-finish'
 
 export type LogResult = { ok: true } | { ok: false; error: string; retryable: boolean }
 
@@ -125,18 +126,10 @@ export async function finishWorkout(
   const ctx = await getSessionContext()
   if (!ctx?.active) return { error: 'Sign in first.' }
 
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('workout_assignments')
-    .update({
-      status: 'completed',
-      completed_at: new Date().toISOString(),
-      client_note: note.trim() || null,
-    })
-    .eq('id', assignmentId)
-    .select('id')
-  if (error) return { error: error.message }
-  if (!data || data.length === 0) return { error: 'Workout not found.' }
+  // Finishing tells the trainer (O21); lib/workout-finish.ts holds both halves so a suite can
+  // run them as the real client.
+  const res = await finishWorkoutAndNotify(await createClient(), assignmentId, note)
+  if (res.error) return res
 
   revalidatePath(`/dashboard/workouts/${assignmentId}`)
   revalidatePath('/dashboard/workouts')

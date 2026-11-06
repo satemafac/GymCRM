@@ -710,6 +710,13 @@ we already have or have begun; the other six are new: O18–O23.
    that session reminders deliberately never send between 9 PM and 8 AM; a 5 AM workout nudge is
    his call to make, but **ask Sunday** whether it should be per client (early risers only).
    Small for (a), medium for (b) and (c).
+   ✅ **(a) built 2026-11-06, not yet deployed** (migration `20261106000001`): a pending check-in
+   is reminded from **7 PM on its due day, on the studio's clock**, and the check-in cron runs
+   hourly (creating check-ins is safe to repeat). Moving to the evening exposed a second bug: the
+   cron worded the due day from the UTC server's calendar, and 7 PM Eastern in winter is midnight
+   UTC, so today's check-in would have said "due yesterday" — now `dueDayText` reads the studio's
+   calendar. The suite's reminder checks used the seed client and left a row per run (28 had piled
+   up); they now run in two studios of their own whose zones put "now" at 8 PM and 10 AM.
 5. **O21 · Tell him when a client finishes a workout.** *Verified:* a finished workout is recorded
    (`workout_assignments.completed_at`) and shows on the client's page, but nothing notifies
    him — there is no notification type for it. **Plan:** `workout_completed` in-app and push,

@@ -1,27 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { notifyCheckInDue } from '@/lib/notifications'
+import { dueDayText } from '@/lib/check-in-reminder'
 
-// "today" / "2 days ago" reads better in a reminder than a bare date, and a date-only
-// string parsed with new Date() is UTC midnight — which renders as the previous day west
-// of Greenwich, so the parts are split by hand.
-function formatDueDay(due: string): string {
-  const [y, m, d] = due.split('-').map(Number)
-  if (!y || !m || !d) return due
-  const dueDate = new Date(y, m - 1, d)
-  const today = new Date()
-  const days = Math.round(
-    (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() -
-      dueDate.getTime()) /
-      86_400_000,
-  )
-  if (days <= 0) return 'today'
-  if (days === 1) return 'yesterday'
-  return `${days} days ago`
-}
-
-// Daily materialisation: turn each tenant's active check-in schedules into dated rows and
-// flag anything past due as missed.
+// Hourly: turn each tenant's active check-in schedules into dated rows and flag anything past due
+// as missed (both are safe to repeat — `on conflict do nothing`), then remind whoever has one due.
+// A reminder goes out from 7 PM on the due day, on the studio's clock (20261106000001, O20a); it
+// used to go with the only run of the day, at 08:00 UTC — 3 or 4 AM for the clients.
 //
 // The page also calls this RPC on load, which covers the common case. The cron exists for
 // the one that matters more: a client who never opens the app still has to show up as
@@ -77,7 +62,7 @@ export async function GET(request: NextRequest) {
         clientId: row.client_id,
         checkInId: row.check_in_id,
         title: row.title,
-        dueText: formatDueDay(row.due_on),
+        dueText: dueDayText(row.due_on, new Date()),
       })
       if (res.emailed) emailed++
     }

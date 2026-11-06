@@ -96,7 +96,7 @@ pnpm verify:reminders    # session reminders: the words, studio time under TZ=UT
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 ```
 
-All suites are expected green (**1419 assertions across 55 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1430 assertions across 55 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -197,7 +197,11 @@ reading the reminder against the policy did. The rule is one SQL claim
 (`claim_due_session_reminders`), marked in the statement that returns it, and `updated_at` stands
 for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
 a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
-suite picks a time zone per claim so the time of day is under test control. **Every email a
+suite picks a time zone per claim so the time of day is under test control. **Check-in reminders
+follow the same rule** (20261106000001): from 7 PM on the due day, on the studio's clock, swept
+hourly — they went out at 3–4 AM until his 2026-11-05 email, because the only run was 08:00 UTC.
+Anything that words a date for a reminder reads the STUDIO's calendar (`dueDayText`,
+`reminderDay`): 7 PM Eastern in winter is already tomorrow in UTC. **Every email a
 studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
 header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
 `...envelope(sender)`, and the two notices to the studio's own staff pass `null`.

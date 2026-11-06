@@ -196,6 +196,28 @@ async function run() {
   ok("the enum gains 'session_reminder'", migration.includes("add value if not exists 'session_reminder'"))
   ok("the notification is written with that type", notify.includes("type: 'session_reminder'"))
 
+  // ---- check-in reminders: the evening of the due day (20261106000001, O20a) ---------------
+  const { dueDayText } = await import('../src/lib/check-in-reminder')
+  // 7:30 PM Eastern on Thu Nov 5 is 00:30 UTC on Fri Nov 6: the old wording read the server's
+  // calendar and called a check-in due today "yesterday".
+  const sevenThirty = new Date('2026-11-06T00:30:00Z')
+  ok('a check-in due today, reminded at 7:30 PM, says "today", though UTC is already tomorrow', dueDayText('2026-11-05', sevenThirty) === 'today')
+  ok('one due the day before says "yesterday"', dueDayText('2026-11-04', sevenThirty) === 'yesterday')
+  ok('and older ones count the studio\'s days', dueDayText('2026-11-02', sevenThirty) === '3 days ago')
+  const checkInMigration = readFileSync('supabase/migrations/20261106000001_check_in_reminders_evening.sql', 'utf8')
+  ok(
+    'the check-in claim waits for 7 PM on the due day, on the studio clock',
+    /_now := now\(\) at time zone coalesce\(_tz, 'America\/New_York'\)/.test(checkInMigration) &&
+      checkInMigration.includes("and _now >= c.due_on + time '19:00'"),
+  )
+  ok(
+    '…and stays service-role only',
+    /revoke execute on function public\.claim_due_check_in_reminders\(uuid\) from public, anon, authenticated;/.test(checkInMigration) &&
+      /grant execute on function public\.claim_due_check_in_reminders\(uuid\) to service_role;/.test(checkInMigration),
+  )
+  const checkInRoute = readFileSync('src/app/api/cron/check-ins/route.ts', 'utf8')
+  ok('the cron words the due day on the studio calendar, not the server\'s', checkInRoute.includes('dueDayText(') && !/new Date\(\)\.get(FullYear|Month|Date)/.test(checkInRoute))
+
   // ---- the cron ---------------------------------------------------------------------------
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')) as { crons: { path: string; schedule: string }[] }
   ok(
@@ -203,6 +225,10 @@ async function run() {
     vercel.crons.some((c) => c.path === '/api/cron/session-reminders' && c.schedule === '0 * * * *'),
   )
   ok('…at a route that exists', existsSync('src/app/api/cron/session-reminders/route.ts'))
+  ok(
+    'the check-in cron runs hourly, so 7 PM is caught on the studio clock',
+    vercel.crons.some((c) => c.path === '/api/cron/check-ins' && c.schedule === '0 * * * *'),
+  )
 
   const { GET } = await import('../src/app/api/cron/session-reminders/route')
   const { NextRequest } = await import('next/server')

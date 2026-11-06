@@ -95,16 +95,17 @@ pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, 
 pnpm verify:reminders    # session reminders: the words, studio time under TZ=UTC, nothing private, the cron's locked door — pure
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 pnpm verify:workout-done # a finished workout tells the trainer once — who, which, how long, never a weight or the note — as the real client
+pnpm verify:calendar     # the trainer's week: each session in its own day and minute on the studio clock, under TZ=UTC, the clock-change week, lanes, booking a slot — pure
 ```
 
-All suites are expected green (**1456 assertions across 56 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1479 assertions across 57 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the sixteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the seventeen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders). The other thirty-two need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar). The other thirty-two need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -132,6 +133,8 @@ traced; `verify:branding` now asserts a tenant made by `create_tenant` has no ac
 Manage, O11). A new destination is one entry there with a group and a `phone` flag; it is not a
 layout edit, and `verify:nav` fails if its link has no page. A trainer destination that misses the
 phone bar needs another way in on a phone — Messages is the header icon, Tasks is a card on Today.
+An entry's `owns` lights it for pages beneath another path: Schedule opens on the calendar
+(`/dashboard/schedule`, O19) and also owns the setup screen it links to (`/dashboard/scheduling`).
 
 **A workout_template has an owner now: `scope` is 'library', 'program' (with `program_id`) or
 'client'.** Programs (20261012000001) copy at both steps — a library workout put on a program day

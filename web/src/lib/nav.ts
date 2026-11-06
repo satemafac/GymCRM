@@ -87,7 +87,8 @@ export function trainerNav({
     // badge. On the desktop it is where HubFit puts it, beside clients and check-ins.
     { key: 'messages', href: '/dashboard/messages', label: 'Messages', group: 'main', phone: false, badge: messages },
     { key: 'alerts', href: '/dashboard/alerts', label: 'Activity', group: 'main', phone: true, badge: activity },
-    { key: 'schedule', href: '/dashboard/scheduling', label: 'Schedule', group: 'manage', phone: true },
+    // The calendar of sessions (O19); its setup screen (locations, availability, packages) stays lit.
+    { key: 'schedule', href: '/dashboard/schedule', label: 'Schedule', group: 'manage', phone: true, owns: ['/dashboard/scheduling'] },
     // The phone reaches this from the header's storefront icon.
     { key: 'business', href: '/dashboard/business', label: 'Business', group: 'manage', phone: false },
   ]

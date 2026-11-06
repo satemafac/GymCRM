@@ -699,6 +699,18 @@ we already have or have begun; the other six are new: O18–O23.
    series are ordinary bookings, so nothing special. A tap opens the session; an empty slot
    offers "Book a client in" at that time. Studio time throughout. Medium; the biggest of the
    eight.
+   🔨 **Built 2026-11-06, not yet deployed** (branch `claude/o19-calendar`; no migration). Schedule
+   now opens on the week (`/dashboard/schedule`); setup — locations, availability, packages — is
+   one tap away at `/dashboard/scheduling`, under the same nav entry. Desktop: a Monday-to-Sunday
+   grid of sessions (confirmed, requested, done, no-show) and time off, with overlaps side by side
+   and a line at the current time; a session opens in a side panel with what can be done to it now
+   (approve or decline a request; cancel before it starts; complete or no-show once it has), and
+   an empty slot opens the booking form on that half hour. Phone: a day strip over that day's
+   agenda, with the same actions inline. Every position is worked out on the server on the
+   studio's clock (`lib/calendar.ts`) — a 7 PM session read on production's UTC clock would sit
+   in tomorrow's column — and `verify:calendar` holds it under `TZ=UTC`, including the week the
+   clocks go back (169 hours). **Not built:** the month overview; week-to-week links cover it
+   until he asks.
 4. **O20 · Reminder times he chooses.** *Verified:* there is no workout reminder at all. Check-in
    reminders go out from the daily cron at **08:00 UTC — 3 AM Eastern since the clocks went back, 4 AM
    in summer** — so
@@ -789,7 +801,7 @@ that everything is very straightforward." Two asks came with it.
 
 **The order from here (2026-11-05):** the small fixes first — ✅ O20a (check-in reminders out of
 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins), all shipped 2026-11-06 → O19
-the calendar → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
+the calendar (built 2026-11-06, awaiting deploy) → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
 reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
 YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
 → O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition

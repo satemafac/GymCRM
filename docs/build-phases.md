@@ -710,7 +710,7 @@ we already have or have begun; the other six are new: O18–O23.
    that session reminders deliberately never send between 9 PM and 8 AM; a 5 AM workout nudge is
    his call to make, but **ask Sunday** whether it should be per client (early risers only).
    Small for (a), medium for (b) and (c).
-   ✅ **(a) built 2026-11-06, not yet deployed** (migration `20261106000001`): a pending check-in
+   ✅ **(a) shipped 2026-11-06** (`36c5162`, PR #8; migration `20261106000001` applied first): a pending check-in
    is reminded from **7 PM on its due day, on the studio's clock**, and the check-in cron runs
    hourly (creating check-ins is safe to repeat). Moving to the evening exposed a second bug: the
    cron worded the due day from the UTC server's calendar, and 7 PM Eastern in winter is midnight
@@ -723,7 +723,7 @@ we already have or have begun; the other six are new: O18–O23.
    from the moment the client marks it done: who, which workout, how long. Never the weights or
    notes (lock screens). **Ask Sunday:** every workout, or a daily digest once the roster grows?
    Small.
-   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000002`, the `workout_completed`
+   ✅ **Shipped 2026-11-06** (`36c5162`, PR #8; migration `20261106000002`, the `workout_completed`
    type): finishing a workout tells every active staff member once, in-app and by push, linking
    to the workout — "Sam finished Leg Day · 35 min · 3 sets", never a weight or the client's
    note. The finish is filtered on `status <> 'completed'`, so a second tap or a retry tells him
@@ -743,7 +743,7 @@ we already have or have begun; the other six are new: O18–O23.
    check-in, and clear-all per client, kept as a status (`dismissed`) rather than a delete so the
    client's history stays true. **Ask Sunday:** should a dismissed one still count against
    compliance? Small.
-   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000003`): **Clear** on each
+   ✅ **Shipped 2026-11-06** (`36c5162`, PR #8; migration `20261106000003`): **Clear** on each
    Overdue row stamps that client's missed check-ins `dismissed_at`; they leave the Overdue tally
    and the client's to-do, and stay in Recent and the client's history, badged "Cleared". Nothing
    is deleted. A client cannot clear or un-clear their own — `check_ins_guard_client_update`
@@ -787,9 +787,9 @@ that everything is very straightforward." Two asks came with it.
   - Needs from Stalanic a YouTube Data API key in Vercel ([go-live 2.8](go-live-checklist.md)); from
     him, channels to prefer or avoid, and yes or no to the model.
 
-**The order from here (2026-11-05):** the small fixes first, each a few hours: O20a (check-in
-reminders out of 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins) → O19 the
-calendar → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
+**The order from here (2026-11-05):** the small fixes first — ✅ O20a (check-in reminders out of
+3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins), all shipped 2026-11-06 → O19
+the calendar → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
 reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
 YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
 → O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition

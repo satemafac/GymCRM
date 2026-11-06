@@ -58,7 +58,12 @@ async function run() {
     .eq('email', 'client@untapped.dev')
     .single()
 
-  // Clean slate. Check-ins cascade from the form, so dropping forms clears instances too.
+  // Clean slate. Check-ins go first and by their own titles: deleting a form KEEPS its check-ins
+  // (history survives a deleted form — asserted below), so "check-ins cascade from the form",
+  // which this used to rely on, left every run's behind on the seed client — 583 of them by
+  // 2026-11-06 (505 "VERIFY Weekly", 39 "VERIFY Overdue", 39 "VERIFY Launder").
+  const clearCheckIns = () => admin.from('check_ins').delete().eq('tenant_id', tenantId).like('title', 'VERIFY %')
+  await clearCheckIns()
   await admin.from('check_in_forms').delete().like('name', 'VERIFY %')
   await admin.from('profiles').delete().eq('full_name', 'CheckIn Kid')
   await admin.from('profiles').delete().eq('full_name', 'VERIFY Stranger')
@@ -449,6 +454,69 @@ async function run() {
   ok('a client still CANNOT moderate', (clientModAttempt ?? []).length === 0)
   await admin.from('tenants').delete().eq('id', otherGym.id)
 
+  // --- clearing missed check-ins (O23, 20261106000003) ----------------------
+  // The trainer clears a client's misses from Overdue by stamping dismissed_at; nothing is
+  // deleted. A client may not clear (or un-clear) their own: check_ins_update_own lets them
+  // update their row, so the client guard pins the column. Fixtures are stamped rows, deleted at
+  // the start and in a finally; the trainer's update is the action's own, scoped to them.
+  const clearDismissFixtures = async () => {
+    await admin.from('check_ins').delete().eq('tenant_id', tenantId).like('title', 'VERIFY Dismiss%')
+    await admin.from('check_in_forms').delete().eq('tenant_id', tenantId).eq('name', 'VERIFY Dismiss Form')
+    await admin.from('profiles').delete().eq('full_name', 'VERIFY Dismiss Other')
+  }
+  await clearDismissFixtures()
+  try {
+    const { data: dForm } = await admin.from('check_in_forms').insert({ tenant_id: tenantId, name: 'VERIFY Dismiss Form' }).select('id').single()
+    const { data: dOther } = await admin.from('profiles').insert({ full_name: 'VERIFY Dismiss Other' }).select('id').single()
+    const dRow = (clientId, title, dueOn, status) => ({ tenant_id: tenantId, form_id: dForm.id, client_id: clientId, title, due_on: dueOn, status })
+    const { data: dRows, error: dErr } = await admin
+      .from('check_ins')
+      .insert([
+        dRow(cp.id, 'VERIFY Dismiss missed 1', daysAgo(9), 'missed'),
+        dRow(cp.id, 'VERIFY Dismiss missed 2', daysAgo(8), 'missed'),
+        dRow(cp.id, 'VERIFY Dismiss submitted', daysAgo(7), 'submitted'),
+        dRow(cp.id, 'VERIFY Dismiss pending', isoIn(new Date(Date.now() + 3 * 86_400_000)), 'pending'),
+        dRow(dOther.id, 'VERIFY Dismiss someone else', daysAgo(9), 'missed'),
+      ])
+      .select('id, title')
+    if (dErr) throw dErr
+    const dId = (title) => dRows.find((r) => r.title === title).id
+    const dismissedAt = async (title) =>
+      (await admin.from('check_ins').select('dismissed_at').eq('id', dId(title)).single()).data.dismissed_at
+
+    await client.from('check_ins').update({ dismissed_at: new Date().toISOString() }).eq('id', dId('VERIFY Dismiss missed 1'))
+    ok('a client CANNOT clear their own missed check-in', (await dismissedAt('VERIFY Dismiss missed 1')) === null)
+
+    const { data: dCleared, error: dClearErr } = await trainer
+      .from('check_ins')
+      .update({ dismissed_at: new Date().toISOString() })
+      .eq('tenant_id', tenantId)
+      .eq('client_id', cp.id)
+      .eq('status', 'missed')
+      .is('dismissed_at', null)
+      .like('title', 'VERIFY Dismiss%')
+      .select('id')
+    const clearedIds = (dCleared ?? []).map((r) => r.id).sort()
+    ok(
+      "the trainer clears exactly that client's missed check-ins",
+      !dClearErr && JSON.stringify(clearedIds) === JSON.stringify([dId('VERIFY Dismiss missed 1'), dId('VERIFY Dismiss missed 2')].sort()),
+    )
+    ok(
+      '…not one they submitted, not one still due, not anyone else\'s',
+      (await dismissedAt('VERIFY Dismiss submitted')) === null &&
+        (await dismissedAt('VERIFY Dismiss pending')) === null &&
+        (await dismissedAt('VERIFY Dismiss someone else')) === null,
+    )
+    const { data: kept } = await admin.from('check_ins').select('status').in('id', clearedIds)
+    ok('a cleared check-in is kept, still missed — history, not deleted', kept.length === 2 && kept.every((r) => r.status === 'missed'))
+    const { data: seen } = await client.from('check_ins').select('dismissed_at').eq('id', dId('VERIFY Dismiss missed 2'))
+    ok('the client still sees it in their history, as cleared', (seen ?? []).length === 1 && !!seen[0].dismissed_at)
+    await client.from('check_ins').update({ dismissed_at: null }).eq('id', dId('VERIFY Dismiss missed 2'))
+    ok('…and cannot un-clear it', (await dismissedAt('VERIFY Dismiss missed 2')) !== null)
+  } finally {
+    await clearDismissFixtures()
+  }
+
   // --- reminders: the evening of the due day, claimed once -----------------
   // A pending check-in is reminded from 7 PM on its due day, on the studio's clock
   // (20261106000001) — it went out at 3–4 AM until 2026-11-06. When that is depends on the time
@@ -791,11 +859,14 @@ async function run() {
   ok('deleting a form KEEPS submitted check-ins', !!survived && survived.form_id === null)
   ok('deleting a form KEEPS their answers', answersLeft === 1)
 
-  // cleanup
+  // cleanup — the check-ins first, by title, for the reason given at the top
   await bucket(admin).remove([myPath, strangerPath])
-  await admin.from('check_in_forms').delete().eq('id', form.id)
+  await clearCheckIns()
+  await admin.from('check_in_forms').delete().like('name', 'VERIFY %')
   await admin.from('profiles').delete().eq('id', stranger.id)
   await admin.from('profiles').delete().eq('id', kid)
+  const { count: leftCheckIns } = await admin.from('check_ins').select('id', { count: 'exact', head: true }).like('title', 'VERIFY %')
+  ok("nothing the suite made is left behind: no VERIFY check-ins on anyone's history", leftCheckIns === 0)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail === 0 ? 0 : 1)

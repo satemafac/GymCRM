@@ -16,6 +16,13 @@ const LABEL: Record<CheckInRow['status'], string> = {
   missed: 'Missed',
 }
 
+// A missed check-in the trainer cleared from Overdue (O23) is still history, so it stays listed —
+// quietly, so it no longer reads as something to chase.
+const badge = (c: CheckInRow) =>
+  c.status === 'missed' && c.dismissedAt
+    ? { tone: 'bg-elevated text-muted', label: 'Cleared' }
+    : { tone: TONE[c.status], label: LABEL[c.status] }
+
 // A date-only string parsed with new Date() is UTC midnight, which renders as the previous
 // day west of Greenwich. Splitting the parts keeps "due Monday" saying Monday.
 export function formatDay(day: string): string {
@@ -64,9 +71,9 @@ export function CheckInList({
               </span>
             </span>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${TONE[c.status]}`}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badge(c).tone}`}
             >
-              {LABEL[c.status]}
+              {badge(c).label}
             </span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
           </Link>

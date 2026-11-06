@@ -53,7 +53,7 @@ pnpm verify:purchase    # Stripe fulfilment: renewal credits, idempotent invoice
 pnpm verify:grants      # least-privilege table grants (anon/authenticated)
 pnpm verify:notifications  # in-app notification boundary
 pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
-pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
+pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage; reminders at 7 PM studio time; clearing misses (staff only, kept as history)
 pnpm verify:profile     # avatars + business bio boundary
 pnpm verify:onboarding  # client intake gating
 pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
@@ -97,7 +97,7 @@ pnpm verify:reminders:db # session reminders: who is reminded when (the SQL clai
 pnpm verify:workout-done # a finished workout tells the trainer once — who, which, how long, never a weight or the note — as the real client
 ```
 
-All suites are expected green (**1449 assertions across 56 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1456 assertions across 56 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -321,7 +321,10 @@ the weekly-series, trainer-booking and family suites turned out to leave 52 rows
 on client@untapped.dev every full run, each having restored the balance. On 2026-10-27 they moved
 onto stamped logins of their own (`series-…`, `tb-…`, `family-…@untapped.dev`) with the same
 closing comparison, and two full runs now leave the database identical. Sign in as the seed client
-only to read; book, cancel and adjust credits on a client the suite made.
+only to read; book, cancel and adjust credits on a client the suite made. Clean up what a row
+cascades from only if it still cascades: `verify:check-ins` deleted its forms and trusted
+"check-ins cascade from the form" long after deleting a form began KEEPING its check-ins, and left
+583 on the seed client before it was noticed.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

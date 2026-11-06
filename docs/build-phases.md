@@ -743,6 +743,14 @@ we already have or have begun; the other six are new: O18–O23.
    check-in, and clear-all per client, kept as a status (`dismissed`) rather than a delete so the
    client's history stays true. **Ask Sunday:** should a dismissed one still count against
    compliance? Small.
+   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000003`): **Clear** on each
+   Overdue row stamps that client's missed check-ins `dismissed_at`; they leave the Overdue tally
+   and the client's to-do, and stay in Recent and the client's history, badged "Cleared". Nothing
+   is deleted. A client cannot clear or un-clear their own — `check_ins_guard_client_update`
+   pins the new column, and `verify:check-ins` goes red without that line. Today a cleared miss
+   stops counting in Overdue, the only place misses are counted; if he wants them still counted,
+   that is one filter. On the way: the suite had left 583 check-ins on the seed client, because
+   deleting a form keeps its check-ins and the suite cleaned up by deleting forms.
 8. **Editing an exercise's category after it is made** — **shipped 2026-10-25 as O16**
    (`af28706`): Library → Edit on the row, Edit on the exercise's own page, and the builder's
    exercise editor. Asked again, so either it is hard to find or his installed app is on an old

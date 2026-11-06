@@ -43,6 +43,8 @@ export type CheckInRow = {
   status: 'pending' | 'submitted' | 'reviewed' | 'missed'
   submittedAt: string | null
   replyCount: number
+  /** When the trainer cleared it from Overdue (O23) — only ever set on a missed one. */
+  dismissedAt: string | null
 }
 
 export type AnswerRow = {
@@ -225,7 +227,7 @@ export async function getCheckIns(
 ): Promise<CheckInRow[]> {
   let q = db
     .from('check_ins')
-    .select('id, form_id, client_id, title, due_on, status, submitted_at, check_in_messages(count)')
+    .select('id, form_id, client_id, title, due_on, status, submitted_at, dismissed_at, check_in_messages(count)')
     .eq('tenant_id', tenantId)
     .order('due_on', { ascending: false })
     .limit(opts.limit ?? 60)
@@ -251,13 +253,14 @@ export async function getCheckIns(
     submittedAt: (r.submitted_at ?? null) as string | null,
     replyCount:
       (Array.isArray(r.check_in_messages) ? r.check_in_messages[0]?.count : 0) ?? 0,
+    dismissedAt: (r.dismissed_at ?? null) as string | null,
   }))
 }
 
 export async function getCheckIn(db: DB, id: string): Promise<CheckInRow | null> {
   const { data } = await db
     .from('check_ins')
-    .select('id, form_id, client_id, title, due_on, status, submitted_at')
+    .select('id, form_id, client_id, title, due_on, status, submitted_at, dismissed_at')
     .eq('id', id)
     .maybeSingle()
   if (!data) return null
@@ -273,6 +276,7 @@ export async function getCheckIn(db: DB, id: string): Promise<CheckInRow | null>
     status: data.status as CheckInRow['status'],
     submittedAt: (data.submitted_at ?? null) as string | null,
     replyCount: 0,
+    dismissedAt: (data.dismissed_at ?? null) as string | null,
   }
 }
 

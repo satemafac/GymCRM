@@ -202,6 +202,33 @@ export async function deleteSchedule(_prev: ActionState, formData: FormData): Pr
   return { ok: 'Schedule removed.' }
 }
 
+// --- clearing missed ones (O23) ----------------------------------------------
+
+// Clear a client's missed check-ins from Overdue. Stamped, not deleted: the client's history
+// keeps them, listed as cleared. Staff-only twice over — here, and in the database, where
+// check_ins_manage lets staff update and the client guard pins `dismissed_at` against the client.
+export async function dismissMissedCheckIns(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can clear check-ins.' }
+  const clientId = String(formData.get('clientId') ?? '')
+  if (!clientId) return { error: 'Missing client.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('check_ins')
+    .update({ dismissed_at: new Date().toISOString() })
+    .eq('tenant_id', ctx.active.tenant_id)
+    .eq('client_id', clientId)
+    .eq('status', 'missed')
+    .is('dismissed_at', null)
+    .select('id')
+  if (error) return { error: error.message }
+
+  refresh()
+  const n = data?.length ?? 0
+  return { ok: n === 0 ? 'Nothing left to clear.' : `Cleared ${n} missed check-in${n === 1 ? '' : 's'}.` }
+}
+
 // --- submission ------------------------------------------------------------
 
 export type AnswerInput = {

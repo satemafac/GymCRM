@@ -58,7 +58,12 @@ async function run() {
     .eq('email', 'client@untapped.dev')
     .single()
 
-  // Clean slate. Check-ins cascade from the form, so dropping forms clears instances too.
+  // Clean slate. Check-ins go first and by their own titles: deleting a form KEEPS its check-ins
+  // (history survives a deleted form — asserted below), so "check-ins cascade from the form",
+  // which this used to rely on, left every run's behind on the seed client — 583 of them by
+  // 2026-11-06 (505 "VERIFY Weekly", 39 "VERIFY Overdue", 39 "VERIFY Launder").
+  const clearCheckIns = () => admin.from('check_ins').delete().eq('tenant_id', tenantId).like('title', 'VERIFY %')
+  await clearCheckIns()
   await admin.from('check_in_forms').delete().like('name', 'VERIFY %')
   await admin.from('profiles').delete().eq('full_name', 'CheckIn Kid')
   await admin.from('profiles').delete().eq('full_name', 'VERIFY Stranger')
@@ -449,69 +454,174 @@ async function run() {
   ok('a client still CANNOT moderate', (clientModAttempt ?? []).length === 0)
   await admin.from('tenants').delete().eq('id', otherGym.id)
 
-  // --- reminders: claim-once, never double-send ----------------------------
-  // Vercel Cron can fire a job more than once and the handler can be retried, so the claim
-  // has to be atomic. Nothing annoys a client into muting an app faster than the same nag
-  // three times in one morning.
-  // Its own form: (client, form, due date) is unique, and materialisation already owns
-  // today's row on the main form.
-  const { data: remForm } = await admin
-    .from('check_in_forms')
-    .insert({ tenant_id: tenantId, name: 'VERIFY Reminder Form' })
-    .select('id')
-    .single()
-  const { data: dueRow, error: dueErr } = await admin
-    .from('check_ins')
-    .insert({
-      tenant_id: tenantId,
-      form_id: remForm.id,
-      client_id: cp.id,
+  // --- clearing missed check-ins (O23, 20261106000003) ----------------------
+  // The trainer clears a client's misses from Overdue by stamping dismissed_at; nothing is
+  // deleted. A client may not clear (or un-clear) their own: check_ins_update_own lets them
+  // update their row, so the client guard pins the column. Fixtures are stamped rows, deleted at
+  // the start and in a finally; the trainer's update is the action's own, scoped to them.
+  const clearDismissFixtures = async () => {
+    await admin.from('check_ins').delete().eq('tenant_id', tenantId).like('title', 'VERIFY Dismiss%')
+    await admin.from('check_in_forms').delete().eq('tenant_id', tenantId).eq('name', 'VERIFY Dismiss Form')
+    await admin.from('profiles').delete().eq('full_name', 'VERIFY Dismiss Other')
+  }
+  await clearDismissFixtures()
+  try {
+    const { data: dForm } = await admin.from('check_in_forms').insert({ tenant_id: tenantId, name: 'VERIFY Dismiss Form' }).select('id').single()
+    const { data: dOther } = await admin.from('profiles').insert({ full_name: 'VERIFY Dismiss Other' }).select('id').single()
+    const dRow = (clientId, title, dueOn, status) => ({ tenant_id: tenantId, form_id: dForm.id, client_id: clientId, title, due_on: dueOn, status })
+    const { data: dRows, error: dErr } = await admin
+      .from('check_ins')
+      .insert([
+        dRow(cp.id, 'VERIFY Dismiss missed 1', daysAgo(9), 'missed'),
+        dRow(cp.id, 'VERIFY Dismiss missed 2', daysAgo(8), 'missed'),
+        dRow(cp.id, 'VERIFY Dismiss submitted', daysAgo(7), 'submitted'),
+        dRow(cp.id, 'VERIFY Dismiss pending', isoIn(new Date(Date.now() + 3 * 86_400_000)), 'pending'),
+        dRow(dOther.id, 'VERIFY Dismiss someone else', daysAgo(9), 'missed'),
+      ])
+      .select('id, title')
+    if (dErr) throw dErr
+    const dId = (title) => dRows.find((r) => r.title === title).id
+    const dismissedAt = async (title) =>
+      (await admin.from('check_ins').select('dismissed_at').eq('id', dId(title)).single()).data.dismissed_at
+
+    await client.from('check_ins').update({ dismissed_at: new Date().toISOString() }).eq('id', dId('VERIFY Dismiss missed 1'))
+    ok('a client CANNOT clear their own missed check-in', (await dismissedAt('VERIFY Dismiss missed 1')) === null)
+
+    const { data: dCleared, error: dClearErr } = await trainer
+      .from('check_ins')
+      .update({ dismissed_at: new Date().toISOString() })
+      .eq('tenant_id', tenantId)
+      .eq('client_id', cp.id)
+      .eq('status', 'missed')
+      .is('dismissed_at', null)
+      .like('title', 'VERIFY Dismiss%')
+      .select('id')
+    const clearedIds = (dCleared ?? []).map((r) => r.id).sort()
+    ok(
+      "the trainer clears exactly that client's missed check-ins",
+      !dClearErr && JSON.stringify(clearedIds) === JSON.stringify([dId('VERIFY Dismiss missed 1'), dId('VERIFY Dismiss missed 2')].sort()),
+    )
+    ok(
+      '…not one they submitted, not one still due, not anyone else\'s',
+      (await dismissedAt('VERIFY Dismiss submitted')) === null &&
+        (await dismissedAt('VERIFY Dismiss pending')) === null &&
+        (await dismissedAt('VERIFY Dismiss someone else')) === null,
+    )
+    const { data: kept } = await admin.from('check_ins').select('status').in('id', clearedIds)
+    ok('a cleared check-in is kept, still missed — history, not deleted', kept.length === 2 && kept.every((r) => r.status === 'missed'))
+    const { data: seen } = await client.from('check_ins').select('dismissed_at').eq('id', dId('VERIFY Dismiss missed 2'))
+    ok('the client still sees it in their history, as cleared', (seen ?? []).length === 1 && !!seen[0].dismissed_at)
+    await client.from('check_ins').update({ dismissed_at: null }).eq('id', dId('VERIFY Dismiss missed 2'))
+    ok('…and cannot un-clear it', (await dismissedAt('VERIFY Dismiss missed 2')) !== null)
+  } finally {
+    await clearDismissFixtures()
+  }
+
+  // --- reminders: the evening of the due day, claimed once -----------------
+  // A pending check-in is reminded from 7 PM on its due day, on the studio's clock
+  // (20261106000001) — it went out at 3–4 AM until 2026-11-06. When that is depends on the time
+  // of day, so the claims here run in two studios made for them, each with a location in a zone
+  // where it is now about 8 PM, or about 10 AM, and a client of their own (no login needed: the
+  // claim runs as the service role). Vercel Cron can fire a job more than once and the handler can
+  // be retried, so the claim has to be atomic too: nothing annoys a client into muting an app
+  // faster than the same nag three times in one evening.
+  const zoneAt = (localHour) => {
+    const k = ((((localHour - new Date().getUTCHours()) % 24) + 24 + 12) % 24) - 12
+    return k === 0 ? 'Etc/GMT' : `Etc/GMT${k > 0 ? '-' : '+'}${Math.abs(k)}`
+  }
+  const dateIn = (tz, offsetDays = 0) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+      new Date(Date.now() + offsetDays * 86_400_000),
+    )
+  const clearReminderFixtures = async () => {
+    await admin.from('tenants').delete().like('slug', 'verify-rem-%')
+    await admin.from('profiles').delete().eq('full_name', 'VERIFY Reminder Client')
+    // Left on the seed client by this section before 2026-11-06, one per run.
+    await admin.from('check_ins').delete().eq('tenant_id', tenantId).eq('title', 'VERIFY Reminder')
+    await admin.from('check_in_forms').delete().eq('tenant_id', tenantId).eq('name', 'VERIFY Reminder Form')
+  }
+  await clearReminderFixtures()
+  try {
+    const EVENING = zoneAt(20)
+    const MORNING = zoneAt(10)
+    const { data: remGyms, error: remGymErr } = await admin
+      .from('tenants')
+      .insert([
+        { name: 'VERIFY Evening Gym', slug: 'verify-rem-evening', policies: {} },
+        { name: 'VERIFY Morning Gym', slug: 'verify-rem-morning', policies: {} },
+      ])
+      .select('id, slug')
+    if (remGymErr) throw remGymErr
+    const eveGym = remGyms.find((g) => g.slug === 'verify-rem-evening').id
+    const mornGym = remGyms.find((g) => g.slug === 'verify-rem-morning').id
+    await admin.from('locations').insert([
+      { tenant_id: eveGym, name: 'VERIFY Studio', slug: 'main', timezone: EVENING },
+      { tenant_id: mornGym, name: 'VERIFY Studio', slug: 'main', timezone: MORNING },
+    ])
+    const { data: remClient } = await admin.from('profiles').insert({ full_name: 'VERIFY Reminder Client' }).select('id').single()
+    const { data: remForms } = await admin
+      .from('check_in_forms')
+      .insert([
+        { tenant_id: eveGym, name: 'VERIFY Reminder Form' },
+        { tenant_id: mornGym, name: 'VERIFY Reminder Form' },
+      ])
+      .select('id, tenant_id')
+    const formIn = (gym) => remForms.find((f) => f.tenant_id === gym).id
+    const due = (gym, tz, offsetDays, label) => ({
+      tenant_id: gym,
+      form_id: formIn(gym),
+      client_id: remClient.id,
       title: 'VERIFY Reminder',
-      due_on: isoIn(new Date()),
+      due_on: dateIn(tz, offsetDays),
       status: 'pending',
+      _label: label,
     })
-    .select('id')
-    .single()
-  if (dueErr) throw dueErr
+    const wanted = [
+      due(eveGym, EVENING, 0, 'evening, due today'),
+      due(eveGym, EVENING, 1, 'evening, due tomorrow'),
+      due(mornGym, MORNING, 0, 'morning, due today'),
+      due(mornGym, MORNING, -1, 'morning, due yesterday and still pending'),
+    ]
+    const { data: remRows, error: remRowsErr } = await admin
+      .from('check_ins')
+      .insert(wanted.map((w) => ({ tenant_id: w.tenant_id, form_id: w.form_id, client_id: w.client_id, title: w.title, due_on: w.due_on, status: w.status })))
+      .select('id, tenant_id, due_on')
+    if (remRowsErr) throw remRowsErr
+    const idOf = (label) => {
+      const w = wanted.find((x) => x._label === label)
+      return remRows.find((r) => r.tenant_id === w.tenant_id && r.due_on === w.due_on).id
+    }
 
-  const first = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
-  const claimedIds = (first.data ?? []).map((r) => r.check_in_id)
-  ok('reminder sweep claims a check-in due today', claimedIds.includes(dueRow.id))
+    const eveClaim = await admin.rpc('claim_due_check_in_reminders', { _tenant: eveGym })
+    const mornClaim = await admin.rpc('claim_due_check_in_reminders', { _tenant: mornGym })
+    const eveIds = (eveClaim.data ?? []).map((r) => r.check_in_id)
+    const mornIds = (mornClaim.data ?? []).map((r) => r.check_in_id)
+    ok('at 8 PM on the studio\'s clock, a check-in due today is reminded', !eveClaim.error && eveIds.includes(idOf('evening, due today')))
+    ok('…but not one due tomorrow', !eveIds.includes(idOf('evening, due tomorrow')))
+    ok('at 10 AM, one due today is NOT reminded yet — it waits for the evening', !mornClaim.error && !mornIds.includes(idOf('morning, due today')))
+    ok('an evening already past (due yesterday, still pending) is reminded', mornIds.includes(idOf('morning, due yesterday and still pending')))
 
-  const second = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
-  ok(
-    'a second sweep does NOT re-claim it (no double-send)',
-    !(second.data ?? []).map((r) => r.check_in_id).includes(dueRow.id),
-  )
+    const second = await admin.rpc('claim_due_check_in_reminders', { _tenant: eveGym })
+    ok('a second sweep does NOT re-claim it (no double-send)', !(second.data ?? []).map((r) => r.check_in_id).includes(idOf('evening, due today')))
+    const { data: stampedReminder } = await admin.from('check_ins').select('reminded_at').eq('id', idOf('evening, due today')).single()
+    ok('claiming stamps reminded_at', !!stampedReminder.reminded_at)
 
-  const { data: stampedReminder } = await admin
-    .from('check_ins')
-    .select('reminded_at')
-    .eq('id', dueRow.id)
-    .single()
-  ok('claiming stamps reminded_at', !!stampedReminder.reminded_at)
+    // A submitted check-in is finished business — reminding about it would be nagging someone
+    // for work they already did.
+    await admin.from('check_ins').update({ status: 'submitted', reminded_at: null }).eq('id', idOf('evening, due today'))
+    const third = await admin.rpc('claim_due_check_in_reminders', { _tenant: eveGym })
+    ok('a SUBMITTED check-in is never reminded about', !(third.data ?? []).map((r) => r.check_in_id).includes(idOf('evening, due today')))
 
-  // A submitted check-in is finished business — reminding about it would be nagging
-  // someone for work they already did.
-  await admin
-    .from('check_ins')
-    .update({ status: 'submitted', reminded_at: null })
-    .eq('id', dueRow.id)
-  const third = await admin.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
-  ok(
-    'a SUBMITTED check-in is never reminded about',
-    !(third.data ?? []).map((r) => r.check_in_id).includes(dueRow.id),
-  )
-
-  // The RPC writes reminded_at, so it must not be reachable from the browser.
-  const { error: clientClaimErr } = await client.rpc('claim_due_check_in_reminders', {
-    _tenant: tenantId,
-  })
-  ok('client CANNOT run the reminder sweep', !!clientClaimErr)
-  const { error: trainerClaimErr } = await trainer.rpc('claim_due_check_in_reminders', {
-    _tenant: tenantId,
-  })
-  ok('even a trainer CANNOT run it (service-role only)', !!trainerClaimErr)
+    // The RPC writes reminded_at, so it must not be reachable from the browser.
+    const { error: clientClaimErr } = await client.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
+    ok('client CANNOT run the reminder sweep', !!clientClaimErr)
+    const { error: trainerClaimErr } = await trainer.rpc('claim_due_check_in_reminders', { _tenant: tenantId })
+    ok('even a trainer CANNOT run it (service-role only)', !!trainerClaimErr)
+  } finally {
+    await clearReminderFixtures()
+  }
+  const { count: leftover } = await admin.from('check_ins').select('id', { count: 'exact', head: true }).eq('title', 'VERIFY Reminder')
+  ok('the reminder fixtures are gone, old runs\' included', leftover === 0)
 
   // --- progress photos -----------------------------------------------------
   // Paths are <tenant>/<client>/<check-in>/<question>, and the storage policies key off
@@ -749,11 +859,14 @@ async function run() {
   ok('deleting a form KEEPS submitted check-ins', !!survived && survived.form_id === null)
   ok('deleting a form KEEPS their answers', answersLeft === 1)
 
-  // cleanup
+  // cleanup — the check-ins first, by title, for the reason given at the top
   await bucket(admin).remove([myPath, strangerPath])
-  await admin.from('check_in_forms').delete().eq('id', form.id)
+  await clearCheckIns()
+  await admin.from('check_in_forms').delete().like('name', 'VERIFY %')
   await admin.from('profiles').delete().eq('id', stranger.id)
   await admin.from('profiles').delete().eq('id', kid)
+  const { count: leftCheckIns } = await admin.from('check_ins').select('id', { count: 'exact', head: true }).like('title', 'VERIFY %')
+  ok("nothing the suite made is left behind: no VERIFY check-ins on anyone's history", leftCheckIns === 0)
 
   console.log(`\n${pass} passed, ${fail} failed`)
   process.exit(fail === 0 ? 0 : 1)

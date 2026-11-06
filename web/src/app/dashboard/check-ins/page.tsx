@@ -17,6 +17,7 @@ import { FormBuilder } from '@/components/check-ins/form-builder'
 import { ScheduleManager } from '@/components/check-ins/schedule-manager'
 import { CheckInList, formatDay } from '@/components/check-ins/check-in-list'
 import { ProgressView } from '@/components/check-ins/progress-view'
+import { ClearMissed } from '@/components/check-ins/clear-missed'
 
 export default async function CheckInsPage() {
   const ctx = await getSessionContext()
@@ -39,8 +40,9 @@ export default async function CheckInsPage() {
   // holes. That horizon must not leak into the UI: a check-in dated a fortnight out is not
   // something anyone can act on today.
   const today = await tenantToday(supabase, tenantId)
+  // A missed one the trainer cleared (O23) is no longer anyone's to do.
   const actionable = (c: CheckInRow) =>
-    c.status === 'missed' || (c.status === 'pending' && c.dueOn <= today)
+    (c.status === 'missed' && !c.dismissedAt) || (c.status === 'pending' && c.dueOn <= today)
 
   if (!ctx.isCoach) {
     const [checkIns, progress] = await Promise.all([
@@ -109,7 +111,10 @@ export default async function CheckInsPage() {
   )
 
   const needsReply = checkIns.filter((c) => c.status === 'submitted')
-  const compliance = summariseCompliance(checkIns).filter((r) => r.missed > 0)
+  // Overdue counts only the misses he has not cleared; cleared ones stay in Recent, as cleared.
+  const compliance = summariseCompliance(checkIns.filter((c) => !(c.status === 'missed' && c.dismissedAt))).filter(
+    (r) => r.missed > 0,
+  )
 
   return (
     <>
@@ -136,9 +141,12 @@ export default async function CheckInsPage() {
                 <span className="min-w-0 truncate text-sm text-fg">
                   {r.clientName ?? 'Client'}
                 </span>
-                <span className="shrink-0 text-xs tabular-nums text-danger">
-                  {r.missed} missed
-                  <span className="ml-2 text-muted">{r.submitted} done</span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <span className="text-xs tabular-nums text-danger">
+                    {r.missed} missed{' '}
+                    <span className="ml-1 text-muted">{r.submitted} done</span>
+                  </span>
+                  <ClearMissed clientId={r.clientId} clientName={r.clientName ?? 'Client'} />
                 </span>
               </li>
             ))}

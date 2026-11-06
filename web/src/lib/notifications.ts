@@ -12,6 +12,7 @@ import {
 import { sendPushToRecipients } from '@/lib/push'
 import { sessionReminder } from '@/lib/session-reminder'
 import { tenantSender } from '@/lib/tenant-sender'
+import { workoutDoneBody, workoutDoneTitle, type DoneSet } from '@/lib/workout-done'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -926,5 +927,39 @@ export async function notifySessionReminder(params: {
     return { emailed: res.sent }
   } catch {
     return { emailed: false }
+  }
+}
+
+// A client finished a workout (O21). Every active staff member hears it in-app and by push —
+// the same reach as a check-in submission. No email: this is news, not something to act on, and
+// a busy roster would bury his inbox (whether it should become a daily digest is his call).
+// Who, which workout, how long, how many sets; never a weight or the note they typed.
+export async function notifyWorkoutCompleted(params: {
+  tenantId: string
+  clientId: string
+  assignmentId: string
+  title: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [clientName, people, { data: sets }] = await Promise.all([
+      clientDisplayName(admin, params.clientId),
+      staff(admin, params.tenantId),
+      admin.from('logged_sets').select('performed_at, completed').eq('assignment_id', params.assignmentId),
+    ])
+    if (people.length === 0) return
+    await pushInApp(
+      admin,
+      people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'workout_completed',
+        title: workoutDoneTitle(clientName, params.title),
+        body: workoutDoneBody((sets ?? []) as DoneSet[]),
+        link: `/dashboard/workouts/${params.assignmentId}`,
+      })),
+    )
+  } catch {
+    // ignore
   }
 }

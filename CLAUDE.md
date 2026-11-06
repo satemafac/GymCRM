@@ -53,7 +53,7 @@ pnpm verify:purchase    # Stripe fulfilment: renewal credits, idempotent invoice
 pnpm verify:grants      # least-privilege table grants (anon/authenticated)
 pnpm verify:notifications  # in-app notification boundary
 pnpm verify:workouts    # workout templates/assignments + offline-log idempotency
-pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage
+pnpm verify:check-ins   # check-in forms, cadence, answers, thread, progress-photo storage; reminders at 7 PM studio time; clearing misses (staff only, kept as history)
 pnpm verify:profile     # avatars + business bio boundary
 pnpm verify:onboarding  # client intake gating
 pnpm verify:renewal     # renewal radar: nudge is server-authored, ranking order
@@ -94,16 +94,17 @@ pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary,
 pnpm verify:email-sender # per-tenant From/Reply-To: header injection, quoting, one Reply-To mailbox, HTML escaping — pure
 pnpm verify:reminders    # session reminders: the words, studio time under TZ=UTC, nothing private, the cron's locked door — pure
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
+pnpm verify:workout-done # a finished workout tells the trainer once — who, which, how long, never a weight or the note — as the real client
 ```
 
-All suites are expected green (**1419 assertions across 55 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1456 assertions across 56 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
 nothing on this Mac. With them, typecheck, lint, `pnpm build` and the sixteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders). The other thirty-one need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders). The other thirty-two need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -197,7 +198,11 @@ reading the reminder against the policy did. The rule is one SQL claim
 (`claim_due_session_reminders`), marked in the statement that returns it, and `updated_at` stands
 for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
 a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
-suite picks a time zone per claim so the time of day is under test control. **Every email a
+suite picks a time zone per claim so the time of day is under test control. **Check-in reminders
+follow the same rule** (20261106000001): from 7 PM on the due day, on the studio's clock, swept
+hourly — they went out at 3–4 AM until his 2026-11-05 email, because the only run was 08:00 UTC.
+Anything that words a date for a reminder reads the STUDIO's calendar (`dueDayText`,
+`reminderDay`): 7 PM Eastern in winter is already tomorrow in UTC. **Every email a
 studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
 header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
 `...envelope(sender)`, and the two notices to the studio's own staff pass `null`.
@@ -316,7 +321,10 @@ the weekly-series, trainer-booking and family suites turned out to leave 52 rows
 on client@untapped.dev every full run, each having restored the balance. On 2026-10-27 they moved
 onto stamped logins of their own (`series-…`, `tb-…`, `family-…@untapped.dev`) with the same
 closing comparison, and two full runs now leave the database identical. Sign in as the seed client
-only to read; book, cancel and adjust credits on a client the suite made.
+only to read; book, cancel and adjust credits on a client the suite made. Clean up what a row
+cascades from only if it still cascades: `verify:check-ins` deleted its forms and trusted
+"check-ins cascade from the form" long after deleting a form began KEEPING its check-ins, and left
+583 on the seed client before it was noticed.
 
 **Server code behind `import 'server-only'` can still be driven by a suite.** Run it with
 `tsx --conditions=react-server` and the guard resolves to a no-op — `verify:program-sale` calls the

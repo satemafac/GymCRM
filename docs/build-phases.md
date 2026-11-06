@@ -710,12 +710,26 @@ we already have or have begun; the other six are new: O18–O23.
    that session reminders deliberately never send between 9 PM and 8 AM; a 5 AM workout nudge is
    his call to make, but **ask Sunday** whether it should be per client (early risers only).
    Small for (a), medium for (b) and (c).
+   ✅ **(a) built 2026-11-06, not yet deployed** (migration `20261106000001`): a pending check-in
+   is reminded from **7 PM on its due day, on the studio's clock**, and the check-in cron runs
+   hourly (creating check-ins is safe to repeat). Moving to the evening exposed a second bug: the
+   cron worded the due day from the UTC server's calendar, and 7 PM Eastern in winter is midnight
+   UTC, so today's check-in would have said "due yesterday" — now `dueDayText` reads the studio's
+   calendar. The suite's reminder checks used the seed client and left a row per run (28 had piled
+   up); they now run in two studios of their own whose zones put "now" at 8 PM and 10 AM.
 5. **O21 · Tell him when a client finishes a workout.** *Verified:* a finished workout is recorded
    (`workout_assignments.completed_at`) and shows on the client's page, but nothing notifies
    him — there is no notification type for it. **Plan:** `workout_completed` in-app and push,
    from the moment the client marks it done: who, which workout, how long. Never the weights or
    notes (lock screens). **Ask Sunday:** every workout, or a daily digest once the roster grows?
    Small.
+   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000002`, the `workout_completed`
+   type): finishing a workout tells every active staff member once, in-app and by push, linking
+   to the workout — "Sam finished Leg Day · 35 min · 3 sets", never a weight or the client's
+   note. The finish is filtered on `status <> 'completed'`, so a second tap or a retry tells him
+   nothing more and keeps the first note. The action's body is `lib/workout-finish.ts`, driven by
+   `verify:workout-done` (19) as a real client with the trainer reading his own bell. No email;
+   per workout until he answers the digest question.
 6. **O22 · Edit, remove, and send a hidden package to one client.** *Verified:* a package can be
    created and archived/restored (`createPackage`, `setPackageActive`) and nothing else; a client
    can only buy what is visible to everyone. **Plan:** edit the name, description and credits;
@@ -729,6 +743,14 @@ we already have or have begun; the other six are new: O18–O23.
    check-in, and clear-all per client, kept as a status (`dismissed`) rather than a delete so the
    client's history stays true. **Ask Sunday:** should a dismissed one still count against
    compliance? Small.
+   ✅ **Built 2026-11-06, not yet deployed** (migration `20261106000003`): **Clear** on each
+   Overdue row stamps that client's missed check-ins `dismissed_at`; they leave the Overdue tally
+   and the client's to-do, and stay in Recent and the client's history, badged "Cleared". Nothing
+   is deleted. A client cannot clear or un-clear their own — `check_ins_guard_client_update`
+   pins the new column, and `verify:check-ins` goes red without that line. Today a cleared miss
+   stops counting in Overdue, the only place misses are counted; if he wants them still counted,
+   that is one filter. On the way: the suite had left 583 check-ins on the seed client, because
+   deleting a form keeps its check-ins and the suite cleaned up by deleting forms.
 8. **Editing an exercise's category after it is made** — **shipped 2026-10-25 as O16**
    (`af28706`): Library → Edit on the row, Edit on the exercise's own page, and the builder's
    exercise editor. Asked again, so either it is hard to find or his installed app is on an old

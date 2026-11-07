@@ -40,6 +40,7 @@ import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
 import { dueTaskCount } from '@/lib/task-data'
 import { getNutritionRoster } from '@/lib/nutrition-data'
+import { getOpenOffers } from '@/lib/package-offers'
 import { LAPSED_DAYS, logStatus } from '@/lib/nutrition-roster'
 import { hasNutritionAccess } from '@/lib/client-type'
 import { TransitionButton } from '@/components/booking/transition-button'
@@ -192,6 +193,7 @@ async function ClientView({
     allPackages,
     subscriptions,
     creditHistory,
+    offered,
   ] =
     await Promise.all([
       getClientBalance(supabase, tenantId, activeId),
@@ -200,6 +202,8 @@ async function ClientView({
       getPackages(supabase, tenantId),
       getSubscriptions(supabase, tenantId, [activeId]),
       getCreditHistory(supabase, tenantId, activeId),
+      // Packages their trainer sent them (O22), hidden from the shop or not.
+      getOpenOffers(supabase, tenantId, activeId),
     ])
   const packages = allPackages.filter((p) => p.is_active)
   const paymentsEnabled = isStripeConfigured()
@@ -332,13 +336,15 @@ async function ClientView({
         </section>
       )}
 
-      {packages.length > 0 && (
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+      {(packages.length > 0 || offered.length > 0) && (
+        // #buy: where a package their trainer sent them (O22) is waiting — the notice links here.
+        <section id="buy" className="scroll-mt-20 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-medium text-fg">
             {isSelf ? 'Buy sessions' : `Buy sessions for ${activeName}`}
           </h2>
           <BuyPackages
             packages={packages}
+            offered={offered}
             paymentsEnabled={paymentsEnabled}
             clientId={isSelf ? undefined : activeId}
           />

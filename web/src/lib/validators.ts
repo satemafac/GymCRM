@@ -157,6 +157,12 @@ export const packageSchema = z.object({
   grantsProgramming: z.coerce.boolean().optional(),
 })
 
+// Editing a package (O22). Its type stays what it was made as: orders and subscriptions were
+// sold as one or the other.
+export const packageUpdateSchema = packageSchema.omit({ kind: true, currency: true }).extend({
+  id: z.string().uuid(),
+})
+
 export const bookingRequestSchema = z.object({
   tenantId: z.string().uuid(),
   locationId: z.string().uuid().optional().nullable(),

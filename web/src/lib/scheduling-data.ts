@@ -76,7 +76,10 @@ export type PackageRow = {
   price_cents: number
   currency: string
   interval: string | null
+  /** In the shop. False is hidden: not listed, but a trainer can still send it to one client (O22). */
   is_active: boolean
+  credit_validity_days: number | null
+  grants_programming: boolean
 }
 
 export async function getLocations(db: DB, tenantId: string): Promise<LocationRow[]> {
@@ -106,7 +109,7 @@ export async function getAvailabilityRules(db: DB, tenantId: string): Promise<Av
 export async function getPackages(db: DB, tenantId: string): Promise<PackageRow[]> {
   const { data } = await db
     .from('packages')
-    .select('id, name, description, kind, session_count, price_cents, currency, interval, is_active')
+    .select('id, name, description, kind, session_count, price_cents, currency, interval, is_active, credit_validity_days, grants_programming')
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: true })
   return (data ?? []) as PackageRow[]

@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getOrigin } from '@/lib/origin'
 import { signFeedToken } from '@/lib/ical'
 import { supportedTimezones } from '@/lib/timezones'
-import { getLocations, getAvailabilityRules, getPackages } from '@/lib/scheduling-data'
+import { getLocations, getAvailabilityRules, getPackages, getClients } from '@/lib/scheduling-data'
+import { getPackagesInUse, getWaitingOffers } from '@/lib/package-offers'
 import { LocationManager } from '@/components/scheduling/location-manager'
 import { AvailabilityCalendar } from '@/components/scheduling/availability-calendar'
 import { PackageManager } from '@/components/scheduling/package-manager'
@@ -20,11 +21,14 @@ export default async function SchedulingPage() {
 
   const supabase = await createClient()
   const t = ctx.active.tenant_id
-  const [locations, rules, packages, origin] = await Promise.all([
+  const [locations, rules, packages, origin, inUse, offers, clients] = await Promise.all([
     getLocations(supabase, t),
     getAvailabilityRules(supabase, t),
     getPackages(supabase, t),
     getOrigin(),
+    getPackagesInUse(supabase, t),
+    getWaitingOffers(supabase, t),
+    getClients(supabase, t),
   ])
   // Deleting a location cascades to its availability windows, so the Remove control
   // needs the real count to warn with.
@@ -72,9 +76,15 @@ export default async function SchedulingPage() {
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Packages</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
-          Session packs and subscriptions clients can buy. Credits are added on purchase.
+          Session packs and subscriptions clients can buy. Credits are added on purchase. Hide one
+          from the shop to sell it to a single client: send it to them.
         </p>
-        <PackageManager packages={packages} />
+        <PackageManager
+          packages={packages}
+          inUse={[...inUse]}
+          offers={offers}
+          clients={clients.map((c) => ({ id: c.client_id, name: c.name ?? c.email ?? 'Client' }))}
+        />
       </section>
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">

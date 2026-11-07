@@ -691,6 +691,19 @@ we already have or have begun; the other six are new: O18–O23.
    logged — sorted with whoever needs a nudge first, each row opening that client's section. Read
    only, as the log is the client's own. A nav entry with a group and a `phone` flag (the phone
    bar is full at six, so it lives in the sidebar and on Today). Medium.
+   🔨 **Built 2026-11-07, not yet deployed** (branch `claude/o18-trainer-nutrition`; migration
+   `20261107000001`). `/dashboard/nutrition` shows the trainer every client who tracks: a status
+   ("Logged today", "Last logged yesterday", "Not logged in 5 days", "Never logged"), today
+   against his targets when they have logged, the week as seven bars with days logged and days
+   on target, and a "No targets" flag. The order: stopped logging for 3+ days (longest first),
+   then never started, then fewest days logged this week. Each row opens that client's Nutrition
+   section, where his targets are set. Nutrition sits in the sidebar's Main group; on a phone,
+   Today carries a card for it that turns loud when someone has stopped logging (not for those
+   who never started). In-person clients are left out and counted in a footnote. The days are
+   added up in SQL (`nutrition_roster`, staff-only, SECURITY INVOKER): read as rows, a busy
+   week of everyone's log passes PostgREST's 1000-row cap and is cut short without an error.
+   Looking for the same pattern elsewhere found the business report reading six months of
+   bookings as rows — flagged as its own task.
 3. **O19 · A calendar of booked sessions, not just availability.** *Verified:* the only calendar
    is the client's slot picker (`month-calendar.tsx`); the trainer's Scheduling screen shows
    availability, and his sessions are a list — Today has the next two weeks, each client's page
@@ -699,7 +712,7 @@ we already have or have begun; the other six are new: O18–O23.
    series are ordinary bookings, so nothing special. A tap opens the session; an empty slot
    offers "Book a client in" at that time. Studio time throughout. Medium; the biggest of the
    eight.
-   🔨 **Built 2026-11-06, not yet deployed** (branch `claude/o19-calendar`; no migration). Schedule
+   ✅ **Shipped 2026-11-07** (`cac5349`, PR #9; no migration). Schedule
    now opens on the week (`/dashboard/schedule`); setup — locations, availability, packages — is
    one tap away at `/dashboard/scheduling`, under the same nav entry. Desktop: a Monday-to-Sunday
    grid of sessions (confirmed, requested, done, no-show) and time off, with overlaps side by side
@@ -801,7 +814,7 @@ that everything is very straightforward." Two asks came with it.
 
 **The order from here (2026-11-05):** the small fixes first — ✅ O20a (check-in reminders out of
 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins), all shipped 2026-11-06 → O19
-the calendar (built 2026-11-06, awaiting deploy) → O18 the trainer's nutrition tab → O22 packages → O20b/c reminder times and workout
+the calendar (shipped 2026-11-07) → O18 the trainer's nutrition tab (built 2026-11-07, awaiting deploy) → O22 packages → O20b/c reminder times and workout
 reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
 YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
 → O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition

@@ -14,6 +14,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
 import { amountLabel, caloriesOf, forGrams, remaining, suggestTargets, sumEntries, weekSummary, yearsBetween } from '../src/lib/nutrition'
+import { fillWeek, LAPSED_DAYS, logStatus, sortRoster, statusText } from '../src/lib/nutrition-roster'
 
 config({ path: '.env.local' })
 
@@ -71,6 +72,46 @@ const medium = forGrams(banana, 118)
 ok('a portion is worked out from the per-100 g numbers', medium.calories === 105 && medium.protein === 1.3 && medium.carbs === 27 && medium.fat === 0.4)
 ok('one portion reads as itself, more as "n ×", grams as grams', amountLabel(1, { label: '1 medium' }, 118) === '1 medium' && amountLabel(1.5, { label: '1 cup' }, 360) === '1.5 × 1 cup' && amountLabel(1, null, 150) === '150 g')
 
+// ---- the trainer's roster (O18) --------------------------------------------------------------
+const rToday = '2026-11-07'
+const st = (last: string | null) => statusText(logStatus(last, rToday))
+ok('logged today reads as logged today', logStatus(rToday, rToday).kind === 'logging' && st(rToday) === 'Logged today')
+ok('two days without is still logging — the day is not over', logStatus('2026-11-05', rToday).kind === 'logging' && st('2026-11-05') === 'Last logged 2 days ago')
+ok(`${LAPSED_DAYS} days without is slipping, and says how long`, logStatus('2026-11-04', rToday).kind === 'lapsed' && st('2026-11-04') === 'Not logged in 3 days')
+ok('never is never', st(null) === 'Never logged')
+const filled = fillWeek(
+  [
+    { day: '2026-11-07', calories: 570, protein: 45.25, carbs: 48.1, fat: 16.3, entries: 2 },
+    { day: '2026-11-03', calories: 300, protein: 20, carbs: 10, fat: 5, entries: 1 },
+    { day: '2026-10-30', calories: 999, protein: 99, carbs: 99, fat: 99, entries: 9 },
+  ],
+  rToday,
+)
+ok(
+  'a roster week is the seven days ending today, oldest first, gaps filled, nothing older',
+  filled.length === 7 && filled[0].day === '2026-11-01' && filled[6].day === rToday && filled.filter((d) => d.entries > 0).length === 2,
+)
+ok('its days carry their totals, macros to one decimal', filled[6].totals.calories === 570 && filled[6].totals.protein === 45.3 && filled[6].entries === 2)
+// Built so every wrong rule gives a different order: by name, shortest gap first, never before
+// slipping, or most days logged first.
+const loggedDays = (n: number) => fillWeek(Array.from({ length: n }, (_, i) => ({ day: `2026-11-0${7 - i}`, calories: 100, protein: 10, carbs: 10, fat: 1, entries: 1 })), rToday)
+const person = (name: string, last: string | null, days: number) => ({ clientId: name, name, goal: null, lastLoggedOn: last, week: loggedDays(days) })
+const order = sortRoster(
+  [
+    person('Ana', '2026-11-03', 0),
+    person('Ben', '2026-10-29', 0),
+    person('Cal', null, 0),
+    person('Dee', rToday, 6),
+    person('Eve', '2026-11-06', 2),
+    person('Fay', rToday, 2),
+  ],
+  rToday,
+).map((p) => p.name)
+ok(
+  'whoever needs a nudge first: stopped longest, stopped, never started, then fewest days logged (names break ties)',
+  order.join() === 'Ben,Ana,Cal,Eve,Fay,Dee',
+)
+
 // ---- the boundaries, as the real roles ------------------------------------------------------
 async function run() {
   const trainer = mk()
@@ -87,6 +128,8 @@ async function run() {
   const tag = `NT ${stamp}`
   let otherId: string | null = null
   let outsiderId: string | null = null
+  let quietId: string | null = null
+  let rivalId: string | null = null
 
   const entry = (who: string, extra: Record<string, unknown> = {}) => ({
     tenant_id: tenantId,
@@ -192,6 +235,49 @@ async function run() {
       .single()
     ok('a food logged from search keeps which food it was', !fromCatalogue.error && fromCatalogue.data?.source === 'usda' && !!fromCatalogue.data?.food_id)
 
+    // ---- the trainer's roster (O18, 20261107000001) ---------------------------------------------
+    // Added up in SQL: a week of rows for the whole workspace would pass PostgREST's 1000-row cap.
+    const back = (n: number) => fillWeek([], today)[6 - n]?.day ?? ''
+    const tenAgo = '2026-10-07'
+    // Yesterday holds only these two; today already has the entry logged for them above.
+    for (const [eaten_on, calories, protein_g] of [
+      [back(1), 150, 15],
+      [back(1), 420, 30.5],
+      [back(3), 300, 20],
+      [tenAgo, 999, 99],
+    ] as const) {
+      await admin.from('food_logs').insert(entry(otherId!, { eaten_on, calories, protein_g }))
+    }
+    const { data: quiet } = await admin.from('profiles').insert({ email: `nt-quiet-${stamp}@untapped.dev`, full_name: 'NT Quiet' }).select('id').single()
+    quietId = quiet!.id as string
+    await admin.from('tenant_members').insert({ tenant_id: tenantId, user_id: quietId, role: 'client', status: 'active' })
+    await admin.from('food_logs').insert(entry(quietId, { eaten_on: tenAgo }))
+
+    type RosterRpcRow = { client_id: string; last_logged_on: string; days: { day: string; calories: number; protein: number; entries: number }[] }
+    const roster = await trainer.rpc('nutrition_roster', { _tenant: tenantId, _today: today })
+    const rows = (roster.data ?? []) as RosterRpcRow[]
+    const them = rows.find((r) => r.client_id === otherId)
+    ok('the trainer gets one row per client who has logged', !roster.error && !!them && rows.filter((r) => r.client_id === otherId).length === 1)
+    ok('with their last day', them?.last_logged_on === today)
+    ok('and only the last seven days, oldest first', them?.days.map((d) => d.day).join() === `${back(3)},${back(1)},${today}`)
+    const theirYesterday = them?.days.find((d) => d.day === back(1))
+    ok(
+      'two things eaten in a day are one day of 570 calories and 45.5 g protein',
+      Number(theirYesterday?.calories) === 570 && Number(theirYesterday?.protein) === 45.5 && theirYesterday?.entries === 2,
+    )
+    const q = rows.find((r) => r.client_id === quietId)
+    ok('a client who stopped still has their last day, from before the week', q?.last_logged_on === tenAgo && q.days.length === 0)
+    const own = await client.rpc('nutrition_roster', { _tenant: tenantId, _today: today })
+    ok('a client gets nothing back — not even their own row (they have logged today)', !own.error && (own.data ?? []).length === 0)
+    const nobody = await mk().rpc('nutrition_roster', { _tenant: tenantId, _today: today })
+    ok('nobody signed out can call it', !!nobody.error)
+    const { data: rival } = await admin.from('tenants').insert({ name: `NT Rival ${stamp}`, slug: `nt-rival-${stamp}` }).select('id').single()
+    rivalId = rival!.id as string
+    await admin.from('tenant_members').insert({ tenant_id: rivalId, user_id: otherId, role: 'client', status: 'active' })
+    await admin.from('food_logs').insert(entry(otherId!, { tenant_id: rivalId }))
+    const across = await trainer.rpc('nutrition_roster', { _tenant: rivalId, _today: today })
+    ok('and a trainer reads no workspace but their own', !across.error && (across.data ?? []).length === 0)
+
     // ---- removing ----------------------------------------------------------------------------
     const gone = await client.from('food_logs').delete().eq('id', logged.data?.id ?? '').select('id')
     ok('the client removes their own entry', (gone.data ?? []).length === 1)
@@ -206,7 +292,15 @@ async function run() {
     } else {
       await admin.from('nutrition_goals').delete().eq('tenant_id', tenantId).eq('client_id', clientId)
     }
-    const ids = [otherId, outsiderId].filter(Boolean) as string[]
+    // The rival workspace by its stamp, not its id — a run that crashed before keeping the id
+    // still left one behind.
+    const { data: rivals } = await admin.from('tenants').select('id').like('slug', 'nt-rival-%')
+    for (const r of [...(rivals ?? []), ...(rivalId ? [{ id: rivalId }] : [])]) {
+      await admin.from('food_logs').delete().eq('tenant_id', r.id)
+      await admin.from('tenant_members').delete().eq('tenant_id', r.id)
+      await admin.from('tenants').delete().eq('id', r.id)
+    }
+    const ids = [otherId, outsiderId, quietId].filter(Boolean) as string[]
     const { data: strays } = await admin.from('profiles').select('id').like('email', 'nt-%@untapped.dev')
     for (const id of [...ids, ...(strays ?? []).map((r) => r.id as string)]) {
       await admin.from('food_logs').delete().eq('client_id', id)

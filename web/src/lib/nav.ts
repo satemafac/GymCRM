@@ -81,6 +81,8 @@ export function trainerNav({
     // they keep Workouts lit — you are still inside programming.
     { key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', group: 'manage', phone: true, owns: ['/dashboard/library', '/dashboard/programs'] },
     { key: 'checkins', href: '/dashboard/check-ins', label: 'Check-ins', group: 'main', phone: true },
+    // Every client's logging at once (O18). On a phone it is a card on Today — the bar is full.
+    { key: 'nutrition', href: '/dashboard/nutrition', label: 'Nutrition', group: 'main', phone: false },
     // His to-do list (O12). On a phone it is reached from Today, which carries the same count.
     { key: 'tasks', href: '/dashboard/tasks', label: 'Tasks', group: 'main', phone: false, badge: tasks, badgeNoun: 'due' },
     // Not on the phone bar, which is full: there it is the header's message icon, with the same

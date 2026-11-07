@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { Select } from '@/components/ui/form'
 
 // The studio's own zones first — this is a Maryland/NoVA business, so Eastern should be
 // one tap away rather than buried in 400 IANA names (Jakob's Law: match the shape of the
@@ -52,7 +53,7 @@ export function TimezoneSelect({
   }, [zones])
 
   return (
-    <select id={id} name={name} defaultValue={defaultValue} className={className} required>
+    <Select id={id} name={name} defaultValue={defaultValue} className={className} required>
       <optgroup label="Common">
         {COMMON.map((z) => (
           <option key={z} value={z}>
@@ -69,6 +70,6 @@ export function TimezoneSelect({
           ))}
         </optgroup>
       ))}
-    </select>
+    </Select>
   )
 }

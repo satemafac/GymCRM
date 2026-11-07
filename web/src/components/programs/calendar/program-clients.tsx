@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { assignProgram, endClientProgram, type ActionState } from '@/app/actions/program-calendar'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useConfirmSubmit } from '@/lib/use-confirm-submit'
@@ -53,7 +53,7 @@ export function AssignProgram({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="assign-program-client">Client</Label>
-          <select
+          <Select
             id="assign-program-client"
             name="clientId"
             className={selectClass}
@@ -66,7 +66,7 @@ export function AssignProgram({
               </option>
             ))}
             {assignable.length === 0 && <option value="">No one to assign to</option>}
-          </select>
+          </Select>
         </div>
         <div>
           <Label htmlFor="assign-program-start">Starts on</Label>

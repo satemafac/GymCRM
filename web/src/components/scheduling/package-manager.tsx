@@ -288,10 +288,10 @@ function CreatePackageForm() {
       {kind === 'subscription' && (
         <div>
           <Label htmlFor="pkg-interval">Billing interval</Label>
-          <select id="pkg-interval" name="interval" defaultValue="month" className={selectClass}>
+          <Select id="pkg-interval" name="interval" defaultValue="month" className={selectClass}>
             <option value="month">Monthly</option>
             <option value="week">Weekly</option>
-          </select>
+          </Select>
         </div>
       )}
       <div>

@@ -96,9 +96,10 @@ pnpm verify:reminders    # session reminders: the words, studio time under TZ=UT
 pnpm verify:reminders:db # session reminders: who is reminded when (the SQL claim), once, service role only
 pnpm verify:workout-done # a finished workout tells the trainer once — who, which, how long, never a weight or the note — as the real client
 pnpm verify:calendar     # the trainer's week: each session in its own day and minute on the studio clock, under TZ=UTC, the clock-change week, lanes, booking a slot — pure
+pnpm verify:report       # the Business report through the real getReport: 1,100 sessions in a month (past the row cap), the studio's month edges, paid only, unmarked apart, staff only
 ```
 
-All suites are expected green (**1498 assertions across 57 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1518 assertions across 58 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -286,9 +287,13 @@ is simply not there, with no error and no flag. One client's rows never get near
 workspace's rows do: the trainer's Nutrition tab (O18) would have read a week of everyone's food
 log, which passes 1000 at about thirty clients logging five things a day, and shown the clients
 it lost as not logging. So it adds the days up in SQL (`nutrition_roster`, 20261107000001,
-SECURITY INVOKER so RLS still decides) and reads one row per client. Anything that reads a
-whole workspace's rows from a table that grows — logs, bookings, sets — aggregates in the
-database or pages; it never counts what came back.
+SECURITY INVOKER so RLS still decides) and reads one row per client. Looking for the pattern
+found the Business report already doing it: six months of every booking (and every future week
+of every series), counted in the app, so a busy studio's "sessions delivered" came out short.
+It is now one jsonb value from `business_report` (20261107000002), and `verify:report` puts
+1,100 sessions in one month and goes red on the old row read. Anything that reads a whole
+workspace's rows from a table that grows — logs, bookings, sets — aggregates in the database
+or pages; it never counts what came back.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed

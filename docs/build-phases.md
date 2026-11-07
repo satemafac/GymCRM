@@ -702,8 +702,12 @@ we already have or have begun; the other six are new: O18–O23.
    who never started). In-person clients are left out and counted in a footnote. The days are
    added up in SQL (`nutrition_roster`, staff-only, SECURITY INVOKER): read as rows, a busy
    week of everyone's log passes PostgREST's 1000-row cap and is cut short without an error.
-   Looking for the same pattern elsewhere found the business report reading six months of
-   bookings as rows — flagged as its own task.
+   Looking for the same pattern elsewhere found the Business report reading six months of
+   bookings (and every future week of every series) as rows and counting them in the app. Fixed
+   alongside, on a branch stacked on this one: `business_report` (20261107000002) counts months
+   in SQL on the studio's calendar. It also fixes the report thinking next month had begun from
+   8 PM Eastern on a month's last evening. A report that cannot load now says so in its own card
+   instead of taking down the Business page, which holds his settings too. `verify:report`.
 3. **O19 · A calendar of booked sessions, not just availability.** *Verified:* the only calendar
    is the client's slot picker (`month-calendar.tsx`); the trainer's Scheduling screen shows
    availability, and his sessions are a list — Today has the next two weeks, each client's page

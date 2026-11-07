@@ -100,7 +100,7 @@ pnpm verify:report       # the Business report through the real getReport: 1,100
 pnpm verify:packages     # packages: edit, remove only what nobody bought (and a workspace still deletes), send to one client, hidden ones bought only through an offer, the notice, withdraw
 ```
 
-All suites are expected green (**1555 assertions across 59 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1556 assertions across 59 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -351,7 +351,11 @@ is as they found them. **A balance put back is not a ledger put back:** with tha
 the weekly-series, trainer-booking and family suites turned out to leave 52 rows of credit history
 on client@untapped.dev every full run, each having restored the balance. On 2026-10-27 they moved
 onto stamped logins of their own (`series-…`, `tb-…`, `family-…@untapped.dev`) with the same
-closing comparison, and two full runs now leave the database identical. Sign in as the seed client
+closing comparison, and two full runs now leave the database identical. `verify:notifications` was the last of these (2026-11-07): signed in as the seed client, it called
+`mark_notifications_read()` and `clear_notifications()`, which act on everything the caller can
+see, so every full run marked client@untapped.dev's bell read and then emptied it — found when
+the notice of a package offer, sent during a manual walk, was gone by the time the client looked.
+An RPC that takes "everything I can see" is only safe to call as a login the suite made. Sign in as the seed client
 only to read; book, cancel and adjust credits on a client the suite made. Clean up what a row
 cascades from only if it still cascades: `verify:check-ins` deleted its forms and trusted
 "check-ins cascade from the form" long after deleting a form began KEEPING its check-ins, and left

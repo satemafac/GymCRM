@@ -87,7 +87,7 @@ pnpm verify:program-calendar # programs as weeks × days: copies at both steps, 
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and neither an action nor a form (on a Pacific-time phone too) reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
-pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking
+pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking; the trainer's tab (summed in SQL, staff-only, who needs a nudge first)
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary, carried maps equal his reviewed ones, sheet in step — pure
@@ -98,7 +98,7 @@ pnpm verify:workout-done # a finished workout tells the trainer once — who, wh
 pnpm verify:calendar     # the trainer's week: each session in its own day and minute on the studio clock, under TZ=UTC, the clock-change week, lanes, booking a slot — pure
 ```
 
-All suites are expected green (**1479 assertions across 57 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1498 assertions across 57 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -279,6 +279,16 @@ with `Date` and sent it as UTC, while its start was read at the studio, so a pho
 time asking for 6 to 7 PM asked for 6 to 10. A form works an end time out on the clock face with
 `addWallClockMinutes`. The suite fails on `new Date()` in any component with a `datetime-local`
 field, and runs that half in a child process set to Pacific time.
+
+**A read returns at most 1000 rows, and says nothing when it stops.** `max_rows = 1000`
+(`supabase/config.toml`, and Supabase's hosted default) caps every PostgREST response; the rest
+is simply not there, with no error and no flag. One client's rows never get near it. A
+workspace's rows do: the trainer's Nutrition tab (O18) would have read a week of everyone's food
+log, which passes 1000 at about thirty clients logging five things a day, and shown the clients
+it lost as not logging. So it adds the days up in SQL (`nutrition_roster`, 20261107000001,
+SECURITY INVOKER so RLS still decides) and reads one row per client. Anything that reads a
+whole workspace's rows from a table that grows — logs, bookings, sets — aggregates in the
+database or pages; it never counts what came back.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed

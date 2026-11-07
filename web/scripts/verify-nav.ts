@@ -43,8 +43,8 @@ ok('and an in-person client does not — for now it follows Workouts', !inPerson
 const groups = sidebarGroups(trainer)
 ok('the trainer sidebar is grouped Main, then Manage', groups.map((g) => g.label).join(',') === 'Main,Manage')
 ok(
-  'Main is the day-to-day: today, clients, check-ins, tasks, messages, activity',
-  keys(groups[0].items) === 'today,clients,checkins,tasks,messages,alerts',
+  'Main is the day-to-day: today, clients, check-ins, nutrition, tasks, messages, activity',
+  keys(groups[0].items) === 'today,clients,checkins,nutrition,tasks,messages,alerts',
 )
 ok('Manage is what he sets up: workouts, schedule, business', keys(groups[1].items) === 'workouts,schedule,business')
 ok(
@@ -66,6 +66,12 @@ ok('it carries the count of tasks due', tasks?.badge === 4)
 ok('and announces it as due, not unread', tasks?.badgeNoun === 'due' && messages?.badgeNoun === undefined)
 ok('a client has no Tasks — a to-do list that names clients is staff-only', !client.some((i) => i.key === 'tasks'))
 
+// ---- Nutrition for the trainer (O18) ------------------------------------------
+const nutrition = trainer.find((i) => i.key === 'nutrition')
+ok('the trainer has a Nutrition destination, in the main group', nutrition?.group === 'main')
+ok('off the full phone bar — Today carries a card for it', nutrition?.phone === false)
+ok('at the same link as the client’s, which shows each their own side', nutrition?.href === '/dashboard/nutrition' && client.find((i) => i.key === 'nutrition')?.href === nutrition?.href)
+
 // ---- integrity ---------------------------------------------------------------
 for (const [who, items] of [
   ['trainer', trainer],
@@ -86,6 +92,7 @@ ok('the exercise library keeps Workouts lit — it hangs off it', lit('/dashboar
 ok('so does a program, built from workouts (O4)', lit('/dashboard/programs/3f2b') === 'workouts')
 ok('a conversation keeps Messages lit', lit('/dashboard/messages/3f2b') === 'messages')
 ok('business settings light Business', lit('/dashboard/business') === 'business')
+ok('the nutrition roster lights Nutrition', lit('/dashboard/nutrition') === 'nutrition')
 ok('a page that is no destination lights nothing', lit('/dashboard/profile') === undefined)
 ok('a look-alike path is not a match', lit('/dashboard/clientsx') === undefined)
 

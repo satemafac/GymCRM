@@ -39,6 +39,9 @@ import { formatProgramDate } from '@/lib/program-calendar'
 import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
 import { dueTaskCount } from '@/lib/task-data'
+import { getNutritionRoster } from '@/lib/nutrition-data'
+import { LAPSED_DAYS, logStatus } from '@/lib/nutrition-roster'
+import { hasNutritionAccess } from '@/lib/client-type'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -421,7 +424,7 @@ async function TrainerView({
   // Today is the next two weeks of the diary. With weekly sessions (O5) "every confirmed session
   // from now on" is a year of rows per client; the rest are on each client's page.
   const windowEndIso = new Date(Date.parse(nowIso) + 14 * 86_400_000).toISOString()
-  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks] =
+  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks, nutrition] =
     await Promise.all([
       getPendingRequests(supabase, tenantId),
       getUpcomingConfirmed(supabase, tenantId, { beforeIso: windowEndIso }),
@@ -432,7 +435,17 @@ async function TrainerView({
       getPendingFormVideos(supabase, tenantId),
       staffUnreadCount(supabase, tenantId),
       dueTaskCount(supabase, tenantId),
+      // Who has stopped logging food (O18). The triage screen must never fail on it, so a
+      // failure only costs the card its count.
+      tenantToday(supabase, tenantId)
+        .then(async (today) => ({ today, logs: await getNutritionRoster(supabase, tenantId, today) }))
+        .catch(() => null),
     ])
+  const tracking = clients.filter((c) => hasNutritionAccess(c.clientType))
+  const foodLapsed = nutrition
+    ? tracking.filter((c) => logStatus(nutrition.logs.get(c.client_id)?.lastLoggedOn ?? null, nutrition.today).kind === 'lapsed')
+        .length
+    : 0
 
   return (
     <>
@@ -518,6 +531,32 @@ async function TrainerView({
         </span>
         <span className="shrink-0 text-xs text-accent">Open →</span>
       </Link>
+
+      {/* The trainer's Nutrition tab (O18). Like Tasks, this card is the way in on a phone, so it
+          is here whenever anyone tracks — loud only when someone has stopped logging, not for
+          those who never started. */}
+      {tracking.length > 0 && (
+        <Link
+          href="/dashboard/nutrition"
+          className={
+            foodLapsed > 0
+              ? 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-brand/30 bg-card px-4 py-3 text-sm transition-colors hover:border-brand/60 sm:px-6'
+              : 'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm transition-colors hover:border-border-strong sm:px-6'
+          }
+        >
+          <span className="text-fg">
+            {foodLapsed > 0 ? (
+              <>
+                <span className="font-medium tabular-nums text-brand">{foodLapsed}</span>
+                {` ${foodLapsed === 1 ? 'client hasn’t' : 'clients haven’t'} logged food in ${LAPSED_DAYS}+ days`}
+              </>
+            ) : (
+              'Nutrition'
+            )}
+          </span>
+          <span className="shrink-0 text-xs text-accent">Open →</span>
+        </Link>
+      )}
 
       {formVideos.length > 0 && (
         <Link

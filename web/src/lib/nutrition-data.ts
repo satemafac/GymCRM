@@ -3,6 +3,7 @@
 import type { createClient } from '@/lib/supabase/server'
 import { addDays } from '@/lib/program-calendar'
 import { sumEntries, type DayTotals, type Totals } from '@/lib/nutrition'
+import { fillWeek, type RosterDayRow } from '@/lib/nutrition-roster'
 
 type Db = Awaited<ReturnType<typeof createClient>>
 
@@ -138,6 +139,34 @@ export async function getRecentFoods(db: Db, tenantId: string, clientId: string,
     if (out.length >= limit) break
   }
   return out
+}
+
+/**
+ * Every client's logging at once, for the trainer's Nutrition tab (O18): the last day each logged
+ * anything and their seven days ending `today`, keyed by client. Added up in SQL
+ * (`nutrition_roster`, 20261107000001) — read as rows, a busy week would pass PostgREST's
+ * 1000-row cap and be cut short without a word. A client who has never logged is absent.
+ */
+export async function getNutritionRoster(
+  db: Db,
+  tenantId: string,
+  today: string,
+): Promise<Map<string, { lastLoggedOn: string; week: DayTotals[] }>> {
+  const { data, error } = await db.rpc('nutrition_roster', { _tenant: tenantId, _today: today })
+  if (error) throw new Error(`nutrition_roster: ${error.message}`)
+  const rows = (data ?? []) as { client_id: string; last_logged_on: string; days: RosterDayRow[] | null }[]
+  return new Map(rows.map((r) => [r.client_id, { lastLoggedOn: r.last_logged_on, week: fillWeek(r.days ?? [], today) }]))
+}
+
+/** Every client's targets, keyed by client — the roster's other half. */
+export async function getNutritionGoals(db: Db, tenantId: string): Promise<Map<string, Totals>> {
+  const { data } = await db.from('nutrition_goals').select('client_id, protein_g, carbs_g, fat_g, calories').eq('tenant_id', tenantId)
+  return new Map(
+    (data ?? []).map((g) => [
+      g.client_id as string,
+      { calories: num(g.calories), protein: num(g.protein_g), carbs: num(g.carbs_g), fat: num(g.fat_g) },
+    ]),
+  )
 }
 
 /** The last day anything was logged, for "last logged 5 days ago" on the trainer's side. */

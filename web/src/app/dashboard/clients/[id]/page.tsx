@@ -182,8 +182,9 @@ export default async function ClientProgressPage({
         </div>
       </section>
 
-      {/* Nutrition (O7): his targets for them, and what they have logged against them. */}
-      <section className="mt-8">
+      {/* Nutrition (O7): his targets for them, and what they have logged against them. The
+          trainer's Nutrition tab (O18) links each client straight here. */}
+      <section id="nutrition" className="mt-8 scroll-mt-20">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Nutrition</h2>
         {hasNutritionAccess(profile.clientType) ? (
           <div className="space-y-4">

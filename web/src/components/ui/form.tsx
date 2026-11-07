@@ -32,27 +32,45 @@ export const selectClass =
   'w-full min-h-11 cursor-pointer rounded-lg border border-border bg-elevated px-3 py-2 text-base text-fg outline-none transition-colors focus:border-brand focus:ring-1 focus:ring-brand'
 
 /**
- * A controlled <select> that keeps its choice through React's form reset. Use it for every
- * select that has a `value` (verify:form-reset fails on a bare one).
+ * A <select> that keeps its choice through React's form reset. Every select in the app is this
+ * one — controlled (`value`) or not (`defaultValue`); verify:form-reset fails on a bare one.
  *
- * React 19 resets a <form action> once its action has run, refused or not, by calling the
- * form's own reset() at the end of the commit — after it has written every field. A controlled
- * input or textarea comes through, because React keeps its default in step with its value; a
- * select's default it never touches, so it falls back to its first option while state still
- * holds the choice, and the next submit posts what it shows. On 2026-10-25 a refused rename
- * left an exercise's category reading "Upper Body", one Save away from re-filing it there.
- * Keeping each option's default in step means the reset lands on the current choice.
+ * React 19 resets a <form action> once its action has run, saved or refused, by calling the
+ * form's own reset() at the end of the commit. reset() puts a select back on whichever option is
+ * marked as its default — and React sets that mark once, from the server's HTML, and never moves
+ * it. Inputs, textareas and checkboxes do not have the problem: React updates their defaults
+ * when new ones arrive. Two ways it bit:
+ *   - controlled: a refused rename on 2026-10-25 left an exercise's category reading "Upper
+ *     Body" while state still held the real choice, one Save from re-filing it there;
+ *   - uncontrolled: on 2026-11-07 a client's "Trains" dropdown, changed to Hybrid and saved,
+ *     jumped back to In-person — saved in the database, wrong on screen until a reload, and a
+ *     second Save would have put the old value back.
+ * So the mark follows the choice: after every render when controlled, and on every change when
+ * not. The reset then lands where the person left it, which is also what was just saved.
  */
-export function Select({
-  value,
-  ...props
-}: Omit<React.ComponentProps<'select'>, 'value' | 'defaultValue'> & { value: string | number }) {
+type SelectProps = Omit<React.ComponentProps<'select'>, 'value' | 'defaultValue'> &
+  ({ value: string | number; defaultValue?: never } | { value?: never; defaultValue?: string | number })
+
+export function Select({ value, defaultValue, onChange, ...props }: SelectProps) {
   const ref = useRef<HTMLSelectElement>(null)
-  // After every render, not just a new value: the options can change under the same value.
+  // Controlled: after every render, not just a new value — the options can change under it.
   useLayoutEffect(() => {
+    if (value === undefined) return
     for (const option of ref.current?.options ?? []) option.defaultSelected = option.value === String(value)
   })
-  return <select {...props} ref={ref} value={value} />
+  return (
+    <select
+      {...props}
+      ref={ref}
+      {...(value !== undefined ? { value } : { defaultValue })}
+      onChange={(e) => {
+        // Uncontrolled: a change renders nothing, so mark the chosen option here. Setting the
+        // mark does not move the current selection; it only says where a reset should land.
+        if (value === undefined) for (const option of e.currentTarget.options) option.defaultSelected = option.selected
+        onChange?.(e)
+      }}
+    />
+  )
 }
 
 export function FieldError({ message }: { message?: string }) {

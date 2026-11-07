@@ -9,8 +9,14 @@
 // refused rename left an exercise one Save from being re-filed under "Upper Body", and a
 // refused weekly booking came back with "Repeat weekly" unticked over the weekly fields.
 //
-// The rules: a controlled select is `Select` (components/ui/form), which keeps its options'
-// defaults in step; a form with a controlled checkbox or radio cancels the reset.
+// The same reset puts an UNCONTROLLED select back on the option the server's HTML marked as
+// its default, which React never moves: on 2026-11-07 a client's "Trains" dropdown, changed to
+// Hybrid and saved, jumped back to In-person until a reload. Inputs, textareas and checkboxes
+// follow new defaults from the server; a select alone does not.
+//
+// The rules: EVERY select is `Select` (components/ui/form), controlled or not — it keeps each
+// option's default on the current choice; a form with a controlled checkbox or radio cancels
+// the reset.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -40,6 +46,8 @@ function openingTags(source: string, tag: string): { text: string; line: number 
   return found
 }
 const controlled = (tagText: string) => /\svalue=\{/.test(tagText)
+/** The source without its comments, so "<select>" written in a comment is not a select. */
+const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/^\s*\/\/.*$/gm, '')
 const checkedBy = (tagText: string) => /\schecked=\{/.test(tagText)
 
 // ---- the scanner itself (a check that matches nothing passes everything) -----------------
@@ -54,14 +62,16 @@ const sample = `
   >
   <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />
   <input type="checkbox" name="ok" defaultChecked />
+  {/* a comment that mentions a <select> is not one */}
 `
-const sampleSelects = openingTags(sample, 'select')
+const sampleSelects = openingTags(code(sample), 'select')
 ok('the scanner finds both lower-case selects and skips the Select', sampleSelects.length === 3)
 ok(
   'it reads a controlled select whose value comes after an arrow function, even one with a > in it',
   sampleSelects.filter((t) => controlled(t.text)).map((t) => t.text.match(/id="(\w)"/)?.[1]).join() === 'a,d',
 )
 ok('defaultValue is not a value', !controlled(sampleSelects[1].text))
+ok('a <select> named in a comment is not counted', openingTags(code(sample), 'select').length === 3 && openingTags(sample, 'select').length === 4)
 ok(
   'it tells a controlled checkbox from a defaultChecked one',
   openingTags(sample, 'input').filter((t) => checkedBy(t.text)).length === 1,
@@ -70,26 +80,26 @@ ok(
 // ---- every component ---------------------------------------------------------------------
 const src = join(__dirname, '..', 'src')
 const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'))
-// The primitive is the one place a bare controlled select belongs.
+// The primitive is the one place a bare select belongs.
 const PRIMITIVE = join('components', 'ui', 'form.tsx')
 
 const bareSelects: string[] = []
 const unguardedChecks: string[] = []
 let selects = 0
 for (const file of files) {
-  const source = readFileSync(join(src, file), 'utf8')
+  const source = code(readFileSync(join(src, file), 'utf8'))
   selects += (source.match(/<Select(?=[\s>])/g) ?? []).length
   if (file !== PRIMITIVE) {
-    for (const t of openingTags(source, 'select')) if (controlled(t.text)) bareSelects.push(`${file}:${t.line}`)
+    for (const t of openingTags(source, 'select')) bareSelects.push(`${file}:${t.line}`)
   }
   const checks = openingTags(source, 'input').filter((t) => checkedBy(t.text))
   if (checks.length && !/\sonReset=\{/.test(source)) unguardedChecks.push(`${file}:${checks[0].line}`)
 }
 
 ok(`the scan reached the components (${files.length} files)`, files.length > 100)
-ok(`and found the controlled selects it should (${selects} Select)`, selects >= 13)
+ok(`and found the selects it should (${selects} Select)`, selects >= 28)
 ok(
-  `every controlled select is Select, which survives the reset${bareSelects.length ? ` — ${bareSelects.join(', ')}` : ''}`,
+  `every select is Select, controlled or not, so a reset lands on the current choice${bareSelects.length ? ` — ${bareSelects.join(', ')}` : ''}`,
   bareSelects.length === 0,
 )
 ok(
@@ -100,10 +110,14 @@ ok(
 // ---- the primitive does what it says -----------------------------------------------------
 const primitive = readFileSync(join(src, PRIMITIVE), 'utf8')
 ok(
-  "Select keeps each option's default in step with its value, after every render",
-  /useLayoutEffect\(\(\) => \{\s*for \(const option of ref\.current\?\.options \?\? \[\]\) option\.defaultSelected = option\.value === String\(value\)\s*\}\)/.test(
+  "Select keeps each option's default in step with a controlled value, after every render",
+  /useLayoutEffect\(\(\) => \{\s*if \(value === undefined\) return\s*for \(const option of ref\.current\?\.options \?\? \[\]\) option\.defaultSelected = option\.value === String\(value\)\s*\}\)/.test(
     primitive,
   ),
+)
+ok(
+  'and, uncontrolled, marks the chosen option as the default on every change',
+  /if \(value === undefined\) for \(const option of e\.currentTarget\.options\) option\.defaultSelected = option\.selected/.test(primitive),
 )
 
 console.log(`\n${pass} passed, ${fail} failed`)

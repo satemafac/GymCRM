@@ -10,7 +10,7 @@ import {
   updateTask,
   type ActionState,
 } from '@/app/actions/tasks'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useActionSuccess } from '@/lib/use-action-success'
 import { cn } from '@/lib/utils'
@@ -64,7 +64,7 @@ function TaskFields({
         </div>
         <div>
           <Label htmlFor={`${idPrefix}-client`}>Client (optional)</Label>
-          <select
+          <Select
             id={`${idPrefix}-client`}
             name="clientId"
             defaultValue={task?.clientId ?? ''}
@@ -76,7 +76,7 @@ function TaskFields({
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
     </>

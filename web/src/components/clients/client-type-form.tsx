@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import { setClientType, type ActionState } from '@/app/actions/client-type'
-import { MiniSubmit, selectClass } from '@/components/ui/form'
+import { MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { CLIENT_TYPE_OPTIONS, type ClientTypeValue } from '@/lib/client-type'
 
@@ -28,7 +28,7 @@ export function ClientTypeForm({
       <label htmlFor={`type-${clientId}`} className="text-xs text-muted">
         Trains
       </label>
-      <select
+      <Select
         id={`type-${clientId}`}
         name="clientType"
         defaultValue={clientType ?? ''}
@@ -42,7 +42,7 @@ export function ClientTypeForm({
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
       <MiniSubmit className="border border-border text-muted hover:border-border-strong hover:text-fg">
         Save
       </MiniSubmit>

@@ -329,6 +329,14 @@ step. A form whose fields are all in state can cancel the reset (`onReset={(e) =
 e.preventDefault()}`, as `book-client-form.tsx` does for its checkbox). `verify:form-reset`
 fails on a bare controlled select.
 
+**An uncontrolled select breaks the same way after a SUCCESSFUL save (2026-11-07).** `reset()`
+returns it to the option the server's HTML marked as its default, and React never moves that
+mark; inputs, textareas and checkboxes follow new defaults from the server, a select alone does
+not. A client's "Trains" dropdown, changed to Hybrid and saved, jumped back to In-person until a
+reload — saved in the database, wrong on screen, one Save from writing the old value back. So
+`Select` takes `defaultValue` too and marks the chosen option on every change, every select in
+the app is `Select` (15 converted), and `verify:form-reset` fails on any bare `<select>`.
+
 **A suite must pass twice in a row without `db:reset`.** `verify:trainer-booking` books into a
 fixed future window and, on its first cut, collided with its own leftovers on a second run — so it
 only passed on a fresh database. It now clears that window at both ends. A suite that passes only

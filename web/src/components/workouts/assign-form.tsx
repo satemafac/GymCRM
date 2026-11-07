@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import { assignWorkout, type ActionState } from '@/app/actions/workouts'
-import { Label, MiniSubmit, selectClass, Input } from '@/components/ui/form'
+import { Label, MiniSubmit, selectClass, Input, Select } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import type { TemplateRow } from '@/lib/coaching-data'
 
@@ -33,17 +33,17 @@ export function AssignForm({
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor="assign-tpl">Workout</Label>
-          <select id="assign-tpl" name="templateId" className={selectClass} required>
+          <Select id="assign-tpl" name="templateId" className={selectClass} required>
             {templates.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <Label htmlFor="assign-client">Client</Label>
-          <select
+          <Select
             id="assign-client"
             name="clientId"
             className={selectClass}
@@ -56,7 +56,7 @@ export function AssignForm({
               </option>
             ))}
             {assignable.length === 0 && <option value="">No one to assign to</option>}
-          </select>
+          </Select>
         </div>
         <div>
           <Label htmlFor="assign-date">Date</Label>

@@ -8,7 +8,7 @@ import {
   deleteAvailabilityRule,
   type ActionState,
 } from '@/app/actions/scheduling'
-import { Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Label, MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { RowAction } from './row-action'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { cn } from '@/lib/utils'
@@ -500,7 +500,7 @@ function WindowForm({
       </div>
       <div>
         <Label htmlFor={`slot-${rule?.id ?? 'new'}`}>Session length</Label>
-        <select
+        <Select
           id={`slot-${rule?.id ?? 'new'}`}
           name="slotMinutes"
           defaultValue={String(rule?.slot_minutes ?? 60)}
@@ -511,11 +511,11 @@ function WindowForm({
               {m} minutes
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div>
         <Label htmlFor={`loc-${rule?.id ?? 'new'}`}>Location</Label>
-        <select
+        <Select
           id={`loc-${rule?.id ?? 'new'}`}
           name="locationId"
           defaultValue={rule?.location_id ?? ''}
@@ -527,7 +527,7 @@ function WindowForm({
               {l.name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="flex items-center gap-3 sm:col-span-4">
         <MiniSubmit className="bg-brand text-brand-foreground hover:opacity-90">

@@ -77,13 +77,13 @@ function AddExerciseForm({ categories }: { categories: string[] }) {
       </div>
       <div>
         <Label htmlFor="ex-cat">Category</Label>
-        <select id="ex-cat" name="category" className={selectClass} defaultValue={categories[0]}>
+        <Select id="ex-cat" name="category" className={selectClass} defaultValue={categories[0]}>
           {categories.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="sm:col-span-2">
         <Label htmlFor="ex-video">Demo video link (optional)</Label>

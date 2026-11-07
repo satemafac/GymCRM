@@ -11,7 +11,7 @@ import {
   type ActionState,
 } from '@/app/actions/workouts'
 import { ExerciseEditForm } from '@/components/exercises/exercise-edit-form'
-import { Input, Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Input, Label, MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import { useActionSuccess } from '@/lib/use-action-success'
 import { cn } from '@/lib/utils'
@@ -132,7 +132,7 @@ function EditRow({
         <input type="hidden" name="id" value={id} />
         <div>
           <Label htmlFor={`ee-${id}`}>Exercise</Label>
-          <select id={`ee-${id}`} name="exerciseId" defaultValue={item.exerciseId} className={selectClass}>
+          <Select id={`ee-${id}`} name="exerciseId" defaultValue={item.exerciseId} className={selectClass}>
             {[...byCategory.entries()].map(([cat, list]) => (
               <optgroup key={cat} label={cat}>
                 {list.map((e) => (
@@ -142,7 +142,7 @@ function EditRow({
                 ))}
               </optgroup>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div>
@@ -305,7 +305,7 @@ function AddExercise({
             <Label htmlFor={`nc-${templateId}`}>Add it under</Label>
             {/* required, so the phone stops him before the round trip: a refused action
                 still resets the form, and would wipe the sets and reps he typed below. */}
-            <select id={`nc-${templateId}`} name="newCategory" className={selectClass} defaultValue="" required>
+            <Select id={`nc-${templateId}`} name="newCategory" className={selectClass} defaultValue="" required>
               <option value="" disabled>
                 Pick a category
               </option>
@@ -314,19 +314,19 @@ function AddExercise({
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       ) : (
         <div>
           <Label htmlFor={`ex-${templateId}`}>Exercise</Label>
-          <select id={`ex-${templateId}`} name="exerciseId" className={selectClass} required>
+          <Select id={`ex-${templateId}`} name="exerciseId" className={selectClass} required>
             {matches.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name} · {e.category}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
 

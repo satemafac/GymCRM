@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react'
 import { deleteSchedule, setSchedule, type ActionState } from '@/app/actions/check-ins'
-import { Label, MiniSubmit, selectClass } from '@/components/ui/form'
+import { Label, MiniSubmit, selectClass, Select } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
 import type { FormRow, ScheduleRow } from '@/lib/check-in-data'
 
@@ -74,23 +74,23 @@ export function ScheduleManager({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="sched-form">Form</Label>
-              <select id="sched-form" name="formId" className={selectClass} required>
+              <Select id="sched-form" name="formId" className={selectClass} required>
                 {forms.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor="sched-client">Client</Label>
-              <select id="sched-client" name="clientId" className={selectClass} required>
+              <Select id="sched-client" name="clientId" className={selectClass} required>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 

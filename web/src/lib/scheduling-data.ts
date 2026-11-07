@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { generateSlots, type Slot } from '@/lib/slots'
 import type { ClientTypeValue } from '@/lib/client-type'
+import type { CalendarItem, CalendarStatus } from '@/lib/calendar'
 
 type DB = Awaited<ReturnType<typeof createClient>>
 
@@ -249,6 +250,51 @@ export async function getUpcomingConfirmed(
   rows = await attachClientNames(db, rows)
   rows = await attachLocationNames(db, rows)
   return rows
+}
+
+// The trainer's calendar (O19): one week of the diary — every session that is happening or
+// happened (requested, confirmed, completed, no-show; never cancelled or declined) and his time
+// off, as calendar items. Where they sit is lib/calendar.ts's job.
+export async function getCalendarWeek(db: DB, tenantId: string, fromIso: string, toIso: string): Promise<CalendarItem[]> {
+  const [{ data: bookingRows }, { data: blocks }] = await Promise.all([
+    db
+      .from('bookings')
+      .select(BOOKING_COLUMNS)
+      .eq('tenant_id', tenantId)
+      .in('status', ['requested', 'confirmed', 'completed', 'no_show'])
+      .lt('starts_at', toIso)
+      .gt('ends_at', fromIso)
+      .order('starts_at', { ascending: true }),
+    db
+      .from('availability_blocks')
+      .select('id, starts_at, ends_at, reason')
+      .eq('tenant_id', tenantId)
+      .lt('starts_at', toIso)
+      .gt('ends_at', fromIso),
+  ])
+  let rows = (bookingRows ?? []) as BookingRow[]
+  rows = await attachClientNames(db, rows)
+  rows = await attachLocationNames(db, rows)
+  return [
+    ...rows.map((b) => ({
+      kind: 'session' as const,
+      id: b.id,
+      startsAt: b.starts_at,
+      endsAt: b.ends_at,
+      status: b.status as CalendarStatus,
+      clientId: b.client_id,
+      clientName: b.clientName ?? 'Client',
+      locationName: b.locationName ?? null,
+      weekly: !!b.series_id,
+    })),
+    ...(blocks ?? []).map((t) => ({
+      kind: 'timeoff' as const,
+      id: t.id as string,
+      startsAt: t.starts_at as string,
+      endsAt: t.ends_at as string,
+      reason: (t.reason ?? null) as string | null,
+    })),
+  ]
 }
 
 /** How many confirmed sessions start at or after `fromIso` — what Today's window leaves out. */

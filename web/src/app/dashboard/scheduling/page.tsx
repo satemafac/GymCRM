@@ -11,7 +11,8 @@ import { AvailabilityCalendar } from '@/components/scheduling/availability-calen
 import { PackageManager } from '@/components/scheduling/package-manager'
 import { CopyField } from '@/components/scheduling/copy-field'
 
-// Trainer-only setup: locations, weekly availability, and sellable packages.
+// Trainer-only setup: locations, weekly availability, and sellable packages — one tap in from the
+// Schedule calendar (O19), which is what Schedule opens on.
 export default async function SchedulingPage() {
   const ctx = await getSessionContext()
   if (!ctx) redirect('/login')
@@ -45,10 +46,10 @@ export default async function SchedulingPage() {
           <h1 className="text-2xl font-medium text-fg">Scheduling setup</h1>
         </div>
         <Link
-          href="/dashboard"
+          href="/dashboard/schedule"
           className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-border-strong hover:text-fg"
         >
-          Back
+          Back to the calendar
         </Link>
       </header>
 

@@ -35,18 +35,24 @@ export function BookClientForm({
   clients,
   locations,
   defaultClientId,
+  defaultStartsAt,
+  open = false,
   summary = '+ Book a client in',
 }: {
   clients: Client[]
   locations: Location[]
   /** A client's own page books that client: the picker starts on them. */
   defaultClientId?: string
+  /** The calendar (O19) books the slot that was tapped: "2026-11-09T18:30", studio time. */
+  defaultStartsAt?: string
+  /** Shown open rather than behind its summary — the calendar's panel is already the choice. */
+  open?: boolean
   summary?: string
 }) {
   const [state, action] = useActionState<ActionState, FormData>(bookClientIn, undefined)
   const [clientId, setClientId] = useState(defaultClientId ?? '')
   const [minutes, setMinutes] = useState(60)
-  const [startsAt, setStartsAt] = useState('')
+  const [startsAt, setStartsAt] = useState(defaultStartsAt ?? '')
   const [locationId, setLocationId] = useState('')
   const [note, setNote] = useState('')
   const [weekly, setWeekly] = useState(false)
@@ -72,7 +78,7 @@ export function BookClientForm({
   if (clients.length === 0) return null
 
   return (
-    <details className="mt-4 rounded-lg border border-border bg-elevated">
+    <details open={open || undefined} className="mt-4 rounded-lg border border-border bg-elevated">
       <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center px-4 text-sm text-accent transition-opacity hover:opacity-80">
         {summary}
       </summary>

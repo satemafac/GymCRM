@@ -14,6 +14,8 @@ import { WAIVER_TEMPLATE, agreementTitle, agreementQuotes } from '@/lib/waiver-t
 import { readBranding } from '@/lib/branding'
 import { BrandingForm } from '@/components/business/branding-form'
 import { readPolicies } from '@/lib/policies'
+import { readReminderTimes } from '@/lib/reminder-times'
+import { RemindersForm } from '@/components/business/reminders-form'
 
 // Where a trainer edits the business identity their clients see. The mirror of the client's
 // profile page, on the trainer's side.
@@ -46,6 +48,7 @@ export default async function BusinessPage() {
 
   const waiverVersion = (tenant?.waiver_version as number | null) ?? 0
   const policies = readPolicies(tenant?.policies)
+  const reminders = readReminderTimes(tenant?.policies)
   const branding = readBranding(tenant?.branding)
   // The bucket is public, so this is a plain URL rather than a signed one — and it needs no
   // round trip to mint. A cache-buster keeps a replaced logo from showing the old one: the
@@ -103,6 +106,10 @@ export default async function BusinessPage() {
               : null
           }
         />
+      </div>
+
+      <div className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <RemindersForm checkInHour={reminders.checkInHour} workoutHour={reminders.workoutHour} />
       </div>
 
       {/* Programs are built and sold from Workouts → Programs now (O8: "under the workouts

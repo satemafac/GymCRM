@@ -407,6 +407,12 @@ export type BusinessInput = z.infer<typeof businessSchema>
 
 // The two tenant policy knobs the business screen edits. Bounds mirror the CHECKs inside
 // set_tenant_policies, so a bad value is refused by the form rather than by Postgres.
+// Reminder times (O20b/c): whole hours on the studio's clock. The workout hour may be "off".
+export const reminderTimesSchema = z.object({
+  checkInHour: z.coerce.number().int().min(0, 'Pick an hour').max(23, 'Pick an hour'),
+  workoutHour: z.union([z.literal('off'), z.coerce.number().int().min(0, 'Pick an hour').max(23, 'Pick an hour')]),
+})
+
 export const policiesSchema = z.object({
   cancellationWindowHours: z.coerce
     .number()

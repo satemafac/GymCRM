@@ -98,9 +98,10 @@ pnpm verify:workout-done # a finished workout tells the trainer once — who, wh
 pnpm verify:calendar     # the trainer's week: each session in its own day and minute on the studio clock, under TZ=UTC, the clock-change week, lanes, booking a slot — pure
 pnpm verify:report       # the Business report through the real getReport: 1,100 sessions in a month (past the row cap), the studio's month edges, paid only, unmarked apart, staff only
 pnpm verify:packages     # packages: edit, remove only what nobody bought (and a workspace still deletes), send to one client, hidden ones bought only through an offer, the notice, withdraw
+pnpm verify:reminder-times # the studio's reminder hours: staff-only, never re-asks the agreement; check-ins at his hour; the morning workout reminder — off by default, once, only within three hours, never a started or finished one
 ```
 
-All suites are expected green (**1556 assertions across 59 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1585 assertions across 60 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -204,9 +205,12 @@ reading the reminder against the policy did. The rule is one SQL claim
 for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
 a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
 suite picks a time zone per claim so the time of day is under test control. **Check-in reminders
-follow the same rule** (20261106000001): from 7 PM on the due day, on the studio's clock, swept
+follow the same rule** (20261106000001): from 7 PM on the due day — or the hour the studio
+chose (20261107000004, O20b) — on the studio's clock, swept
 hourly — they went out at 3–4 AM until his 2026-11-05 email, because the only run was 08:00 UTC.
-Anything that words a date for a reminder reads the STUDIO's calendar (`dueDayText`,
+**The morning workout reminder** (O20c, same migration) is off until he picks an hour; it is
+claimed once, only within three hours of that hour (a 'morning' reminder at 6 PM is skipped, not
+sent), and never for a workout already started. In-app and push, no email. Anything that words a date for a reminder reads the STUDIO's calendar (`dueDayText`,
 `reminderDay`): 7 PM Eastern in winter is already tomorrow in UTC. **Every email a
 studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
 header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads

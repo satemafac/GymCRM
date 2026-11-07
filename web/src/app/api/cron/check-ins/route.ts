@@ -5,8 +5,9 @@ import { dueDayText } from '@/lib/check-in-reminder'
 
 // Hourly: turn each tenant's active check-in schedules into dated rows and flag anything past due
 // as missed (both are safe to repeat — `on conflict do nothing`), then remind whoever has one due.
-// A reminder goes out from 7 PM on the due day, on the studio's clock (20261106000001, O20a); it
-// used to go with the only run of the day, at 08:00 UTC — 3 or 4 AM for the clients.
+// A reminder goes out on the due day from the hour the studio chose (20261107000004, O20b; 7 PM
+// unless changed — 20261106000001, O20a), on the studio's clock; it used to go with the only run
+// of the day, at 08:00 UTC — 3 or 4 AM for the clients.
 //
 // The page also calls this RPC on load, which covers the common case. The cron exists for
 // the one that matters more: a client who never opens the app still has to show up as

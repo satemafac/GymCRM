@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { readBranding } from '@/lib/branding'
 import { getSessionContext } from '@/lib/auth-context'
-import { businessSchema, policiesSchema, brandingSchema } from '@/lib/validators'
+import { businessSchema, policiesSchema, brandingSchema, reminderTimesSchema } from '@/lib/validators'
 import { slugify } from '@/lib/utils'
 
 const schema = z.object({ businessName: z.string().min(2, 'Enter your business name') })
@@ -97,6 +97,32 @@ export async function updatePolicies(_prev: ActionState, formData: FormData): Pr
   revalidatePath('/dashboard/business')
   revalidatePath('/dashboard/scheduling')
   return { ok: savedMessage(ctx.active.tenants?.waiver_version, after ?? undefined) }
+}
+
+// When reminders go out (O20b/c): the hour a pending check-in is reminded on its due day, and
+// the hour — or none — a workout is reminded on the morning it is due. Through an RPC, like the
+// policies above, so the form can write these two keys and nothing else in the blob. Neither is
+// quoted by the client agreement, so saving them re-asks nobody.
+export async function updateReminderTimes(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active || !ctx.isCoach) return { error: 'Only trainers can change reminder times.' }
+
+  const parsed = reminderTimesSchema.safeParse({
+    checkInHour: formData.get('checkInHour'),
+    workoutHour: formData.get('workoutHour'),
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('set_reminder_times', {
+    _tenant: ctx.active.tenant_id,
+    _check_in_hour: parsed.data.checkInHour,
+    _workout_hour: parsed.data.workoutHour === 'off' ? null : parsed.data.workoutHour,
+  })
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/business')
+  return { ok: 'Saved.' }
 }
 
 // First-login fallback: a trainer who has no workspace yet names their business and

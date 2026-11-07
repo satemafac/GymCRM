@@ -745,6 +745,18 @@ we already have or have begun; the other six are new: O18–O23.
    UTC, so today's check-in would have said "due yesterday" — now `dueDayText` reads the studio's
    calendar. The suite's reminder checks used the seed client and left a row per run (28 had piled
    up); they now run in two studios of their own whose zones put "now" at 8 PM and 10 AM.
+   🔨 **(b) and (c) built 2026-11-07, not yet deployed** (branch `claude/o20-reminder-times`;
+   migration `20261107000004`). Business → **Reminders**: the check-in reminder hour (7 PM until he
+   changes it) and a **workout reminder** hour, off until he picks one. Both are whole hours on the
+   studio's clock, stored on `tenants.policies` through a staff-only `set_reminder_times`. Saving
+   them never re-asks the agreement, which doesn't quote them. The workout reminder goes on the
+   day a workout is scheduled, to clients who haven't started it, once. It goes only within three
+   hours of his hour: switching it on at 6 PM, or a cron outage, skips that day rather than
+   sending a "morning" reminder in the evening. In-app and push, no email, a family member's to
+   the guardian; a new hourly cron `/api/cron/workout-reminders`. **Studio-wide for now:**
+   whether some clients should not get it is still his to answer (Sunday question 1), and a
+   per-client switch is the follow-up if so. `verify:reminder-times` (27; five guards each broken
+   once and seen to fail).
 5. **O21 · Tell him when a client finishes a workout.** *Verified:* a finished workout is recorded
    (`workout_assignments.completed_at`) and shows on the client's page, but nothing notifies
    him — there is no notification type for it. **Plan:** `workout_completed` in-app and push,
@@ -766,8 +778,7 @@ we already have or have begun; the other six are new: O18–O23.
    payment link to a Checkout for that package and that client only, so an archived or private
    package can be sold one-to-one without appearing in the shop. Load `stripe-best-practices`
    first. Medium.
-   🔨 **Built 2026-11-07, not yet deployed** (branch `claude/o22-packages`; migration
-   `20261107000003`). Each package on Scheduling setup now reads "In the shop" or "Hidden from
+   ✅ **Shipped 2026-11-07** (`a0d5356`, PR #12; migration `20261107000003` applied first). Each package on Scheduling setup now reads "In the shop" or "Hidden from
    the shop" and has **Edit** (name, description, sessions, price, interval, validity, unlocks
    programming), **Send to a client**, **Hide from shop / Show in shop**, and **Remove** —
    offered only while nobody has bought it; the database refuses otherwise. *What the plan got
@@ -832,7 +843,7 @@ that everything is very straightforward." Two asks came with it.
 
 **The order from here (2026-11-05):** the small fixes first — ✅ O20a (check-in reminders out of
 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins), all shipped 2026-11-06 → O19
-the calendar (shipped 2026-11-07) → O18 the trainer's nutrition tab (shipped 2026-11-07) → O22 packages (built 2026-11-07, awaiting deploy) → O20b/c reminder times and workout
+the calendar (shipped 2026-11-07) → O18 the trainer's nutrition tab (shipped 2026-11-07) → O22 packages (shipped 2026-11-07) → O20b/c reminder times and workout
 reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
 YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
 → O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition

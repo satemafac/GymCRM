@@ -3,7 +3,8 @@ import { STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // When a check-in reminder goes out, and how it says when the check-in was due. WHICH check-ins
 // are reminded, and from what hour, is decided in SQL by claim_due_check_in_reminders
-// (20261106000001: 7 PM on the due day, the studio's clock); this only words it.
+// (on the due day from the studio's chosen hour, 7 PM by default, on its clock — 20261106000001,
+// 20261107000004); this only words it.
 
 /**
  * "today", "yesterday" or "3 days ago", comparing calendar dates AT THE STUDIO. The cron runs on

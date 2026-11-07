@@ -14,6 +14,7 @@ import { sendPushToRecipients } from '@/lib/push'
 import { sessionReminder } from '@/lib/session-reminder'
 import { tenantSender } from '@/lib/tenant-sender'
 import { workoutDoneBody, workoutDoneTitle, type DoneSet } from '@/lib/workout-done'
+import { workoutReminder } from '@/lib/reminder-times'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -1034,4 +1035,37 @@ export function packageDetail(pkg: {
   const n = `${pkg.session_count} session${pkg.session_count === 1 ? '' : 's'}`
   const per = pkg.kind === 'subscription' ? ` a ${pkg.interval ?? 'month'}` : ''
   return `${n}${per} · ${money}${per}`
+}
+
+// The morning a workout is due (O20c, 20261107000004). The cron has already claimed it — once,
+// inside his window — so this is best-effort: in-app and push to notifyTarget, so a family
+// member's lands on the guardian's phone. No email: a daily reminder in an inbox is noise.
+export async function notifyWorkoutReminder(params: {
+  tenantId: string
+  clientId: string
+  assignmentId: string
+  title: string
+}): Promise<{ error?: string }> {
+  try {
+    const admin = createAdminClient()
+    const target = await notifyTarget(admin, params.clientId)
+    let forName: string | undefined
+    if (target !== params.clientId) {
+      const { data: kid } = await admin.from('profiles').select('full_name').eq('id', params.clientId).maybeSingle()
+      forName = kid?.full_name || 'Your family member'
+    }
+    const words = workoutReminder(params.title, forName)
+    return await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'workout_reminder',
+        title: words.title,
+        body: words.body,
+        link: `/dashboard/workouts/${params.assignmentId}`,
+      },
+    ])
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not send it.' }
+  }
 }

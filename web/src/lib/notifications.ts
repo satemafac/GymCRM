@@ -996,8 +996,11 @@ export async function notifyPackageOffer(params: {
         tenant_id: params.tenantId,
         recipient_id: target,
         type: 'package_offered',
-        title: forName ? `A package for ${forName}: ${pkg.name}` : `${tenantName} sent you ${pkg.name}`,
-        body: `${detail}. Tap to see it.`,
+        // Short: a phone's Activity row and a lock screen cut a title at about thirty characters,
+        // and "Untapped Potential Performance sen…" lost the one thing that mattered. The package
+        // goes in the body, which is shown whole.
+        title: forName ? `A package for ${forName}` : 'A package from your trainer',
+        body: `${pkg.name} · ${detail}. Tap to see it.`,
         link: '/dashboard#buy',
       },
     ])

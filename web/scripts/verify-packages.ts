@@ -204,8 +204,11 @@ async function run() {
     ok('the trainer sends it to one client', !!sent.ok && !sent.error)
     ok('it is on their screen', (await getOpenOffers(as(a.db), tenantId, a.id)).some((p) => p.id === hidden))
     ok('and they can buy it', await can(a.db, hidden, a.id))
-    const { data: bell } = await a.db.from('notifications').select('title, link, type').eq('type', 'package_offered')
-    ok('they are told, in-app, linking to it', (bell ?? []).length === 1 && bell![0].link === '/dashboard#buy' && bell![0].title.includes(`${NAME} hidden`))
+    const { data: bell } = await a.db.from('notifications').select('title, body, link, type').eq('type', 'package_offered')
+    ok(
+      'they are told, in-app, linking to it — a short title, the package in the body',
+      (bell ?? []).length === 1 && bell![0].link === '/dashboard#buy' && bell![0].title === 'A package from your trainer' && bell![0].body.includes(`${NAME} hidden`) && bell![0].body.includes('$400.00'),
+    )
     ok('another client still cannot buy it', !(await can(b.db, hidden, b.id)))
     ok('nor see the offer', ((await b.db.from('package_offers').select('id').eq('package_id', hidden)).data ?? []).length === 0)
 
@@ -232,8 +235,8 @@ async function run() {
 
     // A family member's offer reaches the guardian, who buys on their behalf.
     await sendOfferAndNotify(as(trainer), { tenantId, packageId: hidden, clientId: kidId })
-    const { data: kidBell } = await a.db.from('notifications').select('title, recipient_id').eq('type', 'package_offered').like('title', 'A package for%')
-    ok('a family member’s offer tells their guardian, by the child’s name', (kidBell ?? []).length === 1 && kidBell![0].recipient_id === a.id && kidBell![0].title.includes(`Pkg Kid ${stamp}`))
+    const { data: kidBell } = await a.db.from('notifications').select('title, recipient_id').eq('type', 'package_offered').like('title', 'A package for %')
+    ok('a family member’s offer tells their guardian, by the child’s name', (kidBell ?? []).length === 1 && kidBell![0].recipient_id === a.id && kidBell![0].title === `A package for Pkg Kid ${stamp}`)
     ok('who sees it on the child’s screen and can buy it', (await getOpenOffers(as(a.db), tenantId, kidId)).some((p) => p.id === hidden) && (await can(a.db, hidden, kidId)))
 
     // Withdrawn: gone from their screen and the checkout.

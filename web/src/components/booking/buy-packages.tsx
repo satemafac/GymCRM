@@ -42,11 +42,14 @@ export function BuyPackages({
         >
           <div className="min-w-0">
             {sent && <p className="mb-0.5 text-xs text-brand">Sent by your trainer</p>}
-            <span className="text-sm text-fg">{p.name}</span>
-            <span className="ml-2 text-xs tabular-nums text-muted">
+            {/* Two lines, not two spans side by side: beside the name, "6 sessions · $210.00"
+                broke across lines on a phone, and the two ran together as "Delina6 sessions"
+                for a screen reader (JSX keeps no space between them). */}
+            <p className="text-sm text-fg">{p.name}</p>
+            <p className="text-xs tabular-nums text-muted">
               {p.session_count} sessions · {formatMoney(p.price_cents, p.currency)}
               {p.kind === 'subscription' ? ` / ${p.interval ?? 'month'}` : ''}
-            </span>
+            </p>
             {sent && p.description && <p className="mt-0.5 text-xs text-subtle">{p.description}</p>}
           </div>
           {paymentsEnabled ? (

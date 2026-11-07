@@ -8,6 +8,7 @@ import {
   sendLowCreditsEmail,
   sendPurchaseEmail,
   sendSessionReminderEmail,
+  sendPackageOfferEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
 import { sessionReminder } from '@/lib/session-reminder'
@@ -962,4 +963,72 @@ export async function notifyWorkoutCompleted(params: {
   } catch {
     // ignore
   }
+}
+
+// The trainer sent one client a package (O22, 20261107000003). In-app and push to notifyTarget,
+// so a family member's lands on the guardian's phone; email to the client, or to the guardian,
+// addressed about the family member by name. Like the low-credits reminder this backs a button
+// whose job is to say "sent", so a failure to write the notice is reported, not swallowed.
+export async function notifyPackageOffer(params: {
+  tenantId: string
+  clientId: string
+  packageId: string
+}): Promise<{ error?: string }> {
+  try {
+    const admin = createAdminClient()
+    const [sender, { data: client }, { data: pkg }, target] = await Promise.all([
+      tenantSender(admin, params.tenantId),
+      admin.from('profiles').select('full_name, email, managed_by').eq('id', params.clientId).maybeSingle(),
+      admin
+        .from('packages')
+        .select('name, kind, session_count, price_cents, currency, interval')
+        .eq('id', params.packageId)
+        .maybeSingle(),
+      notifyTarget(admin, params.clientId),
+    ])
+    if (!pkg) return { error: 'That package no longer exists.' }
+
+    const detail = packageDetail(pkg)
+    const tenantName = sender.name ?? 'Your trainer'
+    const forName = target !== params.clientId ? client?.full_name || 'your family member' : undefined
+    const { error } = await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'package_offered',
+        title: forName ? `A package for ${forName}: ${pkg.name}` : `${tenantName} sent you ${pkg.name}`,
+        body: `${detail}. Tap to see it.`,
+        link: '/dashboard#buy',
+      },
+    ])
+    if (error) return { error }
+
+    let to = client?.email ?? null
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin.from('profiles').select('email').eq('id', client.managed_by).maybeSingle()
+      to = guardian?.email ?? null
+    }
+    if (to) {
+      await sendPackageOfferEmail({ to, sender, tenantName, packageName: pkg.name, detail, forName })
+    }
+    return {}
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not send it.' }
+  }
+}
+
+/** "10 sessions · $400.00", or "8 sessions a month · $320.00 a month" for a subscription. */
+export function packageDetail(pkg: {
+  kind: string
+  session_count: number
+  price_cents: number
+  currency: string
+  interval: string | null
+}): string {
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: (pkg.currency || 'usd').toUpperCase() }).format(
+    pkg.price_cents / 100,
+  )
+  const n = `${pkg.session_count} session${pkg.session_count === 1 ? '' : 's'}`
+  const per = pkg.kind === 'subscription' ? ` a ${pkg.interval ?? 'month'}` : ''
+  return `${n}${per} · ${money}${per}`
 }

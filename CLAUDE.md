@@ -97,9 +97,10 @@ pnpm verify:reminders:db # session reminders: who is reminded when (the SQL clai
 pnpm verify:workout-done # a finished workout tells the trainer once — who, which, how long, never a weight or the note — as the real client
 pnpm verify:calendar     # the trainer's week: each session in its own day and minute on the studio clock, under TZ=UTC, the clock-change week, lanes, booking a slot — pure
 pnpm verify:report       # the Business report through the real getReport: 1,100 sessions in a month (past the row cap), the studio's month edges, paid only, unmarked apart, staff only
+pnpm verify:packages     # packages: edit, remove only what nobody bought (and a workspace still deletes), send to one client, hidden ones bought only through an offer, the notice, withdraw
 ```
 
-All suites are expected green (**1518 assertions across 58 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1555 assertions across 59 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -210,6 +211,18 @@ Anything that words a date for a reminder reads the STUDIO's calendar (`dueDayTe
 studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
 header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
 `...envelope(sender)`, and the two notices to the studio's own staff pass `null`.
+
+**A package is sent to one client by an offer, not a Stripe Payment Link (O22,
+20261107000003).** The app makes one Stripe call, `checkout.sessions.create`, so it can run on
+a key restricted to it; a Payment Link would need more of the key and could be paid by anyone
+holding it. A `package_offers` row instead puts one package in front of one client (or a
+family member's guardian), and `purchasablePackage` (`lib/package-offers.ts`), the checkout's
+gate, lets a package hidden from the shop (`is_active = false`) be bought only by a client with
+an offer that has not been withdrawn. Editing a package changes new purchases only: an order
+snapshots its sessions and price, and a subscription renews from `sessions_per_cycle` at the
+price Stripe holds, so no Stripe price is ever rewritten. A package somebody has bought (a paid
+or refunded order, a subscription, credit history) cannot be deleted — `packages_guard_delete`,
+which steps aside when the whole workspace is being deleted.
 
 **Messages poll; they do not use Realtime.** Realtime has never been used in this app, and
 introducing it under private conversations would put a new, unreviewed RLS surface on the most

@@ -9,8 +9,10 @@ import {
   availabilityRuleSchema,
   availabilityBlockSchema,
   packageSchema,
+  packageUpdateSchema,
 } from '@/lib/validators'
 import { studioTimeToIso } from '@/lib/studio-time'
+import { sendOfferAndNotify } from '@/lib/package-offer-send'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -318,7 +320,114 @@ export async function setPackageActive(
   if (error) return { error: error.message }
 
   refresh()
-  return { ok: isActive ? 'Package activated.' : 'Package archived.' }
+  return { ok: isActive ? 'Back in the shop.' : 'Hidden from the shop. You can still send it to a client.' }
+}
+
+// Edit a package (O22). New purchases get the new terms; anyone who has bought keeps theirs — an
+// order snapshots its sessions and price at checkout, and a subscription renews from its own
+// sessions_per_cycle at the price Stripe holds. Credit validity is read when credits are granted,
+// so a new one applies to purchases from now on.
+export async function updatePackage(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can manage packages.' }
+
+  const parsed = packageUpdateSchema.safeParse({
+    id: formData.get('id'),
+    name: formData.get('name'),
+    description: formData.get('description') || undefined,
+    sessionCount: formData.get('sessionCount'),
+    priceCents: formData.get('priceCents'),
+    interval: formData.get('interval') || undefined,
+    creditValidityDays: formData.get('creditValidityDays') || undefined,
+    grantsProgramming: formData.get('grantsProgramming') ? true : undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+
+  const supabase = await createClient()
+  const { data: current } = await supabase.from('packages').select('kind').eq('id', parsed.data.id).maybeSingle()
+  if (!current) return { error: 'Package not found.' }
+  const isSub = current.kind === 'subscription'
+  if (isSub && !parsed.data.interval) return { error: 'Subscriptions need a billing interval.' }
+
+  const { data, error } = await supabase
+    .from('packages')
+    .update({
+      name: parsed.data.name,
+      description: parsed.data.description ?? null,
+      session_count: parsed.data.sessionCount,
+      price_cents: parsed.data.priceCents,
+      interval: isSub ? parsed.data.interval : null,
+      credit_validity_days: isSub ? null : (parsed.data.creditValidityDays ?? null),
+      grants_programming: parsed.data.grantsProgramming ?? false,
+    })
+    .eq('id', parsed.data.id)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: 'Package not found.' }
+
+  refresh()
+  return { ok: 'Saved. New purchases get these terms; anyone who already bought keeps theirs.' }
+}
+
+// Remove a package nobody has bought (O22). One that has been bought is refused by the database
+// (packages_guard_delete) — its sales and the client's credit history name it.
+export async function deletePackage(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can manage packages.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing package.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('packages').delete().eq('id', id).select('id')
+  if (error) {
+    return {
+      error: /package_in_use/.test(error.message)
+        ? 'Someone has bought this package, so it stays for their history. Hide it from the shop instead.'
+        : error.message,
+    }
+  }
+  if (!data?.length) return { error: 'Package not found.' }
+
+  refresh()
+  return { ok: 'Package removed.' }
+}
+
+// Send a package to one client (O22): it appears on their screen and can be bought there even
+// when it is hidden from the shop. The body is lib/package-offer-send.ts.
+export async function sendPackageOffer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx?.active) return { error: 'Only trainers can send packages.' }
+  const packageId = formData.get('packageId')
+  const clientId = formData.get('clientId')
+  if (typeof packageId !== 'string' || !packageId) return { error: 'Missing package.' }
+  if (typeof clientId !== 'string' || !clientId) return { error: 'Pick a client.' }
+
+  const supabase = await createClient()
+  const result = await sendOfferAndNotify(supabase, { tenantId: ctx.active.tenant_id, packageId, clientId })
+  if (result.ok) refresh()
+  return result
+}
+
+// Take an offer back. It leaves their screen and the checkout stops honouring it; the row stays,
+// stamped, as the record of what was sent.
+export async function withdrawPackageOffer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireCoach()
+  if (!ctx) return { error: 'Only trainers can manage packages.' }
+  const id = formData.get('id')
+  if (typeof id !== 'string' || !id) return { error: 'Missing offer.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('package_offers')
+    .update({ withdrawn_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('withdrawn_at', null)
+    .select('id')
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: 'That offer was already withdrawn.' }
+
+  refresh()
+  return { ok: 'Withdrawn.' }
 }
 
 // --- Client → location assignment ------------------------------------------

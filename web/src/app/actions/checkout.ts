@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getSessionContext } from '@/lib/auth-context'
 import { getOrigin } from '@/lib/origin'
 import { getStripe, isStripeConfigured } from '@/lib/stripe'
+import { purchasablePackage } from '@/lib/package-offers'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -20,24 +21,21 @@ export async function startCheckout(_prev: ActionState, formData: FormData): Pro
   const packageId = formData.get('packageId')
   if (typeof packageId !== 'string' || !packageId) return { error: 'Pick a package.' }
 
-  const supabase = await createClient()
-  // Member-select RLS ensures the package is in the client's tenant.
-  const { data: pkg } = await supabase
-    .from('packages')
-    .select('id, tenant_id, name, kind, session_count, price_cents, currency, interval, is_active')
-    .eq('id', packageId)
-    .eq('is_active', true)
-    .maybeSingle()
-  if (!pkg || pkg.tenant_id !== ctx.active.tenant_id) return { error: 'Package not available.' }
-
   // Buy for yourself or a dependent you manage. The order is inserted with the ADMIN
   // client (which bypasses RLS), so authorization must be checked explicitly here.
+  const supabase = await createClient()
   const rawClient = formData.get('clientId')
   const target = typeof rawClient === 'string' && rawClient ? rawClient : ctx.profileId
   if (target !== ctx.profileId) {
     const { data: manages } = await supabase.rpc('manages_client', { _client: target })
     if (manages !== true) return { error: 'You cannot buy for that client.' }
   }
+
+  // In the shop, or sent to this client by their trainer (O22) — a hidden package is sold one
+  // to one. Read as the buyer, under RLS: the package must be in their workspace.
+  const gate = await purchasablePackage(supabase, { packageId, tenantId: ctx.active.tenant_id, targetClientId: target })
+  if ('error' in gate) return { error: gate.error }
+  const pkg = gate.pkg
 
   const admin = createAdminClient()
   const { data: order, error: orderErr } = await admin

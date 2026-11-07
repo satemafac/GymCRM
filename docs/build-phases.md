@@ -691,8 +691,7 @@ we already have or have begun; the other six are new: O18–O23.
    logged — sorted with whoever needs a nudge first, each row opening that client's section. Read
    only, as the log is the client's own. A nav entry with a group and a `phone` flag (the phone
    bar is full at six, so it lives in the sidebar and on Today). Medium.
-   🔨 **Built 2026-11-07, not yet deployed** (branch `claude/o18-trainer-nutrition`; migration
-   `20261107000001`). `/dashboard/nutrition` shows the trainer every client who tracks: a status
+   ✅ **Shipped 2026-11-07** (`e8af927`, PR #10; migration `20261107000001` applied first). `/dashboard/nutrition` shows the trainer every client who tracks: a status
    ("Logged today", "Last logged yesterday", "Not logged in 5 days", "Never logged"), today
    against his targets when they have logged, the week as seven bars with days logged and days
    on target, and a "No targets" flag. The order: stopped logging for 3+ days (longest first),
@@ -767,6 +766,21 @@ we already have or have begun; the other six are new: O18–O23.
    payment link to a Checkout for that package and that client only, so an archived or private
    package can be sold one-to-one without appearing in the shop. Load `stripe-best-practices`
    first. Medium.
+   🔨 **Built 2026-11-07, not yet deployed** (branch `claude/o22-packages`; migration
+   `20261107000003`). Each package on Scheduling setup now reads "In the shop" or "Hidden from
+   the shop" and has **Edit** (name, description, sessions, price, interval, validity, unlocks
+   programming), **Send to a client**, **Hide from shop / Show in shop**, and **Remove** —
+   offered only while nobody has bought it; the database refuses otherwise. *What the plan got
+   wrong:* there are no Stripe prices to replace — checkout builds the price from the package
+   each time, an order snapshots its sessions and price, and a subscription renews from its own
+   `sessions_per_cycle` at the price Stripe holds, so an edit reaches new purchases only and
+   nothing in Stripe changes. *And "a payment link" became an offer inside the app:* the app's
+   one Stripe call is `checkout.sessions.create`, on a key restricted to it, and a Payment Link
+   could be paid by anyone holding it. Sending writes a `package_offers` row; the client (or a
+   family member's guardian) is told in-app, by push and by email, and finds it first under Buy
+   sessions, "Sent by your trainer", buyable even when hidden. The trainer sees it waiting under
+   the package and can withdraw it; once bought it leaves both screens. `verify:packages` (37,
+   as the real roles; six guards each broken once and seen to fail).
 7. **O23 · Clear missed check-ins from the overdue screen.** *Verified:* missed check-ins stay on
    the trainer's Check-ins screen with no way to dismiss them. **Plan:** "Dismiss" on a missed
    check-in, and clear-all per client, kept as a status (`dismissed`) rather than a delete so the
@@ -818,7 +832,7 @@ that everything is very straightforward." Two asks came with it.
 
 **The order from here (2026-11-05):** the small fixes first — ✅ O20a (check-in reminders out of
 3–4 AM), O21 (completion notices) and O23 (dismiss missed check-ins), all shipped 2026-11-06 → O19
-the calendar (shipped 2026-11-07) → O18 the trainer's nutrition tab (built 2026-11-07, awaiting deploy) → O22 packages → O20b/c reminder times and workout
+the calendar (shipped 2026-11-07) → O18 the trainer's nutrition tab (shipped 2026-11-07) → O22 packages (built 2026-11-07, awaiting deploy) → O20b/c reminder times and workout
 reminders, once he has answered Sunday's questions → O17 suggested videos, which also needs the
 YouTube key (go-live 2.8) and his channel preferences → O9 periodization (waiting on his write-ups)
 → O3 the 500-exercise library (waiting on his review of the muscle-map proposal). O16 and nutrition

@@ -458,3 +458,32 @@ export async function sendSessionReminderEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// The trainer sent a package to one client (O22): it is waiting in the app, buyable even if it
+// is not in the shop. To the client, or to the guardian of a family member, addressed about them.
+export async function sendPackageOfferEmail(opts: {
+  to: string
+  sender: TenantSender | null
+  tenantName: string
+  packageName: string
+  /** "10 sessions · $400.00" or "8 sessions a month · $320.00 a month". */
+  detail: string
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const forWhom = opts.forName ? ` for ${esc(opts.forName)}` : ''
+  const { error } = await resend.emails.send({
+    ...envelope(opts.sender),
+    to: opts.to,
+    subject: opts.forName ? `A package for ${opts.forName}` : 'A package from your trainer',
+    html: wrap(
+      `<h2 style="margin:0 0 8px">${esc(opts.packageName)}</h2>
+       <p>${esc(opts.tenantName)} sent you this package${forWhom}: ${esc(opts.detail)}.</p>
+       <p>It's waiting in the app — buy it whenever you're ready.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard#buy`, 'View the package')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

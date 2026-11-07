@@ -12,7 +12,17 @@ import type { ReportSummary } from '@/lib/report-data'
 // tells the trainer they earned more than they did, which is the one direction this must
 // never err in.
 
-export function RevenueReport({ report }: { report: ReportSummary }) {
+export function RevenueReport({ report }: { report: ReportSummary | null }) {
+  // The report failed to load (lib/report-data.ts). Saying so beats a table of zeroes, which
+  // would read as a month with no income.
+  if (!report) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+        <h2 className="text-lg font-medium text-fg">Revenue &amp; sessions</h2>
+        <p className="mt-2 text-sm text-muted">The report couldn&rsquo;t be loaded just now. Refresh the page to try again.</p>
+      </section>
+    )
+  }
   const unmarkedTotal = report.months.reduce((n, m) => n + m.sessionsUnmarked, 0)
 
   return (

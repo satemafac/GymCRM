@@ -51,7 +51,35 @@ const ACTIVITY: Record<string, number> = {
   Daily: 1.725,
 }
 
-export type Suggestion = Totals & { maintenance: number; notes: string[] }
+// Weight loss and bulk beside maintenance (O25, his call of 2026-11-07: "suggestion for bulk,
+// suggestion for weight loss"). Starting points he adjusts before saving, named here so his own
+// numbers are a one-line change once he gives them.
+/** Weight loss: this far under maintenance. */
+export const CUT_DEFICIT = 0.2
+/** …with protein raised to this many grams per kilo, to keep muscle while eating less. */
+export const CUT_PROTEIN_G_PER_KG = 2.2
+/** Bulk: this far over maintenance. */
+export const BULK_SURPLUS = 0.1
+/** Maintenance and bulk protein, grams per kilo of bodyweight. */
+const PROTEIN_G_PER_KG = 2
+
+export type GoalKind = 'cut' | 'maintain' | 'bulk'
+export type GoalOption = Totals & { kind: GoalKind; label: string }
+
+export type Suggestion = Totals & {
+  maintenance: number
+  notes: string[]
+  /** Weight loss, maintenance and bulk, in that order. The top-level numbers are maintenance's. */
+  options: GoalOption[]
+}
+
+/** Grams for a calorie budget: protein by bodyweight, fat a quarter of the calories, carbs the rest — each to 5 g. */
+function macrosFor(calories: number, proteinPerKg: number, weightKg: number): Totals {
+  const protein = round5(proteinPerKg * weightKg)
+  const fat = round5((0.25 * calories) / 9)
+  const carbs = round5((calories - 4 * protein - 9 * fat) / 4)
+  return { protein, carbs, fat, calories: caloriesOf({ protein, carbs, fat }) }
+}
 
 /**
  * A starting target from a client's intake, for the trainer to adjust: maintenance calories by
@@ -88,10 +116,14 @@ export function suggestTargets(
 
   const bmr = 10 * intake.weightKg! + 6.25 * intake.heightCm! - 5 * age + sexTerm
   const maintenance = Math.round(bmr * factor)
-  const protein = round5(2 * intake.weightKg!)
-  const fat = round5((0.25 * maintenance) / 9)
-  const carbs = round5((maintenance - 4 * protein - 9 * fat) / 4)
-  return { protein, carbs, fat, calories: caloriesOf({ protein, carbs, fat }), maintenance, notes }
+  const w = intake.weightKg!
+  const maintain = macrosFor(maintenance, PROTEIN_G_PER_KG, w)
+  const options: GoalOption[] = [
+    { kind: 'cut', label: 'Weight loss', ...macrosFor(Math.round(maintenance * (1 - CUT_DEFICIT)), CUT_PROTEIN_G_PER_KG, w) },
+    { kind: 'maintain', label: 'Maintenance', ...maintain },
+    { kind: 'bulk', label: 'Bulk', ...macrosFor(Math.round(maintenance * (1 + BULK_SURPLUS)), PROTEIN_G_PER_KG, w) },
+  ]
+  return { ...maintain, maintenance, notes, options }
 }
 
 /** Whole years from one yyyy-mm-dd to another. */

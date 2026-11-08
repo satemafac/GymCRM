@@ -714,6 +714,19 @@ What follows is new, each checked against the code the day of the call.
    tap to fill the form, still editable.
    **Ask** his numbers before choosing defaults; a common start is −20% for a cut with protein
    raised to 2.2 g/kg, and +10% for a bulk. Small.
+   🔨 **Built 2026-11-08, not yet deployed** (branch `claude/o25-cut-bulk`; no migration). The
+   targets form lists **Weight loss**, **Maintenance** and **Bulk** from the intake, each one tap to
+   fill the fields, with the rule stated under them.
+   - Maintenance is unchanged.
+   - Weight loss is 20% under maintenance with protein at 2.2 g/kg; a bulk is 10% over.
+   - All three use the same split: protein by bodyweight, fat a quarter of the calories, carbs the
+     rest, to 5 g.
+   - The percentages are named constants in `lib/nutrition.ts` (`CUT_DEFICIT`,
+     `CUT_PROTEIN_G_PER_KG`, `BULK_SURPLUS`), so **his numbers, when he gives them, are a
+     one-line change**.
+
+   `verify:nutrition` (+5) holds each figure for a 68 kg client, and goes red on any one of the
+   three rules changed.
 3. **O21 follow-up · Say it in the notification setting.** He asked for workout-finished notices,
    shipped 2026-11-06, because the setting reads "This device will alert you to new check-ins,
    replies, and bookings" (`push-toggle.tsx`; 9:21–9:48).

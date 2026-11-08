@@ -4,13 +4,13 @@ import { useActionState, useState } from 'react'
 import { setNutritionGoal, type ActionState } from '@/app/actions/nutrition'
 import { Input, Label, MiniSubmit } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { caloriesOf, type Suggestion, type Totals } from '@/lib/nutrition'
+import { BULK_SURPLUS, CUT_DEFICIT, CUT_PROTEIN_G_PER_KG, caloriesOf, type Suggestion, type Totals } from '@/lib/nutrition'
 
 /**
  * The trainer sets a client's daily targets (O7): grams of protein, carbs and fat, with the
- * calories they make shown as he types. A suggestion from the client's intake is one tap away,
- * worked out to maintenance — eating under or over it is his call. Controlled fields, so a
- * refused save keeps what he typed.
+ * calories they make shown as he types. Suggestions from the client's intake are one tap away:
+ * weight loss, maintenance and bulk (O25) — which one, and how far to adjust it, is his call.
+ * Controlled fields, so a refused save keeps what he typed.
  */
 export function GoalForm({
   clientId,
@@ -41,27 +41,41 @@ export function GoalForm({
           {`Add their ${listOf(suggestion.missing)} to their intake for a suggested starting point.`}
         </p>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-elevated px-3 py-2">
-          <p className="text-xs text-muted">
-            <span className="tabular-nums text-fg">
-              {`Suggested: ${suggestion.protein} g protein, ${suggestion.carbs} g carbs, ${suggestion.fat} g fat`}
-            </span>
-            {/* The grams' own total, not the maintenance figure they were rounded from: two numbers
-                a few calories apart read as a mistake. */}
-            {` — ${suggestion.calories.toLocaleString('en-US')} calories, about maintenance for their intake`}
-            {suggestion.notes.length ? ` (using ${suggestion.notes.join('; ')})` : ''}.
+        // Weight loss, maintenance and bulk from their intake (O25, his call of 2026-11-07). Each is a
+        // starting point: one tap fills the fields, and he adjusts before saving.
+        <div className="space-y-2 rounded-lg bg-elevated px-3 py-3">
+          <p className="text-xs text-muted">Suggested from their intake:</p>
+          <ul className="divide-y divide-border">
+            {suggestion.options.map((o) => (
+              <li key={o.kind} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                <div className="min-w-0">
+                  <p className="text-sm text-fg">
+                    {o.label}
+                    {/* The grams' own total, not the figure they were rounded from: two numbers a
+                        few calories apart read as a mistake. */}
+                    <span className="ml-2 tabular-nums text-muted">{`${o.calories.toLocaleString('en-US')} calories`}</span>
+                  </p>
+                  <p className="text-xs tabular-nums text-subtle">{`${o.protein} g protein · ${o.carbs} g carbs · ${o.fat} g fat`}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Use the ${o.label.toLowerCase()} suggestion`}
+                  onClick={() => {
+                    setProtein(String(o.protein))
+                    setCarbs(String(o.carbs))
+                    setFat(String(o.fat))
+                  }}
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-3 text-sm text-fg transition-[transform,border-color] duration-150 hover:border-border-strong active:scale-[0.98]"
+                >
+                  Use
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-subtle">
+            {`Weight loss is ${Math.round(CUT_DEFICIT * 100)}% under maintenance with protein at ${CUT_PROTEIN_G_PER_KG} g per kg; a bulk is ${Math.round(BULK_SURPLUS * 100)}% over.`}
+            {suggestion.notes.length ? ` Assumes ${suggestion.notes.join('; ')}.` : ''}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setProtein(String(suggestion.protein))
-              setCarbs(String(suggestion.carbs))
-              setFat(String(suggestion.fat))
-            }}
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-3 text-sm text-fg transition-[transform,border-color] duration-150 hover:border-border-strong active:scale-[0.98]"
-          >
-            Use this
-          </button>
         </div>
       )}
 

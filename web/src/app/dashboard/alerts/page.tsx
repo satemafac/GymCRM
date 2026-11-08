@@ -24,7 +24,7 @@ export default async function AlertsPage() {
           an iPhone push is unavailable until the app is on the Home Screen — which Apple
           gives us no way to prompt for. */}
       <div className="mt-4">
-        <PushToggle />
+        <PushToggle audience={ctx.isCoach ? 'trainer' : 'client'} />
         <IosInstallGuide />
       </div>
 

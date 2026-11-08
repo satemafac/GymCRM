@@ -30,7 +30,18 @@ function keysFrom(sub: PushSubscription): { endpoint: string; p256dh: string; au
 
 type Status = 'loading' | 'unsupported' | 'off' | 'on' | 'denied'
 
-export function PushToggle() {
+// What actually arrives, by side. The single sentence that used to sit here ("new check-ins,
+// replies, and bookings") had gone stale as notices were added: on 2026-11-07 he asked for
+// workout-finished alerts, which had been arriving since 2026-11-06, because this said nothing
+// about them. When a notice is added, name it here.
+export const PUSH_COVERS = {
+  trainer:
+    'This device will alert you when a client books, cancels or requests a session, checks in, finishes a workout, sends a form check or a message, or buys a package.',
+  client:
+    'This device will alert you to session reminders, booking changes, check-ins and workouts due, messages and replies from your trainer, and packages sent to you.',
+} as const
+
+export function PushToggle({ audience }: { audience: keyof typeof PUSH_COVERS }) {
   const [status, setStatus] = useState<Status>('loading')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -136,7 +147,7 @@ export function PushToggle() {
           </h3>
           <p className="text-xs text-subtle">
             {status === 'on'
-              ? 'This device will alert you to new check-ins, replies, and bookings.'
+              ? PUSH_COVERS[audience]
               : status === 'denied'
                 ? 'Notifications are blocked for this site. Re-enable them in your browser or phone settings, then reload.'
                 : 'Get alerted on this device the moment something needs you.'}

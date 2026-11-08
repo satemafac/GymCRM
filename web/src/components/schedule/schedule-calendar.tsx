@@ -430,6 +430,21 @@ function ItemPanel({
               }}
             />
           )}
+          {/* O24 (his call, 2026-11-07): a session that was booked but didn't happen comes out, so
+              the credit isn't used. cancel_booking already returns the credit on any staff cancel,
+              started or not; only this button was missing once the start time had passed. */}
+          {started && (
+            <TransitionButton
+              action={cancelBooking}
+              bookingId={item.id}
+              label="Didn't happen"
+              confirm={{
+                title: 'Take this session out?',
+                message: `For a session that didn't happen: ${item.clientName.split(' ')[0]} gets the credit back and is told. If they didn't turn up, mark a no-show instead, which keeps the credit.`,
+                confirmLabel: 'Take it out',
+              }}
+            />
+          )}
           {!started && (
             <TransitionButton
               action={cancelBooking}

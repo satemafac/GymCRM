@@ -13,7 +13,7 @@
 // The test client's targets and client type are put back as they were found, in a `finally`.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { amountLabel, caloriesOf, forGrams, remaining, suggestTargets, sumEntries, weekSummary, yearsBetween } from '../src/lib/nutrition'
+import { amountLabel, BULK_SURPLUS, caloriesOf, CUT_DEFICIT, CUT_PROTEIN_G_PER_KG, forGrams, remaining, suggestTargets, sumEntries, weekSummary, yearsBetween } from '../src/lib/nutrition'
 import { fillWeek, LAPSED_DAYS, logStatus, sortRoster, statusText } from '../src/lib/nutrition-roster'
 
 config({ path: '.env.local' })
@@ -42,6 +42,17 @@ ok(
 ok('protein 2 g a kilo, fat a quarter of the calories, the rest carbs — to 5 g', 'protein' in s && s.protein === 135 && s.fat === 60 && s.carbs === 275)
 ok('and its calories are its macros’ by 4/4/9', 'calories' in s && s.calories === caloriesOf(s) && s.calories === 2180)
 ok('with nothing assumed, it says nothing about assumptions', 'notes' in s && s.notes.length === 0)
+// Weight loss and bulk beside maintenance (O25, his call of 2026-11-07).
+const opts = 'options' in s ? s.options : []
+const opt = (k: string) => opts.find((o) => o.kind === k)
+ok('three suggestions, in the order he reads them: weight loss, maintenance, bulk', opts.map((o) => o.kind).join() === 'cut,maintain,bulk')
+ok('maintenance is the suggestion it always was', JSON.stringify(opt('maintain')) === JSON.stringify({ kind: 'maintain', label: 'Maintenance', protein: 135, carbs: 275, fat: 60, calories: 2180 }))
+ok(
+  `weight loss: ${CUT_DEFICIT * 100}% under maintenance (1,738), protein up to ${CUT_PROTEIN_G_PER_KG} g/kg — 150 / 170 / 50`,
+  opt('cut')?.protein === 150 && opt('cut')?.carbs === 170 && opt('cut')?.fat === 50 && opt('cut')?.calories === 1730,
+)
+ok(`bulk: ${BULK_SURPLUS * 100}% over (2,389), protein as at maintenance — 135 / 315 / 65`, opt('bulk')?.protein === 135 && opt('bulk')?.carbs === 315 && opt('bulk')?.fat === 65 && opt('bulk')?.calories === 2385)
+ok('every suggestion’s calories are its grams’ by 4/4/9', opts.length === 3 && opts.every((o) => o.calories === caloriesOf(o)))
 const them = suggestTargets({ ...her, gender: 'Non-binary', trainingFrequency: null }, today)
 ok(
   'anyone not male or female gets the midpoint of the two, and it says so — as it does for missing training',

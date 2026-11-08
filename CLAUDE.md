@@ -87,7 +87,7 @@ pnpm verify:program-calendar # programs as weeks × days: copies at both steps, 
 pnpm verify:program-sale # selling one: storefront details, provisioning from the studio's today, replay, nothing empty for sale, older products
 pnpm verify:studio-time  # a typed time means studio time on a UTC server, and neither an action nor a form (on a Pacific-time phone too) reads one with new Date() — pure, under TZ=UTC
 pnpm verify:booking-series # weekly sessions: staff-only, 6 PM stays 6 PM across the clock change, credits end every series, clashes skipped, stop returns credits
-pnpm verify:nutrition    # nutrition: the intake suggestion and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking; the trainer's tab (summed in SQL, staff-only, who needs a nudge first)
+pnpm verify:nutrition    # nutrition: the intake suggestion (weight loss, maintenance, bulk) and 4/4/9, staff-only targets, a log only its client writes, the in-person rule, the roster, food search ranking; the trainer's tab (summed in SQL, staff-only, who needs a nudge first)
 pnpm verify:form-reset   # a controlled select is Select, a form with a controlled checkbox cancels the reset — static, pure
 pnpm verify:barcode      # barcode check digits + the Open Food Facts → foods mapping the service role writes — pure unit tests, no network
 pnpm verify:library-v2   # his v2 library's muscle-map proposal: our vocabulary, carried maps equal his reviewed ones, sheet in step — pure
@@ -101,7 +101,7 @@ pnpm verify:packages     # packages: edit, remove only what nobody bought (and a
 pnpm verify:reminder-times # the studio's reminder hours: staff-only, never re-asks the agreement; check-ins at his hour; the morning workout reminder — off by default, once, only within three hours, never a started or finished one
 ```
 
-All suites are expected green (**1588 assertions across 60 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1593 assertions across 60 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local

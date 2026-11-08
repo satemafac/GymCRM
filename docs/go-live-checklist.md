@@ -238,6 +238,8 @@ Not defects — scoped out or superseded. Listed so they are decisions, not surp
 
 **Target: a beta soft launch in November 2026** (agreed 2026-10-04), gated on [build-phases Phase 3.8](build-phases.md): live Stripe, the sending domain, a trainer-booked session walked to a client's phone, and clean data.
 
+**Payments: from 2027-01-01** (decided 2026-11-07, [meeting](meeting-2026-11-07.md) 12:23–13:10). He keeps Square through 2026-12-31, so the tax year runs through one system, and moves clients only once he has left Frederick. The app can go live before then without taking payments. So step 3's live keys go in during December, with the real-card test, and Acuity ($34/month) and Square are cancelled after the switch. Two device checks are now his this week: **§3.4** (he sends a form-check video from his phone mid-workout) and **§3.5** (he scans a barcode in Nutrition). His website copy ("Frederick and the DMV" → Northern Virginia) waits until his clients have been told, about 2026-11-20. That is confidential until then (build-phases O28).
+
 0. ~~Give Terrence his login (§2.6)~~ — ✅ **done 2026-09-09, he is testing.** Several §1 items are now things he can settle *in* the app rather than send us.
 1. Terrence returns §1 content → configure §1.2–1.8 in the app
 2. Fix §2.1 locations; set up §2.2 domain and §2.3 email domain

@@ -152,6 +152,7 @@ The full capability map, by domain. Priority tiers: **P0** = MVP core, **P1** = 
 ### 4.11 AI assistant — "Coach Copilot" (P2, planned/deferred)
 - Natural-language assistant over the app for **both** audiences on one shared tool registry: a client assistant (book / log / check-in by text or voice) and a trainer copilot (draft check-in replies, compliance summaries, assign/schedule). Reuses the existing RLS-guarded server actions as typed tools — zero new business logic — with **confirmation-gated writes** (model proposes, human confirms) and **zero-data-retention** model access. Reviewed + approved 2026-07-20, deferred to post-MVP. Full design: [designs/ai-assistant.md](designs/ai-assistant.md).
 - **Edge:** no sub-$100 coaching tool has a natural-language agent that actually *does* the booking/logging/replying; and the tool-registry design is **MCP-ready**, so external agents can drive the business.
+- **Raised again 2026-11-07** ([meeting](meeting-2026-11-07.md), 23:37–24:14): connecting the app to the assistants people already use (ChatGPT and the like), so they can read and update their training from there. The MCP-ready tool registry above is that connection point. The first AI feature he asked for, though, is **periodization** (build-phases O9), and its first version needs no model at all.
 
 ---
 
@@ -409,6 +410,16 @@ Architected in from day one, switched on in Phase 4. The platform he owns become
 - **$39–49/mo flat, unlimited clients**, deliberately anti-add-on (add-on sprawl and per-client tier jumps are the top documented churn drivers across competitors).
 - A **branded-PWA tier at $79–99/mo** undercuts the cheapest true white-label (Kahunas $99) while shipping in days, not the 4–6 weeks an app-store white-label needs.
 - **No payment skim** as a headline differentiator.
+- **First unprompted demand (2026-11-07):** a trainer at his Virginia gym asked for the full walkthrough on the spot. Terrence also wants multiple locations kept for future trainers. Packages per location (build-phases O27) is part of what a second trainer at another location would need.
+
+### 8.5 A self-serve tier for people without a trainer (idea, 2026-11-07)
+His idea ([meeting](meeting-2026-11-07.md), 24:14–25:16), unscheduled:
+- **The offer:** open the app to people without a trainer, who generate their own workouts from his library with AI. No coaching or feedback; about **$50/month**, "just like how the app Hevy does".
+- **Why it could work:** trust. People who already use such apps would rather support someone they know than "this random app from this random person".
+- **What it builds on:** the library, the workout player and logging, programs, and the AI layer (§4.11, O9).
+- **What it would need:** a consumer sign-up with no trainer workspace, a subscription, and generated programming people can trust without a trainer checking it.
+
+Related and exploratory: **AI-generated exercise demos using his own likeness** (21:56–22:27), as a long-term answer to filming ~650 videos. O17's suggested YouTube videos are the near-term answer.
 
 ---
 

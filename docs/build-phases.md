@@ -671,6 +671,94 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His call, 2026-11-07 — everything from the email landed; five new items
+
+Record: [meeting-2026-11-07.md](meeting-2026-11-07.md). He had already found and ticked off the
+5 November fixes before the call. "All the features, solid. You've done everything" (11:35).
+**Payments in the app from 2027-01-01** (Square until 2026-12-31); the app can go live before that.
+What follows is new, each checked against the code the day of the call.
+
+1. **O24 · Edit the past on the calendar.** He asked for this one first: "it doesn't let me do anything from
+   the past, even like from 15 minutes ago"; a booked session that didn't happen has to come out
+   so the credit isn't used (8:18–9:03).
+   *Verified:*
+   - Removing one is a screen gap only. `cancel_booking` already lets staff cancel a confirmed
+     session after it starts, as a timely cancel, and the credit comes back; the calendar's panel
+     hides **Cancel** once a session has started.
+   - Booking into the past is refused for everyone, trainers included, by `create_booking`
+     (20261027000002, deliberately, after a booking in the past turned up on 2026-10-27).
+   - Moving a session to another time exists nowhere, past or future.
+
+   **Plan:**
+   - (a) on a session that has started, staff get **Cancel — give the credit back**, worded so it
+     reads as "this didn't happen", beside Complete and No-show;
+   - (b) a trainer may book a session that already happened, as completed, taking the credit as a
+     booking does. A client's request stays future-only;
+   - (c) reschedule (change a session's time) as its own small step, since it applies to future
+     sessions too.
+
+   **Ask:** tell the client when he logs one after the fact? Small for (a), medium for (b) and (c).
+   🔨 **(a) built 2026-11-08, not yet deployed** (branch `claude/o24-past-sessions`; no
+   migration). On the calendar, once a confirmed session has started, the trainer sees **Didn't
+   happen** beside Complete and No-show. It cancels the session with the credit back, and the
+   client is told ("Your trainer cancelled your session … credit returned"). The confirmation
+   names the difference: a no-show keeps the credit. `verify:trainer-booking` (+2): a session
+   moved into the past and taken out by the trainer returns the credit to where it was before
+   booking; the client cancelling one after it started is late and gets nothing back. Both go
+   red if `cancel_booking` refuses started sessions. (b) and (c) are next.
+2. **O25 · Bulk and cut targets beside maintenance.** "Suggestion for bulk, suggestion for weight loss,
+   because right now there's only suggestion for maintenance" (14:19–14:49).
+   *Verified:* `suggestTargets` (`lib/nutrition.ts`) returns maintenance only, by design ("whether
+   this client should eat under or over it is his call").
+   **Plan:** three suggestions on the client's Nutrition section (cut, maintain, bulk), each one
+   tap to fill the form, still editable.
+   **Ask** his numbers before choosing defaults; a common start is −20% for a cut with protein
+   raised to 2.2 g/kg, and +10% for a bulk. Small.
+3. **O21 follow-up · Say it in the notification setting.** He asked for workout-finished notices,
+   shipped 2026-11-06, because the setting reads "This device will alert you to new check-ins,
+   replies, and bookings" (`push-toggle.tsx`; 9:21–9:48).
+   **Plan:** name everything that arrives: finished workouts, messages, form checks, bookings and
+   check-ins. Then confirm a finished workout reaches his own account. Tiny.
+   🔨 **Built 2026-11-08, not yet deployed** (same branch). The setting now has one sentence per
+   side (`PUSH_COVERS` in `push-toggle.tsx`). The trainer's lists bookings, cancellations,
+   requests, check-ins, finished workouts, form checks, messages and purchases. The client's lists
+   session reminders, booking changes, check-ins and workouts due, messages and packages sent. A new
+   notice type should be named there.
+4. **O26 · Program refresh reminders (optional).** Every 6–8 weeks he forgets to write the next block
+   (10:05–11:25). He'll use Tasks for now.
+   *Verified:* a client's program has a start date and a fixed run of dated workouts
+   (20261012000001), so when it runs out is known.
+   **Plan, if he wants it:** a "programs ending" card on Today, or a task created automatically a
+   week before a client's last scheduled workout. Small–medium.
+5. **O27 · Packages per location (later).** His reason for hidden packages: Frederick and Virginia pay
+   different prices (1:28–1:53). A package shown only to clients whose home location matches; the
+   home location already exists (Clients → Save location). Moot for him once Frederick closes;
+   worth it with a second trainer or location. Small–medium; not scheduled.
+6. **O28 · The app on his website.** His marketing site, which he thinks is on Vercel; he'll share the
+   login (38:04–38:47). A clear way in (sign in, and the program shop). **Also** replace "a trainer in
+   Frederick and the DMV" with Northern Virginia, **not before about 2026-11-20**, when his clients
+   will have been told (confidential until then). Small once we have access.
+
+Updated by the call:
+- **O17 (suggested videos)** is confirmed and unhurried: about 100 YouTube searches a day is fine.
+  Order: his own videos, then channels he recommends (he's listing them this week), then the best
+  general match. Still needs the YouTube key (go-live 2.8). Videos already play in the app; his
+  exercises simply have none.
+- **O9 (periodization)** is now specified. Pick a model on a program; he writes week 1 (3×12 at 65%
+  of max); the weeks after fill themselves (3×10 at 70%, 3×8 at 80%, 3×6 at 85%). His examples are
+  fixed tables, so **the first version needs no AI**: a progression per model applied to the
+  program's sets, reps and percentage. Use a model only where a scheme needs judgement, through the
+  AI Gateway on a pay-as-you-go key (his Gemini Workspace or ChatGPT chat plan is unlikely to
+  include API access). Percentages need a max: the app already estimates one from logged sets
+  (`verify:stats`). He'll explain the models out loud rather than write them up.
+- **O3** carries a new rule: **libraries are per workspace and never overwritten** (7:00–7:23).
+  His holds ~658 exercises of his own now, so the v2 library is for new workspaces, and his
+  muscle-map review applies to his workspace's copies.
+
+**Order from here (2026-11-07):** O24 (a) and the O21 sentence → O25 → O24 (b) and (c) → O17 once
+the key and his channels arrive → O9 (fixed-table progression first) → O28 when the login arrives
+(copy after 2026-11-20) → O26 and O27 if he asks. Stripe live on his account well before 2027-01-01.
+
 ### His email, 2026-11-05 — eight asks from his clients' first weeks
 
 He has been collecting feedback from the people he has set up, and wants to go through it on the

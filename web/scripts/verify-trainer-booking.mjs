@@ -433,6 +433,40 @@ async function run() {
     await trainer.rpc('cancel_booking', { _booking: keep.data.id, _reason: 'test' })
     ok('cancelling a trainer-booked session returns the credit', (await balance()) === afterBook + 1)
 
+    // ---- a session that didn't happen (O24, his call of 2026-11-07) ------------------------
+    // Booked for real (the credit comes off), then its hour comes and goes: the times are moved
+    // into the past, stamped so cleanup finds it. The trainer takes it out from the calendar
+    // ("Didn't happen") and the credit comes back to where it was before the booking. The client
+    // cancelling the same thing after the fact is a late cancel and gets nothing back.
+    // cancel_booking always drew that line; the calendar was missing the trainer's button.
+    const intoThePast = (id) =>
+      admin
+        .from('bookings')
+        .update({
+          starts_at: new Date(Date.now() - 3 * 3600_000).toISOString(),
+          ends_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+          client_note: PAST_NOTE,
+        })
+        .eq('id', id)
+    await setBalance(4)
+    const s6 = at(4, 15)
+    const didntHappen = await book(trainer, { _client: clientId, _location: null, _trainer: trainerId, _starts_at: s6, _ends_at: plusHour(s6), _note: null })
+    ok('(booking it takes the credit)', !didntHappen.error && (await balance()) === 3)
+    await intoThePast(didntHappen.data.id)
+    const takenOut = await trainer.rpc('cancel_booking', { _booking: didntHappen.data.id, _reason: null })
+    ok(
+      'a session that has already started can be taken out by the trainer — the credit comes back',
+      !takenOut.error && (await balance()) === 4,
+    )
+    const s7 = at(4, 16)
+    const skipped = await book(trainer, { _client: clientId, _location: null, _trainer: trainerId, _starts_at: s7, _ends_at: plusHour(s7), _note: null })
+    await intoThePast(skipped.data.id)
+    const byClientAfter = await client.rpc('cancel_booking', { _booking: skipped.data.id, _reason: null })
+    ok(
+      '…while the client cancelling one after it started is late, and gets nothing back',
+      !byClientAfter.error && (await balance()) === 3,
+    )
+
     // ---- a cancel tells the other side -------------------------------------
     // Through lib/booking-cancel.ts, the body of the cancelBooking action, signed in as the
     // real trainer and client. cancel_booking itself only moves the credit: telling people is

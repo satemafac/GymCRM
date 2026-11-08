@@ -69,7 +69,7 @@ pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy
 pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late; on a client of its own, leaving everyone else as it found them
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
-pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past
+pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past; a session that didn't happen is taken out by the trainer with its credit back
 pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
 pnpm verify:video       # YouTube link parsing, the embed allowlist + the iframe sandbox — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
@@ -101,7 +101,7 @@ pnpm verify:packages     # packages: edit, remove only what nobody bought (and a
 pnpm verify:reminder-times # the studio's reminder hours: staff-only, never re-asks the agreement; check-ins at his hour; the morning workout reminder — off by default, once, only within three hours, never a started or finished one
 ```
 
-All suites are expected green (**1585 assertions across 60 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1588 assertions across 60 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local

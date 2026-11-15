@@ -184,6 +184,13 @@ export const createBookingSchema = z.object({
   note: z.string().max(500).optional(),
 })
 
+// Moving a confirmed session (O24 c): the new start and end, typed as studio wall-clock time.
+export const moveBookingSchema = z.object({
+  bookingId: z.string().uuid(),
+  startsAt: z.string().min(1, 'Pick a time'),
+  endsAt: z.string().min(1, 'Pick a time'),
+})
+
 // Booking a client in every week (O5). The first session is typed like any other — studio
 // wall-clock, "2026-10-27T18:00" — and the database works out every later week from that
 // date and time in the studio's zone, so 6 PM stays 6 PM when the clocks change.

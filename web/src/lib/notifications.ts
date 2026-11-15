@@ -9,6 +9,7 @@ import {
   sendPurchaseEmail,
   sendSessionReminderEmail,
   sendPackageOfferEmail,
+  sendBookingMovedEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
 import { sessionReminder } from '@/lib/session-reminder'
@@ -1067,5 +1068,75 @@ export async function notifyWorkoutReminder(params: {
     ])
   } catch (e) {
     return { error: e instanceof Error ? e.message : 'Could not send it.' }
+  }
+}
+
+// A session the trainer logged after it happened (O24 b). It used a credit, so the client hears
+// of it — quietly: in-app and push, no email. To notifyTarget, so a family member's reaches the
+// guardian.
+export async function notifySessionRecorded(params: { tenantId: string; clientId: string; startsAt: string }): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const target = await notifyTarget(admin, params.clientId)
+    let forName: string | undefined
+    if (target !== params.clientId) {
+      const { data: kid } = await admin.from('profiles').select('full_name').eq('id', params.clientId).maybeSingle()
+      forName = kid?.full_name || 'your family member'
+    }
+    await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'session_recorded',
+        title: forName ? `A session for ${forName} was logged` : 'Your trainer logged a session',
+        body: `${formatDateTime(params.startsAt, DEFAULT_TZ)} ET · 1 credit used`,
+      },
+    ])
+  } catch {
+    // ignore
+  }
+}
+
+// The trainer moved a confirmed session (O24 c) to a time still ahead: in-app, push and email, like
+// a booking — the client has to know where to be. A move into the past is bookkeeping (when it
+// really happened) and tells nobody; the caller decides that.
+export async function notifyBookingMoved(params: {
+  tenantId: string
+  clientId: string
+  fromIso: string
+  toIso: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [sender, { data: client }, target] = await Promise.all([
+      tenantSender(admin, params.tenantId),
+      admin.from('profiles').select('full_name, email, managed_by').eq('id', params.clientId).maybeSingle(),
+      notifyTarget(admin, params.clientId),
+    ])
+    let to = client?.email ?? null
+    let forName: string | undefined
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin.from('profiles').select('email').eq('id', client.managed_by).maybeSingle()
+      to = guardian?.email ?? null
+      forName = client.full_name || 'Your family member'
+    }
+    const toText = `${formatDateTime(params.toIso, DEFAULT_TZ)} ET`
+    const fromText = `${formatDateTime(params.fromIso, DEFAULT_TZ)} ET`
+    await Promise.all([
+      pushInApp(admin, [
+        {
+          tenant_id: params.tenantId,
+          recipient_id: target,
+          type: 'booking_moved',
+          title: forName ? `${forName}'s session moved` : 'Your trainer moved your session',
+          body: `Now ${toText} (was ${fromText})`,
+        },
+      ]),
+      to
+        ? sendBookingMovedEmail({ to, sender, tenantName: sender.name ?? 'your studio', fromText, toText, forName })
+        : Promise.resolve(),
+    ])
+  } catch {
+    // ignore
   }
 }

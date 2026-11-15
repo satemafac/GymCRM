@@ -7,6 +7,8 @@ import { approveBooking, cancelBooking, completeBooking, markNoShow } from '@/ap
 import { BookClientForm } from '@/components/booking/book-client-form'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { TransitionButton } from '@/components/booking/transition-button'
+import { LogPastForm } from '@/components/schedule/log-past-form'
+import { MoveForm } from '@/components/schedule/move-form'
 import { clockText, dayText, slotAt, type Placed } from '@/lib/calendar'
 import { cn } from '@/lib/utils'
 
@@ -18,7 +20,8 @@ import { cn } from '@/lib/utils'
 const HOUR_PX = 64
 const MIN_BLOCK_PX = 28
 
-type Panel = { kind: 'item'; id: string } | { kind: 'book'; startsAt?: string } | null
+// 'log' is a session that already happened (O24 b): a past slot opens it instead of booking.
+type Panel = { kind: 'item'; id: string } | { kind: 'book'; startsAt?: string } | { kind: 'log'; startsAt?: string } | null
 
 const STATUS_WORD: Record<string, string | null> = {
   confirmed: null,
@@ -80,6 +83,8 @@ export function ScheduleCalendar({
 
   // The first free half hour from now, for "Book a client in" on today; 9 AM on a day ahead.
   const defaultSlot = (day: string) => (day === now.day ? slotAt(day, now.minutes + 30) : `${day}T09:00`)
+  // For "Log a past session": an hour ago on today, 9 AM on a day gone by.
+  const pastSlot = (day: string) => (day === now.day ? slotAt(day, Math.max(0, now.minutes - 60)) : `${day}T09:00`)
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-6">
@@ -93,7 +98,7 @@ export function ScheduleCalendar({
           now={now}
           selectedId={selected?.id ?? null}
           onSelect={(id) => setPanel({ kind: 'item', id })}
-          onEmptySlot={(startsAt) => setPanel({ kind: 'book', startsAt })}
+          onEmptySlot={(startsAt, past) => setPanel({ kind: past ? 'log' : 'book', startsAt })}
         />
       </div>
 
@@ -105,6 +110,15 @@ export function ScheduleCalendar({
             <BookPanel
               key={shown.startsAt ?? 'none'}
               startsAt={shown.startsAt}
+              clients={clients}
+              locations={locations}
+              onClose={() => setPanel(null)}
+            />
+          ) : shown?.kind === 'log' ? (
+            <LogPanel
+              key={shown.startsAt ?? 'none'}
+              startsAt={shown.startsAt}
+              now={now}
               clients={clients}
               locations={locations}
               onClose={() => setPanel(null)}
@@ -151,10 +165,14 @@ export function ScheduleCalendar({
           items={placed[phoneDay] ?? []}
           now={now}
           isPast={days.find((d) => d.day === phoneDay)?.isPast ?? false}
+          isToday={phoneDay === now.day}
           booking={shown?.kind === 'book'}
           onBook={() => setPanel({ kind: 'book', startsAt: defaultSlot(phoneDay) })}
           onCloseBook={() => setPanel(null)}
           bookStartsAt={shown?.kind === 'book' ? shown.startsAt : undefined}
+          logging={shown?.kind === 'log'}
+          onLog={() => setPanel({ kind: 'log', startsAt: pastSlot(phoneDay) })}
+          logStartsAt={shown?.kind === 'log' ? shown.startsAt : undefined}
           clients={clients}
           locations={locations}
         />
@@ -180,7 +198,8 @@ function WeekGrid({
   now: { day: string; minutes: number }
   selectedId: string | null
   onSelect: (id: string) => void
-  onEmptySlot: (startsAt: string) => void
+  /** A slot's studio time, and whether it has already gone (log it) rather than ahead (book it). */
+  onEmptySlot: (startsAt: string, past: boolean) => void
 }) {
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i)
   const height = (endHour - startHour) * HOUR_PX
@@ -214,15 +233,14 @@ function WeekGrid({
         {days.map((d) => (
           <div
             key={d.day}
-            className={cn('relative border-l border-border', d.isPast ? 'bg-elevated/30' : 'cursor-pointer')}
+            className={cn('relative cursor-pointer border-l border-border', d.isPast && 'bg-elevated/30')}
             style={{ height }}
-            // An empty slot books a client in at that time — mouse only; the keyboard has the
-            // "Book a client in" button beside the grid. Never a time that has already gone.
+            // An empty slot ahead books a client in at that time; one that has gone logs a session
+            // that happened (O24 b) — mouse only; the keyboard has the buttons beside the grid.
             onClick={(e) => {
               if (e.target !== e.currentTarget) return
               const minutes = startHour * 60 + (e.nativeEvent.offsetY / HOUR_PX) * 60
-              if (d.isPast || (d.isToday && minutes < now.minutes)) return
-              onEmptySlot(slotAt(d.day, minutes))
+              onEmptySlot(slotAt(d.day, minutes), d.isPast || (d.isToday && minutes < now.minutes))
             }}
           >
             {hours.map((h) => (
@@ -289,7 +307,7 @@ function WeekSummary({ sessions, requests, onBook }: { sessions: number; request
         {requests > 0 ? ` · ${requests} waiting on you` : ''}
       </p>
       <BookButton onClick={onBook} />
-      <p className="text-xs text-subtle">Tap a session to see it, or an empty time to book a client into it.</p>
+      <p className="text-xs text-subtle">Tap a session to see it or move it. Tap an empty time ahead to book a client in, or one that has gone to log a session that happened.</p>
     </div>
   )
 }
@@ -329,6 +347,30 @@ function BookPanel({
   )
 }
 
+function LogPanel({
+  startsAt,
+  now,
+  clients,
+  locations,
+  onClose,
+}: {
+  startsAt?: string
+  now: { day: string; minutes: number }
+  clients: { id: string; name: string; balance: number }[]
+  locations: { id: string; name: string }[]
+  onClose: () => void
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-medium text-fg">Log a past session</h2>
+        <CloseButton onClick={onClose} />
+      </div>
+      <LogPastForm defaultStartsAt={startsAt} now={now} clients={clients} locations={locations} />
+    </div>
+  )
+}
+
 function CloseButton({ onClick, label = 'Close' }: { onClick: () => void; label?: string }) {
   return (
     <button
@@ -355,6 +397,7 @@ function ItemPanel({
   level?: 2 | 3
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const [moving, setMoving] = useState(false)
   const H = level === 3 ? 'h3' : 'h2'
   const inPanel = !!onClose
   // Choosing a block moves focus here, so a keyboard or screen-reader user lands on what opened —
@@ -445,6 +488,15 @@ function ItemPanel({
               }}
             />
           )}
+          {/* O24 c: to another time, before or after it starts — same session, same credit. */}
+          <button
+            type="button"
+            aria-expanded={moving}
+            onClick={() => setMoving((m) => !m)}
+            className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-muted transition-[transform,border-color,color] duration-150 hover:border-border-strong hover:text-fg active:scale-[0.98]"
+          >
+            Move
+          </button>
           {!started && (
             <TransitionButton
               action={cancelBooking}
@@ -461,6 +513,9 @@ function ItemPanel({
           )}
         </div>
       )}
+      {item.status === 'confirmed' && moving && (
+        <MoveForm key={`${item.id}-${item.startMin}`} bookingId={item.id} day={item.day} startMin={item.startMin} endMin={item.endMin} />
+      )}
     </div>
   )
 }
@@ -470,10 +525,14 @@ function DayAgenda({
   items,
   now,
   isPast,
+  isToday,
   booking,
   bookStartsAt,
   onBook,
   onCloseBook,
+  logging,
+  logStartsAt,
+  onLog,
   clients,
   locations,
 }: {
@@ -481,10 +540,14 @@ function DayAgenda({
   items: Placed[]
   now: { day: string; minutes: number }
   isPast: boolean
+  isToday: boolean
   booking: boolean
   bookStartsAt?: string
   onBook: () => void
   onCloseBook: () => void
+  logging: boolean
+  logStartsAt?: string
+  onLog: () => void
   clients: { id: string; name: string; balance: number }[]
   locations: { id: string; name: string }[]
 }) {
@@ -506,12 +569,25 @@ function DayAgenda({
           ))}
         </ul>
       )}
-      {!isPast &&
-        (booking ? (
-          <BookPanel key={bookStartsAt ?? 'none'} startsAt={bookStartsAt} clients={clients} locations={locations} onClose={onCloseBook} />
-        ) : (
-          <BookButton onClick={onBook} />
-        ))}
+      {booking && !isPast ? (
+        <BookPanel key={bookStartsAt ?? 'none'} startsAt={bookStartsAt} clients={clients} locations={locations} onClose={onCloseBook} />
+      ) : logging && (isPast || isToday) ? (
+        <LogPanel key={logStartsAt ?? 'none'} startsAt={logStartsAt} now={now} clients={clients} locations={locations} onClose={onCloseBook} />
+      ) : (
+        <div className="space-y-2">
+          {!isPast && <BookButton onClick={onBook} />}
+          {/* A day gone by, or earlier today: a session that happened but was never booked (O24 b). */}
+          {(isPast || isToday) && (
+            <button
+              type="button"
+              onClick={onLog}
+              className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-border px-4 text-sm font-medium text-muted transition-[transform,border-color,color] duration-150 hover:border-border-strong hover:text-fg active:scale-[0.98]"
+            >
+              Log a past session
+            </button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

@@ -487,3 +487,31 @@ export async function sendPackageOfferEmail(opts: {
   if (error) return { sent: false, reason: error.message }
   return { sent: true }
 }
+
+// The trainer moved a confirmed session to a new time (O24 c) that is still ahead. To the client,
+// or to the guardian of a family member, addressed about them.
+export async function sendBookingMovedEmail(opts: {
+  to: string
+  sender: TenantSender | null
+  tenantName: string
+  fromText: string
+  toText: string
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const { error } = await resend.emails.send({
+    ...envelope(opts.sender),
+    to: opts.to,
+    subject: opts.forName ? `${opts.forName}'s session has moved` : 'Your session has moved',
+    html: wrap(
+      `<h2 style="margin:0 0 8px">Session moved</h2>
+       <p>${esc(opts.tenantName)} has moved ${esc(opts.forName ? `${opts.forName}'s` : 'your')} session to
+          <strong>${esc(opts.toText)}</strong>. It was ${esc(opts.fromText)}.</p>
+       <p>Nothing to do: the same session, the same credit. If the new time doesn't work, cancel it in the app.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'View my sessions')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}

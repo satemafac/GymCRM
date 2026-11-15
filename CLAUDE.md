@@ -69,7 +69,7 @@ pnpm verify:waiver      # waiver: versioned re-prompt (wording AND quoted policy
 pnpm verify:expiry      # credit expiry: deadline rules, the sweep, staff override + date units; when a client's cancel is late; on a client of its own, leaving everyone else as it found them
 pnpm verify:gating      # client type: trainer-only, in-person sees zero templates, buyers exempt
 pnpm verify:form-videos # form-check videos: storage paths, review guard, client-only delete
-pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past; a session that didn't happen is taken out by the trainer with its credit back
+pnpm verify:trainer-booking # trainer books a client in: staff gate, deduct-on-create, double-book guards; a cancel tells the other side, late or not; nobody books or requests a session in the past; a session that didn't happen is taken out by the trainer with its credit back; one that happened unbooked is logged as done for a credit; a confirmed one moves (same credit, reminder re-armed, client told only when it's still ahead)
 pnpm verify:agreement   # client agreement: tenant-derived title, rendered on read, SQL renderer in step — pure unit tests
 pnpm verify:video       # YouTube link parsing, the embed allowlist + the iframe sandbox — pure unit tests
 pnpm verify:muscle-map  # our muscle vocabulary -> the body model's regions — pure unit tests
@@ -101,7 +101,7 @@ pnpm verify:packages     # packages: edit, remove only what nobody bought (and a
 pnpm verify:reminder-times # the studio's reminder hours: staff-only, never re-asks the agreement; check-ins at his hour; the morning workout reminder — off by default, once, only within three hours, never a started or finished one
 ```
 
-All suites are expected green (**1593 assertions across 60 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1610 assertions across 60 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -203,7 +203,9 @@ have sent everyone who took it up into a late cancel; nothing in a suite could k
 reading the reminder against the policy did. The rule is one SQL claim
 (`claim_due_session_reminders`), marked in the statement that returns it, and `updated_at` stands
 for "confirmed at" only because no write leaves a booking confirmed except `approve_booking` —
-a future reschedule must decide whether it is news and clear `reminder_sent_at` if so. Its DB
+`move_booking` (O24 c, 20261115000001) is that reschedule: a move is news, so it clears
+`reminder_sent_at` and lets `updated_at` advance, and a session moved to within half a day gets the
+move notice instead of a reminder. Its DB
 suite picks a time zone per claim so the time of day is under test control. **Check-in reminders
 follow the same rule** (20261106000001): from 7 PM on the due day — or the hour the studio
 chose (20261107000004, O20b) — on the studio's clock, swept

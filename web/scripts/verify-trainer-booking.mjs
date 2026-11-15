@@ -467,6 +467,55 @@ async function run() {
       !byClientAfter.error && (await balance()) === 3,
     )
 
+    // ---- logging a session that happened (O24 b) -------------------------------------------
+    // Through lib/booking-change.ts, the body of the logPastSession action, as the real trainer;
+    // the client reads their own bell. Everything is stamped PAST_NOTE so cleanup finds it.
+    const { recordPastSessionAndNotify, moveBookingAndNotify } = await import('../src/lib/booking-change')
+    const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString()
+    const log = (startsAt, endsAt) =>
+      recordPastSessionAndNotify(trainer, { tenantId, clientId, locationId: null, trainerId, startsAt, endsAt, note: PAST_NOTE })
+    await setBalance(4)
+    const logged = await log(hoursAgo(30), hoursAgo(29))
+    const { data: loggedRow } = await admin.from('bookings').select('status').eq('id', logged.id ?? '').maybeSingle()
+    ok('a session that happened but was never booked is logged — as done', !logged.error && loggedRow?.status === 'completed')
+    ok('…and uses a credit, as a booking does', (await balance()) === 3)
+    const { data: loggedBell } = await client.from('notifications').select('title, body').eq('type', 'session_recorded')
+    ok('…and the client is told, with the credit it used', (loggedBell ?? []).some((n) => n.title === 'Your trainer logged a session' && /1 credit used/.test(n.body ?? '')))
+    ok('the same time cannot be logged twice — a session that happened is in the way', /already has a session/.test((await log(hoursAgo(30), hoursAgo(29))).error ?? ''))
+    ok('a time still ahead is booked, not logged', /has not come yet/.test((await log(new Date(Date.now() + 3600_000).toISOString(), new Date(Date.now() + 7200_000).toISOString())).error ?? ''))
+    ok('only the last 90 days', /last 90 days/.test((await log(hoursAgo(24 * 91), hoursAgo(24 * 91 - 1))).error ?? ''))
+    const byClientLog = await client.rpc('record_past_session', { _tenant: tenantId, _client: clientId, _location: null, _trainer: null, _starts_at: hoursAgo(50), _ends_at: hoursAgo(49), _note: PAST_NOTE })
+    ok('a client cannot log one', /not allowed/.test(byClientLog.error?.message ?? ''))
+    await setBalance(0)
+    const brokeLog = await log(hoursAgo(54), hoursAgo(53))
+    ok('with no credits left it is refused, and nothing is written', /insufficient credits/.test(brokeLog.error ?? '') && (await balance()) === 0)
+
+    // ---- moving a session (O24 c) -----------------------------------------------------------
+    await setBalance(4)
+    const s8 = at(5, 10)
+    const mv = await book(trainer, { _client: clientId, _location: null, _trainer: trainerId, _starts_at: s8, _ends_at: plusHour(s8), _note: PAST_NOTE })
+    await admin.from('bookings').update({ reminder_sent_at: new Date().toISOString() }).eq('id', mv.data.id)
+    const afterMvBook = await balance()
+    const to = at(5, 12)
+    const moved = await moveBookingAndNotify(trainer, { bookingId: mv.data.id, startsAt: to, endsAt: plusHour(to) })
+    const { data: mvRow } = await admin.from('bookings').select('starts_at, ends_at, reminder_sent_at, status').eq('id', mv.data.id).single()
+    ok('the trainer moves a confirmed session to another time', !moved.error && Date.parse(mvRow.starts_at) === Date.parse(to) && Date.parse(mvRow.ends_at) === Date.parse(plusHour(to)))
+    ok('…the same session: no credit moves', (await balance()) === afterMvBook && mvRow.status === 'confirmed')
+    ok('…and the reminder is re-armed for the new time', mvRow.reminder_sent_at === null)
+    const { data: movedBell } = await client.from('notifications').select('body').eq('type', 'booking_moved')
+    ok('…and the client is told the new time and the old', moved.toldClient === true && (movedBell ?? []).some((n) => /^Now .* \(was .*\)$/.test(n.body ?? '')))
+    const clashAt = at(5, 15)
+    await book(trainer, { _client: clientId, _location: null, _trainer: trainerId, _starts_at: clashAt, _ends_at: plusHour(clashAt), _note: PAST_NOTE })
+    ok('it cannot land on another of their sessions', /already has a session/.test((await moveBookingAndNotify(trainer, { bookingId: mv.data.id, startsAt: clashAt, endsAt: plusHour(clashAt) })).error ?? ''))
+    const byClientMove = await client.rpc('move_booking', { _booking: mv.data.id, _starts_at: at(5, 17), _ends_at: plusHour(at(5, 17)) })
+    ok('a client cannot move one', /not allowed/.test(byClientMove.error?.message ?? ''))
+    const toldBefore = (movedBell ?? []).length
+    const back = await moveBookingAndNotify(trainer, { bookingId: mv.data.id, startsAt: hoursAgo(6), endsAt: hoursAgo(5) })
+    const { data: movedBellAfter } = await client.from('notifications').select('id').eq('type', 'booking_moved')
+    ok('moved into the past — held at another time — it is bookkeeping: nobody is told', !back.error && back.toldClient === false && (movedBellAfter ?? []).length === toldBefore)
+    ok('…and it can then be marked done', !(await trainer.rpc('complete_booking', { _booking: mv.data.id })).error)
+    ok('a session that is no longer confirmed cannot be moved', /cannot move a completed booking/.test((await moveBookingAndNotify(trainer, { bookingId: mv.data.id, startsAt: to, endsAt: plusHour(to) })).error ?? ''))
+
     // ---- a cancel tells the other side -------------------------------------
     // Through lib/booking-cancel.ts, the body of the cancelBooking action, signed in as the
     // real trainer and client. cancel_booking itself only moves the credit: telling people is

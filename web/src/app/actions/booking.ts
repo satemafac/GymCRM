@@ -4,12 +4,14 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionContext } from '@/lib/auth-context'
 import { cancelBookingAndNotify } from '@/lib/booking-cancel'
+import { moveBookingAndNotify, recordPastSessionAndNotify } from '@/lib/booking-change'
 import {
   bookingRequestSchema,
   createBookingSchema,
   bookingSeriesSchema,
   adjustCreditsSchema,
   creditDeadlineSchema,
+  moveBookingSchema,
 } from '@/lib/validators'
 import { endOfDayIso, STUDIO_TIME_ZONE } from '@/lib/utils'
 import { studioTimeToIso, studioDateOf } from '@/lib/studio-time'
@@ -100,6 +102,76 @@ export async function createBooking(_prev: ActionState, formData: FormData): Pro
   revalidatePath('/dashboard')
   revalidatePath(`/dashboard/clients/${parsed.data.clientId}`)
   return { ok: 'Session booked — they have been told.' }
+}
+
+// A session that happened but was never booked (O24 b, his call of 2026-11-07). Logged as
+// completed and paid for with one credit, like a booking; the client is told, quietly. The rules
+// are record_past_session's: staff only, the last 90 days, no clash for either of them.
+export async function logPastSession(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!ctx.isCoach) return { error: 'Only trainers can log a session.' }
+
+  const parsed = createBookingSchema.safeParse({
+    tenantId: ctx.active.tenant_id,
+    clientId: formData.get('clientId'),
+    locationId: formData.get('locationId') || undefined,
+    startsAt: formData.get('startsAt'),
+    endsAt: formData.get('endsAt'),
+    note: formData.get('note') || undefined,
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const startsAt = studioTimeToIso(parsed.data.startsAt)
+  const endsAt = studioTimeToIso(parsed.data.endsAt)
+  if (!startsAt || !endsAt) return { error: 'Pick a time.' }
+
+  const supabase = await createClient()
+  const res = await recordPastSessionAndNotify(supabase, {
+    tenantId: parsed.data.tenantId,
+    clientId: parsed.data.clientId,
+    locationId: parsed.data.locationId ?? null,
+    trainerId: ctx.profileId,
+    startsAt,
+    endsAt,
+    note: parsed.data.note ?? null,
+  })
+  if ('error' in res) {
+    if (/insufficient credits/i.test(res.error)) return { error: 'They have no session credits left — add one first, then log it.' }
+    if (/has not come yet/i.test(res.error)) return { error: "That time hasn't come yet — book it instead." }
+    if (/last 90 days/i.test(res.error)) return { error: 'Only sessions from the last 90 days can be logged.' }
+    return { error: friendly(res.error) }
+  }
+  revalidatePath('/dashboard')
+  revalidatePath(`/dashboard/clients/${parsed.data.clientId}`)
+  return { ok: 'Logged as done — one credit used, and they have been told.' }
+}
+
+// Move a confirmed session to another time (O24 c), before or after it starts. Same session, same
+// credit. The client is told only when the new time is still ahead.
+export async function moveBooking(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await getSessionContext()
+  if (!ctx?.active) return { error: 'You are not part of a workspace yet.' }
+  if (!ctx.isCoach) return { error: 'Only trainers can move a session.' }
+
+  const parsed = moveBookingSchema.safeParse({
+    bookingId: formData.get('bookingId'),
+    startsAt: formData.get('startsAt'),
+    endsAt: formData.get('endsAt'),
+  })
+  if (!parsed.success) return { error: parsed.error.issues[0].message }
+  const startsAt = studioTimeToIso(parsed.data.startsAt)
+  const endsAt = studioTimeToIso(parsed.data.endsAt)
+  if (!startsAt || !endsAt) return { error: 'Pick a time.' }
+
+  const supabase = await createClient()
+  const res = await moveBookingAndNotify(supabase, { bookingId: parsed.data.bookingId, startsAt, endsAt })
+  if ('error' in res) {
+    if (/cannot move a/i.test(res.error)) return { error: 'Only a confirmed session can be moved.' }
+    if (/within the last 90 days/i.test(res.error)) return { error: 'A session can only be moved within the last 90 days.' }
+    return { error: friendly(res.error) }
+  }
+  revalidatePath('/dashboard')
+  return { ok: res.toldClient ? 'Moved — they have been told.' : 'Moved.' }
 }
 
 // One form, two outcomes: "+ Book a client in" books a single session, or — with "Repeat

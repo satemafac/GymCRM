@@ -671,6 +671,67 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-11-12 — the YouTube channels, and the periodization spec
+
+Two follow-ups to the call, on the "UPP App Updates 11/05" thread. He wrote them "to make it easier
+for you to implement".
+
+1. **Channels for suggested videos (O17).** Six, picked as libraries of single-movement clips
+   rather than workouts or vlogs:
+
+   | Channel | Clips | Strongest for |
+   |---|---|---|
+   | T Nation (@Tnation) | 10–30 s, silent or minimal cues | barbell, dumbbell and specialty lifts |
+   | Muscle & Strength (@muscleandstrength) | 30–60 s tutorials | machines, cables, free weights |
+   | Scott Herman Fitness (@scotthermanfitness) | 1–2 min breakdowns | nearly every standard gym exercise |
+   | Renaissance Periodization (@RenaissancePeriodization) | 30–90 s technique | hypertrophy and strict form, by muscle group |
+   | DAREBEE (@darebees) | 10–15 s silent loops | bodyweight and home exercises |
+   | Calisthenicmovement (@calimove) | 1–3 min progressions | bodyweight progressions and mobility |
+
+   **His two notes, and where we stand:**
+   - **Embed only, never download or rehost.** That is how the app already plays video: YouTube's
+     own player on `youtube-nocookie.com` (`lib/video.ts`).
+   - **Match by standard names, store the video on each exercise.** We already do the storing
+     (`exercises.video_url`).
+   - He also points to licensed libraries (ExerciseDB API, Muscle & Motion, Central Athlete) for
+     unbranded video. That's a paid alternative; not needed while embedding works.
+
+   **What this changes in O17.**
+   - **Read the channels, don't search them.** A YouTube search costs 100 of the 10,000 daily quota
+     units, the "about 100 a day" from the call. Listing a channel's uploads costs about 1 unit per
+     50 videos. Reading all six catalogues costs roughly one day's quota. His ~658 exercises are
+     then matched against those titles locally, and only the leftovers fall back to search. So his
+     whole library can be offered in days rather than a week of searches, with no renaming of his
+     exercises.
+   - **The preferred channel follows the exercise's category:** DAREBEE and Calisthenicmovement
+     for bodyweight; Muscle & Strength for machines and cables; T Nation and Renaissance
+     Periodization for barbell and hypertrophy work; Scott Herman as the catch-all.
+   - His own videos still come first. **His own channel's link is still to come.**
+   - Blocked only on the YouTube key (go-live 2.8).
+2. **The periodization spec (O9).** Eleven phase prescriptions (sets, reps, % 1RM, RPE, rest, tempo
+   and a weekly rule), nine models (linear, block, triphasic, daily and weekly undulating,
+   conjugate, reverse linear, 3:1 step loading, wave loading), a JSON config and a primary /
+   accessory rule. Compiled with Gemini. Transcribed with our review in
+   **[periodization-spec.md](periodization-spec.md)**.
+   - **What it means for the data:** workout rows need **tempo, intensity (% 1RM), target RPE and
+     a primary/accessory tier**, none of which exist yet (today: sets, reps text, weight text,
+     rest, notes).
+   - **Loads:** a percentage becomes pounds from the client's estimated max, which the app already
+     works out from logged sets.
+   - **Recommended first version:** a deterministic engine for the models that change by week or
+     by day (linear, reverse linear, block, triphasic, WUP, step loading, DUP), applied to a
+     Program with a preview. Wave loading needs per-set prescriptions, and conjugate needs exercise
+     rotation (an AI job), so both come later. Bar-speed rules aren't measurable.
+   - **Before building, six inconsistencies need his answers** (spec §5.2): linear's prose vs its
+     JSON, block's week allocation and deload rule, peaking sets, the two accessory rules, whether
+     ranges climb across a block, and triphasic's taper.
+3. **The calendar.** His reply of 5 Nov 1:01 PM asked us to hold the calendar until he could show
+   us on Sunday. We had already built O19 on 6 Nov; he reviewed it on the 7 Nov call ("solid"), and
+   what he meant to show became O24 (editing the past). Nothing is outstanding.
+
+**Order unchanged:** O24 (b) and (c) → O17 once the YouTube key is set → O9 once he has answered
+spec §5.2 → O28 → O26 and O27 if he asks.
+
 ### His call, 2026-11-07 — everything from the email landed; five new items
 
 Record: [meeting-2026-11-07.md](meeting-2026-11-07.md). He had already found and ticked off the
@@ -705,7 +766,24 @@ What follows is new, each checked against the code the day of the call.
    names the difference: a no-show keeps the credit. `verify:trainer-booking` (+2): a session
    moved into the past and taken out by the trainer returns the credit to where it was before
    booking; the client cancelling one after it started is late and gets nothing back. Both go
-   red if `cancel_booking` refuses started sessions. (b) and (c) are next.
+   red if `cancel_booking` refuses started sessions.
+   🔨 **(b) and (c) built 2026-11-15, not yet deployed** (branch `claude/o24-past-and-move`;
+   migration `20261115000001`).
+   - **Log a past session.** A past slot on the calendar, or **Log a past session** on a phone's
+     day, opens a form; `record_past_session` writes it as done and takes one credit as a booking
+     does. Staff only, the last 90 days, refused on a clash (a session that happened counts) or an
+     empty balance. The client gets a quiet in-app note ("Your trainer logged a session · 1 credit
+     used", no email) — his open question, defaulted to telling them because a credit moved.
+     `create_booking` stays future-only.
+   - **Move.** Every confirmed session has **Move** (a new time, keeping its length);
+     `move_booking` keeps the credit and the clash guards and re-arms the session reminder. The
+     client is told (in-app, push, email: "Now … (was …)") only when the new time is still ahead.
+     Moving it into the past is the record being corrected (held at 11 instead of 10), then
+     Complete.
+   - **`verify:trainer-booking` (+17),** through the real `lib/booking-change.ts` as the trainer,
+     passes twice in a row. It goes red when each of five guards is removed: future logging,
+     completed sessions as clashes, the reminder re-arm, the staff check on moving, and telling
+     nobody about a move into the past.
 2. **O25 · Bulk and cut targets beside maintenance.** "Suggestion for bulk, suggestion for weight loss,
    because right now there's only suggestion for maintenance" (14:19–14:49).
    *Verified:* `suggestTargets` (`lib/nutrition.ts`) returns maintenance only, by design ("whether

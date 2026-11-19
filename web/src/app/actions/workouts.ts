@@ -186,11 +186,14 @@ export async function addTemplateItem(
     reps: formData.get('reps') || undefined,
     weight: formData.get('weight') || undefined,
     restSeconds: formData.get('restSeconds') || undefined,
+    tempo: formData.get('tempo') || undefined,
+    intensityPct: formData.get('intensityPct') || undefined,
+    rpe: formData.get('rpe') || undefined,
     groupLabel: formData.get('groupLabel') || undefined,
     notes: formData.get('notes') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { templateId, exerciseId, sets, reps, weight, restSeconds, groupLabel, notes } =
+  const { templateId, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, groupLabel, notes } =
     parsed.data
 
   const supabase = await createClient()
@@ -215,6 +218,10 @@ export async function addTemplateItem(
     // 0 is a real answer ("no rest, straight into the next set"), so only an absent value
     // becomes null — which is what leaves the client's rest timer switched off.
     rest_seconds: restSeconds ?? null,
+    // His spec's three (O9 step 1). Canonical by now: normaliseTempo wrote "31x0" as "3-1-X-0".
+    tempo: tempo ?? null,
+    intensity_pct: intensityPct ?? null,
+    rpe: rpe ?? null,
     notes: notes || null,
   })
   if (error) return { error: error.message }
@@ -224,8 +231,8 @@ export async function addTemplateItem(
 }
 
 /**
- * Edit a row already in a workout — its sets, reps, weight, rest, group, notes, or the
- * exercise itself.
+ * Edit a row already in a workout — its sets, reps, weight, rest, intensity, RPE, tempo, group,
+ * notes, or the exercise itself.
  *
  * Terrence, 2026-09: "there's no functions for me to just edit block one, I would have to
  * delete block one and then redo block one instead of being able to edit the sets the reps."
@@ -250,11 +257,15 @@ export async function updateTemplateItem(
     reps: formData.get('reps') || undefined,
     weight: formData.get('weight') || undefined,
     restSeconds: formData.get('restSeconds') || undefined,
+    tempo: formData.get('tempo') || undefined,
+    intensityPct: formData.get('intensityPct') || undefined,
+    rpe: formData.get('rpe') || undefined,
     groupLabel: formData.get('groupLabel') || undefined,
     notes: formData.get('notes') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { id, exerciseId, sets, reps, weight, restSeconds, groupLabel, notes } = parsed.data
+  const { id, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, groupLabel, notes } =
+    parsed.data
 
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -267,6 +278,9 @@ export async function updateTemplateItem(
       reps: reps || null,
       weight: weight || null,
       rest_seconds: restSeconds ?? null,
+      tempo: tempo ?? null,
+      intensity_pct: intensityPct ?? null,
+      rpe: rpe ?? null,
       group_label: groupLabel || null,
       notes: notes || null,
     })

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { MUSCLES } from '@/lib/muscles'
 import { SERIES_ENDS, SERIES_MAX_WEEKS } from '@/lib/weekly-series'
+import { normaliseTempo } from '@/lib/prescription'
 
 // Phone stored canonically as E.164 (+13015550142), the way weight is stored in kg — one
 // unambiguous form, formatted for display in the UI. Blank is allowed (phone is optional);
@@ -258,6 +259,25 @@ export const templateItemSchema = z.object({
   // Prescribed rest between sets, in seconds — what the client's rest timer counts down.
   // Capped at 10 minutes: anything longer is a break, not a rest interval.
   restSeconds: z.coerce.number().int().min(0).max(600).optional(),
+  // O9 step 1 (20261119000001): his spec's three per-row numbers. Tempo is read by
+  // normaliseTempo — "31x0" is stored "3-1-X-0" — and blank is no tempo.
+  tempo: z
+    .string()
+    .optional()
+    .refine((v) => normaliseTempo(v) !== undefined, 'Tempo is four counts, like 3-1-X-0 (X for explosive)')
+    .transform((v) => normaliseTempo(v) ?? undefined),
+  intensityPct: z.coerce
+    .number()
+    .min(1, 'Intensity is a percentage of their max, 1 to 100')
+    .max(100, 'Intensity is a percentage of their max, 1 to 100')
+    .multipleOf(0.5, 'Intensity goes in half percents, like 72.5')
+    .optional(),
+  rpe: z.coerce
+    .number()
+    .min(1, 'RPE runs from 1 to 10')
+    .max(10, 'RPE runs from 1 to 10')
+    .multipleOf(0.5, 'RPE goes in half points, like 8.5')
+    .optional(),
   groupLabel: z.string().trim().max(8).optional(),
   notes: z.string().trim().max(300).optional(),
 })

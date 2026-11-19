@@ -67,6 +67,12 @@ export type TemplateItemRow = {
   reps: string | null
   weight: string | null
   restSeconds: number | null
+  /** E-P-C-P, stored "3-1-X-0" (O9 step 1, 20261119000001). */
+  tempo: string | null
+  /** Percent of the client's max — 72.5, not 0.725. */
+  intensityPct: number | null
+  /** Target RPE, in half points. */
+  rpe: number | null
   notes: string | null
 }
 
@@ -105,7 +111,7 @@ export async function getTemplateItems(db: DB, templateId: string): Promise<Temp
   const { data } = await db
     .from('workout_template_items')
     .select(
-      'id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, notes, exercises(name, category)',
+      'id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes, exercises(name, category)',
     )
     .eq('template_id', templateId)
     .order('position')
@@ -125,6 +131,10 @@ export async function getTemplateItems(db: DB, templateId: string): Promise<Temp
       reps: (i.reps ?? null) as string | null,
       weight: (i.weight ?? null) as string | null,
       restSeconds: (i.rest_seconds ?? null) as number | null,
+      tempo: (i.tempo ?? null) as string | null,
+      // numeric columns: Number(), never arithmetic on what came over the wire.
+      intensityPct: i.intensity_pct == null ? null : Number(i.intensity_pct),
+      rpe: i.rpe == null ? null : Number(i.rpe),
       notes: (i.notes ?? null) as string | null,
     }
   })
@@ -234,6 +244,31 @@ export async function getLastSessions(
   return out
 }
 
+/**
+ * The client's estimated max for each exercise, in kg — what a row's intensity (% of max) is a
+ * percentage OF. Worked out in SQL (`estimated_maxes`, 20261119000001): the best Epley estimate
+ * from the last 90 days' working sets, never the workout on screen. RLS decides whose sets count.
+ * Exercises they have no recent weighted set for are simply absent, and the player shows the
+ * percentage and the RPE alone.
+ */
+export async function getEstimatedMaxes(
+  db: DB,
+  opts: { tenantId: string; clientId: string; exerciseIds: string[]; excludeAssignmentId: string },
+): Promise<Record<string, number>> {
+  const out: Record<string, number> = {}
+  if (opts.exerciseIds.length === 0) return out
+  const { data } = await db.rpc('estimated_maxes', {
+    _tenant: opts.tenantId,
+    _client: opts.clientId,
+    _exercises: opts.exerciseIds,
+    _exclude_assignment: opts.excludeAssignmentId,
+  })
+  for (const r of (data ?? []) as { exercise_id: string; max_kg: number | string | null }[]) {
+    if (r.max_kg != null) out[r.exercise_id] = Number(r.max_kg)
+  }
+  return out
+}
+
 export type AssignmentDetail = {
   id: string
   tenantId: string
@@ -298,7 +333,7 @@ export async function getTemplateItemsByTemplate(
   const { data } = await db
     .from('workout_template_items')
     .select(
-      'id, template_id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, notes, exercises(name, category)',
+      'id, template_id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes, exercises(name, category)',
     )
     .in('template_id', templateIds)
     .order('position')
@@ -320,6 +355,10 @@ export async function getTemplateItemsByTemplate(
       reps: (i.reps ?? null) as string | null,
       weight: (i.weight ?? null) as string | null,
       restSeconds: (i.rest_seconds ?? null) as number | null,
+      tempo: (i.tempo ?? null) as string | null,
+      // numeric columns: Number(), never arithmetic on what came over the wire.
+      intensityPct: i.intensity_pct == null ? null : Number(i.intensity_pct),
+      rpe: i.rpe == null ? null : Number(i.rpe),
       notes: (i.notes ?? null) as string | null,
     })
   }

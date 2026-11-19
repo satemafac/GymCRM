@@ -8,6 +8,7 @@ import { allQueued, drain, enqueue } from '@/lib/offline-queue'
 import { kgToLb, lbToKg } from '@/lib/units'
 import { STUDIO_TIME_ZONE } from '@/lib/utils'
 import type { LastSession, LoggedSetRow, TemplateItemRow } from '@/lib/coaching-data'
+import { prescriptionParts } from '@/lib/prescription'
 import { RestTimer } from '@/components/workouts/rest-timer'
 import { FormVideoUpload } from '@/components/workouts/form-video-upload'
 
@@ -146,6 +147,7 @@ export function WorkoutLogger({
   items,
   logged,
   lastSessions,
+  maxes = {},
   readOnly = false,
   clientId,
   canSendFormVideo = false,
@@ -155,6 +157,8 @@ export function WorkoutLogger({
   logged: LoggedSetRow[]
   /** Keyed by exercise id — what this client last did for that movement. */
   lastSessions: Record<string, LastSession>
+  /** Keyed by exercise id — their estimated max in kg, which a row's % of max is taken of. */
+  maxes?: Record<string, number>
   readOnly?: boolean
   /** Whose workout this is, so the exercise link charts the right person's history. */
   clientId?: string
@@ -377,6 +381,16 @@ export function WorkoutLogger({
                 {item.restSeconds ? ` · ${item.restSeconds}s rest` : ''}
               </span>
             </div>
+            {/* His targets for the row (O9 step 1): how heavy, how hard, how fast. A line of
+                their own, not more on the right — that span already squeezes the name on a
+                phone. With a recent max the percentage carries its load; without one (new to
+                the lift, or 90 days away from it) the percentage and RPE stand alone. */}
+            {(() => {
+              const parts = prescriptionParts(item, maxes[item.exerciseId])
+              return parts.length > 0 ? (
+                <p className="mt-1 text-xs tabular-nums text-muted">{parts.join(' · ')}</p>
+              ) : null
+            })()}
             {/* What they did last time. Without this the client is guessing at their own
                 history mid-set, and progressive overload is impossible to judge. */}
             {lastSessions[item.exerciseId] && (

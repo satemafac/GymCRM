@@ -5,6 +5,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import {
   getAssignment,
+  getEstimatedMaxes,
   getExercises,
   getLastSessions,
   getLoggedSets,
@@ -40,6 +41,16 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
     tenantId: assignment.tenantId,
     clientId: assignment.clientId,
     exerciseIds: [...new Set(items.map((i) => i.exerciseId))],
+    excludeAssignmentId: id,
+  })
+
+  // A row's intensity is a percentage of the client's max; this turns it into a load
+  // ("75% of max ≈ 165 lb"). Asked only for the rows that carry one.
+  const pctExercises = [...new Set(items.filter((i) => i.intensityPct != null).map((i) => i.exerciseId))]
+  const maxes = await getEstimatedMaxes(supabase, {
+    tenantId: assignment.tenantId,
+    clientId: assignment.clientId,
+    exerciseIds: pctExercises,
     excludeAssignmentId: id,
   })
 
@@ -92,6 +103,7 @@ export default async function AssignmentPage({ params }: { params: Promise<{ id:
           items={items}
           logged={logged}
           lastSessions={lastSessions}
+          maxes={maxes}
           readOnly={!canLog || done}
           canSendFormVideo={canLog}
           clientId={assignment.clientId}

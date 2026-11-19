@@ -17,6 +17,7 @@ import { useActionSuccess } from '@/lib/use-action-success'
 import { cn } from '@/lib/utils'
 import type { ExerciseRow, TemplateItemRow } from '@/lib/coaching-data'
 import { categoryOptions } from '@/lib/exercise-categories'
+import { MAX_WINDOW_DAYS, TEMPO_PATTERN, prescriptionParts } from '@/lib/prescription'
 
 // A1/A2-style pairing, the way the trainer already writes supersets on paper. The SET is
 // identified by the letter, not the whole label: A1 and A2 are two exercises in one
@@ -88,6 +89,76 @@ function RemoveItem({
  */
 function categoriesOf(exercises: ExerciseRow[]): string[] {
   return categoryOptions(exercises.map((e) => e.category))
+}
+
+/**
+ * His spec's three per-row numbers (O9 step 1): % of the client's max, a target RPE, a tempo.
+ * Behind a disclosure because most rows don't use them yet and the form is already five fields
+ * on a phone; open from the start on a row that has any. A closed <details> still submits what
+ * is inside it — which matters on EditRow, where a field missing from the post would be read as
+ * "clear it".
+ */
+function PrescriptionFields({ id, item }: { id: string; item?: TemplateItemRow }) {
+  const has = !!item && (item.intensityPct != null || item.rpe != null || !!item.tempo)
+  return (
+    <details open={has || undefined} className="group rounded-lg border border-border">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm text-accent transition-opacity hover:opacity-80 [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="transition-transform duration-200 group-open:rotate-90">
+          ›
+        </span>
+        Intensity, RPE and tempo
+      </summary>
+      <div className="space-y-2 px-3 pb-3">
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <Label htmlFor={`pi-${id}`}>% of max</Label>
+            <Input
+              id={`pi-${id}`}
+              name="intensityPct"
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={100}
+              step={0.5}
+              defaultValue={item?.intensityPct ?? ''}
+              placeholder="75"
+            />
+          </div>
+          <div>
+            <Label htmlFor={`pr-${id}`}>RPE</Label>
+            <Input
+              id={`pr-${id}`}
+              name="rpe"
+              type="number"
+              inputMode="decimal"
+              min={1}
+              max={10}
+              step={0.5}
+              defaultValue={item?.rpe ?? ''}
+              placeholder="8"
+            />
+          </div>
+          <div>
+            <Label htmlFor={`pt-${id}`}>Tempo</Label>
+            {/* pattern, so the phone stops a bad tempo before the round trip: a refused action
+                resets the form, and would wipe everything typed above it. */}
+            <Input
+              id={`pt-${id}`}
+              name="tempo"
+              pattern={TEMPO_PATTERN}
+              title="Four counts, like 3-1-X-0 (X for explosive)"
+              autoCapitalize="characters"
+              defaultValue={item?.tempo ?? ''}
+              placeholder="3-1-X-0"
+            />
+          </div>
+        </div>
+        <p className="text-xs text-subtle">
+          {`The client sees % of max as a weight once they've logged the lift in the last ${MAX_WINDOW_DAYS} days. Tempo is seconds lowering, pausing, lifting, pausing; X is explosive.`}
+        </p>
+      </div>
+    </details>
+  )
 }
 
 /**
@@ -175,6 +246,7 @@ function EditRow({
             <Input id={`eg-${id}`} name="groupLabel" defaultValue={item.groupLabel ?? ''} placeholder="A1" />
           </div>
         </div>
+        <PrescriptionFields id={`e-${id}`} item={item} />
         <div>
           <Label htmlFor={`en-${id}`}>Coaching note</Label>
           <Input id={`en-${id}`} name="notes" defaultValue={item.notes ?? ''} placeholder="Pause at the bottom" maxLength={300} />
@@ -370,6 +442,8 @@ function AddExercise({
         </div>
       </div>
 
+      <PrescriptionFields id={`a-${templateId}`} />
+
       <div className="flex flex-wrap items-center gap-3">
         {creating ? (
           // formAction routes this one button to the create-and-add action, while the sets,
@@ -470,6 +544,7 @@ export function TemplateBuilder({
                           {item.sets}
                           {item.reps ? ` × ${item.reps}` : ''}
                           {item.weight ? ` · ${item.weight}` : ''}
+                          {prescriptionParts(item).map((p) => ` · ${p}`).join('')}
                           {/* Rest belongs here too: the trainer sets it in the form below and
                               would otherwise have no way to see which exercises carry it. */}
                           {item.restSeconds ? ` · ${item.restSeconds}s rest` : ''}

@@ -27,7 +27,9 @@ const ok = (l, c) => {
   console.log(`${c ? 'PASS' : 'FAIL'}  ${l}`)
 }
 
-const ROW_FIELDS = 'exercise_id, position, group_label, sets, reps, weight, rest_seconds, notes'
+// tempo, intensity_pct and rpe since O9 step 1 (20261119000001): his spec's numbers must survive
+// every copy, or a program's percentages vanish on the way to the client.
+const ROW_FIELDS = 'exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes'
 const rowsOf = async (templateId) =>
   (
     await admin
@@ -70,7 +72,7 @@ async function run() {
     .select('id')
     .single()
   await admin.from('workout_template_items').insert([
-    { tenant_id: tenantId, template_id: src.id, exercise_id: squat, position: 0, group_label: 'A1', sets: 4, reps: '8-10', weight: '135 lb', rest_seconds: 90, notes: 'Pause at the bottom' },
+    { tenant_id: tenantId, template_id: src.id, exercise_id: squat, position: 0, group_label: 'A1', sets: 4, reps: '8-10', weight: '135 lb', rest_seconds: 90, tempo: '3-1-X-0', intensity_pct: 72.5, rpe: 8.5, notes: 'Pause at the bottom' },
     { tenant_id: tenantId, template_id: src.id, exercise_id: row, position: 1, group_label: 'A2', sets: 3, reps: 'AMRAP', weight: null, rest_seconds: 0, notes: null },
   ])
   const srcRows = await rowsOf(src.id)

@@ -732,6 +732,25 @@ for you to implement".
 **Order unchanged:** O24 (b) and (c) → O17 once the YouTube key is set → O9 once he has answered
 spec §5.2 → O28 → O26 and O27 if he asks.
 
+**O9 step 1 — what a row can prescribe (2026-11-19, 20261119000001).** The part of O9 his answers
+cannot change, built while O17 waits on the key and the engine waits on spec §5.2:
+- **Rows hold tempo, % of max and target RPE**, stored one way ("3-1-X-0" — the builder also takes
+  "31x0" — 72.5 percent, RPE in half points), held by check constraints. In the builder they sit
+  behind "Intensity, RPE and tempo", open on any row that uses them. Useful by hand today.
+- **Every copy carries them**: duplicating a workout, putting it on a program day, and copying a
+  program into a client's calendar all go through `copy_workout_template`, whose column list is
+  explicit and would have dropped them.
+- **The client sees the load**: "72.5% of max ≈ 195 lb · RPE 8.5 · Tempo 3-1-X-0". The max is the
+  best Epley estimate (the exercise chart's formula) from their last 90 days' working sets, worked
+  out in SQL (`estimated_maxes`): the BEST, because a deload day would estimate a max 30% light;
+  90 days, because a spring max is not a safe number after a layoff; never the workout on screen,
+  so the target does not move while they log. No recent max: the percentage and the RPE alone, as
+  his spec asks. Rounded to 5 lb.
+- **Not yet:** the primary/accessory tier waits for the engine — nothing reads it before then, and
+  its accessory rule is question 4 of §5.2.
+- Suites: `verify:prescription` (pure), `verify:prescription:db`, and `verify:template-copy` now
+  compares the three across a copy.
+
 ### His call, 2026-11-07 — everything from the email landed; five new items
 
 Record: [meeting-2026-11-07.md](meeting-2026-11-07.md). He had already found and ticked off the

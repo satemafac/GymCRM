@@ -2,7 +2,7 @@
 // because the client and their clients are in the US. One place for the conversions so the
 // rounding is consistent everywhere and a weight can't drift across an edit/reload cycle.
 
-const LB_PER_KG = 2.2046226218
+export const LB_PER_KG = 2.2046226218
 const CM_PER_IN = 2.54
 const IN_PER_FT = 12
 

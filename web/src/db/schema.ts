@@ -513,6 +513,10 @@ export const workoutTemplateItems = pgTable(
     reps: text('reps'),
     weight: text('weight'),
     restSeconds: integer('rest_seconds'),
+    // O9 step 1 (20261119000001): tempo "3-1-X-0", intensity in percent of max, target RPE.
+    tempo: text('tempo'),
+    intensityPct: numeric('intensity_pct', { precision: 4, scale: 1 }),
+    rpe: numeric('rpe', { precision: 3, scale: 1 }),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

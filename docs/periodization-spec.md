@@ -122,6 +122,10 @@ percentage becomes a weight only with the client's max for that exercise. The ap
 one from their logged sets (Epley, `lib/exercise-stats.ts`), so a client with history can be shown
 "70% · about 185 lb", and a new client sees the percentage and the RPE until they have logged it.
 
+*Since 2026-11-19 (20261119000001): rows hold tempo, % of max and target RPE, every copy carries
+them, and the player shows the load from the client's best estimated max of the last 90 days. The
+tier is not built; it waits for the engine and question 4 below.*
+
 ### 5.2 Where the spec disagrees with itself — to settle with him
 
 1. **Linear:** the prose says 4×10 @ 70% → 4×6 @ 80% → 4×3 @ 90%; the JSON says 3×10–12 @ 65–72% →

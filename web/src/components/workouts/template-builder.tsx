@@ -109,7 +109,10 @@ function PrescriptionFields({ id, item }: { id: string; item?: TemplateItemRow }
         Intensity, RPE and tempo
       </summary>
       <div className="space-y-2 px-3 pb-3">
-        <div className="grid grid-cols-3 gap-3">
+        {/* Two across on a phone, tempo on its own row: three across left each field 59px at
+            326px wide (75px at 375), and "3-1-X-0" needs 51px of text plus 26px of padding and
+            border — it rendered "3-1-X". Three across from sm up, where there is room. */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <Label htmlFor={`pi-${id}`}>% of max</Label>
             <Input
@@ -138,7 +141,7 @@ function PrescriptionFields({ id, item }: { id: string; item?: TemplateItemRow }
               placeholder="8"
             />
           </div>
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <Label htmlFor={`pt-${id}`}>Tempo</Label>
             {/* pattern, so the phone stops a bad tempo before the round trip: a refused action
                 resets the form, and would wipe everything typed above it. */}

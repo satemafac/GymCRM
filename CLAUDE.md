@@ -101,16 +101,18 @@ pnpm verify:packages     # packages: edit, remove only what nobody bought (and a
 pnpm verify:reminder-times # the studio's reminder hours: staff-only, never re-asks the agreement; check-ins at his hour; the morning workout reminder — off by default, once, only within three hours, never a started or finished one
 pnpm verify:prescription   # a row's tempo, % of max, RPE: one way to read a tempo (the input's pattern agrees), loads in 5 lb, the words, SQL in step — pure
 pnpm verify:prescription:db # the same in the database: stored forms held, a program's numbers reach the client, the max is the best recent working set's Epley and only the caller's to read
+pnpm verify:program-refresh   # programs ending: the words, a studio date that never shifts (run 14 h ahead of UTC), the windows held to the SQL, a daily cron that fails closed — pure
+pnpm verify:program-refresh:db # programs ending: the current block, Today's 7-days-out-to-14-days-after list, the once-per-block heads-up, staff-only, service-role claim, the trainer's bell
 ```
 
-All suites are expected green (**1670 assertions across 62 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1718 assertions across 64 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the eighteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the nineteen pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription). The other thirty-three need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh). The other thirty-four need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -157,6 +159,12 @@ way to a program and on again to the client — tempo, % of max and RPE (O9 step
 column there and watch the old function fail it. A row's % of max becomes pounds against
 `estimated_maxes`: the client's BEST Epley estimate of the last 90 days in SQL (a deload day
 would make the latest one 30% light, and 90 days of one client's sets passes the 1000-row cap).
+
+**"Programs ending" reads a client's CURRENT block, not their last dated workout (O26,
+20261124000001).** The current block is the latest-starting enrolment not stopped early, ending on
+the last day of its last week, so putting a client on the next block clears the reminder without
+anyone dismissing it. The trainer's heads-up is claimed once per block (`refresh_noticed_at`), from
+7 days out through the end day; a block already over is not news.
 
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and

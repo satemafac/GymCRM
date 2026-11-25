@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   BellIcon,
+  BoltIcon,
   CalendarDaysIcon,
   ChevronRightIcon,
   ClipboardDocumentListIcon,
@@ -42,6 +43,8 @@ function iconFor(type: string) {
   if (type.startsWith('booking')) return CalendarDaysIcon
   if (type.startsWith('check_in')) return ClipboardDocumentListIcon
   if (type.startsWith('form_video')) return VideoCameraIcon
+  // Workouts and programs (workout_completed, workout_reminder, program_ending): the Workouts tab's bolt.
+  if (type.startsWith('workout') || type.startsWith('program')) return BoltIcon
   if (type.startsWith('subscription') || type.startsWith('package') || type.startsWith('credits'))
     return CreditCardIcon
   return BellIcon

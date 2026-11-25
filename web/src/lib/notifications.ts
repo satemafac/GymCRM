@@ -16,6 +16,7 @@ import { sessionReminder } from '@/lib/session-reminder'
 import { tenantSender } from '@/lib/tenant-sender'
 import { workoutDoneBody, workoutDoneTitle, type DoneSet } from '@/lib/workout-done'
 import { workoutReminder } from '@/lib/reminder-times'
+import { programEndingNotice } from '@/lib/program-refresh'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -960,6 +961,37 @@ export async function notifyWorkoutCompleted(params: {
         title: workoutDoneTitle(clientName, params.title),
         body: workoutDoneBody((sets ?? []) as DoneSet[]),
         link: `/dashboard/workouts/${params.assignmentId}`,
+      })),
+    )
+  } catch {
+    // ignore
+  }
+}
+
+// A client's current block runs out within a week (O26, 20261124000001): the trainer is told
+// once per block, in-app and on their phone, so the next block is written before the last one
+// ends. No email — this is the studio's own planning, not something a client did.
+export async function notifyProgramEnding(params: {
+  tenantId: string
+  clientId: string
+  programTitle: string
+  endsOn: string
+  today: string
+}): Promise<void> {
+  try {
+    const admin = createAdminClient()
+    const [clientName, people] = await Promise.all([clientDisplayName(admin, params.clientId), staff(admin, params.tenantId)])
+    if (people.length === 0) return
+    const { title, body } = programEndingNotice(clientName, params.programTitle, params.endsOn, params.today)
+    await pushInApp(
+      admin,
+      people.map((p) => ({
+        tenant_id: params.tenantId,
+        recipient_id: p.id,
+        type: 'program_ending',
+        title,
+        body,
+        link: `/dashboard/clients/${params.clientId}#training`,
       })),
     )
   } catch {

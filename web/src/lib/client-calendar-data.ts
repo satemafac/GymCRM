@@ -81,3 +81,24 @@ export async function getClientPrograms(
     endedAt: (r.ended_at as string | null) ?? null,
   }))
 }
+
+export type ProgramEndingRow = {
+  clientId: string
+  clientProgramId: string
+  title: string
+  /** 'YYYY-MM-DD', the last day of the block's last week. */
+  endsOn: string
+}
+
+/**
+ * Whose current block runs out soon, or ran out with nothing next (O26) — `programs_ending`
+ * (20261124000001) picks them, one row per client, so Today never reads a workspace of enrolments.
+ * `today` is the studio's date (tenantToday). Staff only: anyone else gets an empty list.
+ */
+export async function getProgramsEnding(db: Db, tenantId: string, today: string): Promise<ProgramEndingRow[]> {
+  const { data, error } = await db.rpc('programs_ending', { _tenant: tenantId, _today: today })
+  if (error) throw new Error(`programs_ending: ${error.message}`)
+  return ((data ?? []) as { client_id: string; client_program_id: string; title: string; ends_on: string }[])
+    .map((r) => ({ clientId: r.client_id, clientProgramId: r.client_program_id, title: r.title, endsOn: r.ends_on }))
+    .sort((a, b) => a.endsOn.localeCompare(b.endsOn))
+}

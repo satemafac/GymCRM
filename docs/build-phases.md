@@ -671,6 +671,44 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-11-24 — selling by link, and his programming spreadsheet
+
+Two asks.
+
+1. **"Is there a feature to sell one-off programs by sending a link directly to someone?"** Yes:
+   Programs › a program › "Sell it" › Publish › Copy link (O8). He remembered "a space where I could
+   upload a pdf". The app has never had one; programs have always been workouts in the app. Asked
+   back whether he wants to sell a PDF (a small new feature if so). Card payments wait for his
+   Stripe account (go-live 1.9, January).
+2. **Clean up his Google Sheet** (the per-client programming workbook he uses for in-person clients):
+   the app's colours and logo, a phase dropdown that fills sets and reps, a red alert when a 6-week
+   phase ends ("update a program or conduct an InBody scan"), and a progress report every 3–4
+   months from workout history. His own AI's attempt failed because every lookup formula had a
+   syntax error (`XLOOKUP(=$D6…`).
+   - **Delivered** (not in the repo: `deliverables/terrence-2026-11-24/`, excluded from git):
+     his layout restyled; a per-week phase dropdown filling sets and reps from his spec's phase
+     table (an editable Phases tab); exercise dropdowns named as the app names them; the 6-week
+     banner on every tab; maxes → this phase's loads; a Progress Report tab (sessions, InBody
+     first vs latest, best load per key lift), printable to PDF. 10,870 formulas, 0 errors in
+     LibreOffice, 38 value checks, and walked in Google Sheets in Stalanic's Drive.
+   - **Asked back:** is Load the weight lifted or the target; 6 weeks for everyone; InBody on its
+     own cadence; 16 rows a day enough; what else a report should show; and whether he wants the
+     app to remind and report for him (question 4).
+
+**O26 — programs ending, built in the app (2026-11-24, 20261124000001).** The app side of ask 2,
+and what he said on the 7 Nov call ("every 6–8 weeks I forget to write the next block").
+- A client's **current block** is their latest-starting program enrolment not stopped early; it
+  ends on the last day of its last week. Putting them on the next block ends the reminder.
+  Workouts assigned one at a time are not tracked (a notice every time a single workout is the
+  last one dated would be noise).
+- **Today** lists blocks ending within 7 days, and ones that ran out in the last 14 with nothing
+  next (`programs_ending`, staff-only, one row per client in SQL).
+- **A heads-up** to the trainer once per block, from 7 days out through the end day, in-app and
+  push, no email (`claim_programs_ending`, daily cron at 13:00 UTC; the claim marks
+  `refresh_noticed_at` as it returns).
+- **Not built yet:** a progress report in the app (waits for his answer on what it shows), and
+  InBody data (the app has none).
+
 ### His email, 2026-11-12 — the YouTube channels, and the periodization spec
 
 Two follow-ups to the call, on the "UPP App Updates 11/05" thread. He wrote them "to make it easier

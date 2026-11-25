@@ -36,7 +36,7 @@ type Status = 'loading' | 'unsupported' | 'off' | 'on' | 'denied'
 // about them. When a notice is added, name it here.
 export const PUSH_COVERS = {
   trainer:
-    'This device will alert you when a client books, cancels or requests a session, checks in, finishes a workout, sends a form check or a message, or buys a package.',
+    'This device will alert you when a client books, cancels or requests a session, checks in, finishes a workout, sends a form check or a message, or buys a package, and a week before a client\'s program runs out.',
   client:
     'This device will alert you to session reminders, booking changes, check-ins and workouts due, messages and replies from your trainer, and packages sent to you.',
 } as const

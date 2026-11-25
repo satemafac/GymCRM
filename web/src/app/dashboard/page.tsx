@@ -40,6 +40,8 @@ import { getPendingFormVideos } from '@/lib/form-video-data'
 import { staffUnreadCount } from '@/lib/message-data'
 import { dueTaskCount } from '@/lib/task-data'
 import { getNutritionRoster } from '@/lib/nutrition-data'
+import { getProgramsEnding } from '@/lib/client-calendar-data'
+import { ProgramsEnding } from '@/components/programs/programs-ending'
 import { getOpenOffers } from '@/lib/package-offers'
 import { LAPSED_DAYS, logStatus } from '@/lib/nutrition-roster'
 import { hasNutritionAccess } from '@/lib/client-type'
@@ -430,7 +432,9 @@ async function TrainerView({
   // Today is the next two weeks of the diary. With weekly sessions (O5) "every confirmed session
   // from now on" is a year of rows per client; the rest are on each client's page.
   const windowEndIso = new Date(Date.parse(nowIso) + 14 * 86_400_000).toISOString()
-  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks, nutrition] =
+  // The studio's date, read once for everything on Today that counts days.
+  const todayP = tenantToday(supabase, tenantId)
+  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks, nutrition, ending] =
     await Promise.all([
       getPendingRequests(supabase, tenantId),
       getUpcomingConfirmed(supabase, tenantId, { beforeIso: windowEndIso }),
@@ -443,8 +447,12 @@ async function TrainerView({
       dueTaskCount(supabase, tenantId),
       // Who has stopped logging food (O18). The triage screen must never fail on it, so a
       // failure only costs the card its count.
-      tenantToday(supabase, tenantId)
+      todayP
         .then(async (today) => ({ today, logs: await getNutritionRoster(supabase, tenantId, today) }))
+        .catch(() => null),
+      // Whose block runs out this week (O26). Like nutrition, a failure costs only the card.
+      todayP
+        .then(async (today) => ({ today, rows: await getProgramsEnding(supabase, tenantId, today) }))
         .catch(() => null),
     ])
   const tracking = clients.filter((c) => hasNutritionAccess(c.clientType))
@@ -562,6 +570,14 @@ async function TrainerView({
           </span>
           <span className="shrink-0 text-xs text-accent">Open →</span>
         </Link>
+      )}
+
+      {ending && (
+        <ProgramsEnding
+          rows={ending.rows}
+          today={ending.today}
+          names={new Map(clients.map((c) => [c.client_id, c.name || c.email || 'A client']))}
+        />
       )}
 
       {formVideos.length > 0 && (

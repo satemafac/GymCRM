@@ -169,7 +169,8 @@ export default async function ClientProgressPage({
         </div>
       </section>
 
-      <section className="mt-8">
+      {/* id: Today's "Programs ending" (O26) and its notice link here, where the next block goes on. */}
+      <section id="training" className="mt-8 scroll-mt-20">
         <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Training</h2>
         <div className="space-y-4">
           <ConsistencyCard consistency={consistency} />

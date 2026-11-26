@@ -73,6 +73,8 @@ export type TemplateItemRow = {
   intensityPct: number | null
   /** Target RPE, in half points. */
   rpe: number | null
+  /** O9: how a progression treats the row — the tables' numbers, or lighter with more reps. */
+  tier: 'primary' | 'accessory'
   notes: string | null
 }
 
@@ -111,7 +113,7 @@ export async function getTemplateItems(db: DB, templateId: string): Promise<Temp
   const { data } = await db
     .from('workout_template_items')
     .select(
-      'id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes, exercises(name, category)',
+      'id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, tier, notes, exercises(name, category)',
     )
     .eq('template_id', templateId)
     .order('position')
@@ -135,6 +137,7 @@ export async function getTemplateItems(db: DB, templateId: string): Promise<Temp
       // numeric columns: Number(), never arithmetic on what came over the wire.
       intensityPct: i.intensity_pct == null ? null : Number(i.intensity_pct),
       rpe: i.rpe == null ? null : Number(i.rpe),
+      tier: (i.tier === 'accessory' ? 'accessory' : 'primary') as 'primary' | 'accessory',
       notes: (i.notes ?? null) as string | null,
     }
   })
@@ -333,7 +336,7 @@ export async function getTemplateItemsByTemplate(
   const { data } = await db
     .from('workout_template_items')
     .select(
-      'id, template_id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes, exercises(name, category)',
+      'id, template_id, exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, tier, notes, exercises(name, category)',
     )
     .in('template_id', templateIds)
     .order('position')
@@ -359,6 +362,7 @@ export async function getTemplateItemsByTemplate(
       // numeric columns: Number(), never arithmetic on what came over the wire.
       intensityPct: i.intensity_pct == null ? null : Number(i.intensity_pct),
       rpe: i.rpe == null ? null : Number(i.rpe),
+      tier: (i.tier === 'accessory' ? 'accessory' : 'primary') as 'primary' | 'accessory',
       notes: (i.notes ?? null) as string | null,
     })
   }

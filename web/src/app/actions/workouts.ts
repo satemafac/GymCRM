@@ -189,11 +189,13 @@ export async function addTemplateItem(
     tempo: formData.get('tempo') || undefined,
     intensityPct: formData.get('intensityPct') || undefined,
     rpe: formData.get('rpe') || undefined,
+    // A checkbox: present when ticked. Absent is primary, on add and on edit alike.
+    tier: formData.get('accessory') ? 'accessory' : 'primary',
     groupLabel: formData.get('groupLabel') || undefined,
     notes: formData.get('notes') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { templateId, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, groupLabel, notes } =
+  const { templateId, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, tier, groupLabel, notes } =
     parsed.data
 
   const supabase = await createClient()
@@ -222,6 +224,7 @@ export async function addTemplateItem(
     tempo: tempo ?? null,
     intensity_pct: intensityPct ?? null,
     rpe: rpe ?? null,
+    tier,
     notes: notes || null,
   })
   if (error) return { error: error.message }
@@ -260,11 +263,13 @@ export async function updateTemplateItem(
     tempo: formData.get('tempo') || undefined,
     intensityPct: formData.get('intensityPct') || undefined,
     rpe: formData.get('rpe') || undefined,
+    // A checkbox: present when ticked. Absent is primary, on add and on edit alike.
+    tier: formData.get('accessory') ? 'accessory' : 'primary',
     groupLabel: formData.get('groupLabel') || undefined,
     notes: formData.get('notes') || undefined,
   })
   if (!parsed.success) return { error: parsed.error.issues[0].message }
-  const { id, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, groupLabel, notes } =
+  const { id, exerciseId, sets, reps, weight, restSeconds, tempo, intensityPct, rpe, tier, groupLabel, notes } =
     parsed.data
 
   const supabase = await createClient()
@@ -281,6 +286,7 @@ export async function updateTemplateItem(
       tempo: tempo ?? null,
       intensity_pct: intensityPct ?? null,
       rpe: rpe ?? null,
+      tier,
       group_label: groupLabel || null,
       notes: notes || null,
     })

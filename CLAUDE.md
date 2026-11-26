@@ -107,16 +107,18 @@ pnpm verify:online-clients # online clients have no sessions: the rule, the "Tod
 pnpm verify:online-packages # online packages need no session count: one wording ("Online coaching"), blank = none, the real fulfilment pays the order and grants nothing
 pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (+48%)" in pounds to the half, a date-only value never a day early (run 14 h ahead of UTC), the SQL's windows — pure
 pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
+pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5), and every prescription it can produce (540k) fits a row — pure
+pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, replaced not doubled, enrolled clients untouched, staff only, one transaction
 ```
 
-All suites are expected green (**1815 assertions across 68 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1863 assertions across 70 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty-one pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports). The other thirty-seven need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization). The other thirty-eight need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -176,6 +178,13 @@ as the viewer (SECURITY INVOKER), with the same working-set rules as `estimated_
 always the truth about its months, and RLS decides what any viewer sees. A date-only value from SQL
 (`last_sent_on`) is formatted as a calendar day (`dateText`), never with `formatDay`, which reads a
 timestamp: `new Date('2026-08-02')` is the evening of Aug 1 in New York.
+
+**A progression is worked out by the app and written by the database, never the other way (O9,
+20261126000002).** `lib/periodization.ts` turns a model and a length into every week's numbers; the
+action recomputes that plan on the server (the preview uses the same function) and
+`apply_progression` writes it in one transaction, replacing weeks 2–N. A row's check constraints are
+the last word, so an impossible plan changes nothing. The column list in `copy_workout_template` now
+carries `tier` too.
 
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and
@@ -399,7 +408,9 @@ closing comparison, and two full runs now leave the database identical. `verify:
 see, so every full run marked client@untapped.dev's bell read and then emptied it — found when
 the notice of a package offer, sent during a manual walk, was gone by the time the client looked.
 An RPC that takes "everything I can see" is only safe to call as a login the suite made. Sign in as the seed client
-only to read; book, cancel and adjust credits on a client the suite made. Clean up what a row
+only to read; book, cancel and adjust credits on a client the suite made. `verify:template-copy` was the latest (2026-11-26): it cleaned up only by
+collected ids at the end, so two crashed runs left "Copy Squat" exercises under "Core" and turned
+`verify:categories` red two suites later; it now sweeps its stamped names first and on a crash. Clean up what a row
 cascades from only if it still cascades: `verify:check-ins` deleted its forms and trusted
 "check-ins cascade from the form" long after deleting a form began KEEPING its check-ins, and left
 583 on the seed client before it was noticed.

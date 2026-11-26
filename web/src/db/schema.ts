@@ -517,6 +517,8 @@ export const workoutTemplateItems = pgTable(
     tempo: text('tempo'),
     intensityPct: numeric('intensity_pct', { precision: 4, scale: 1 }),
     rpe: numeric('rpe', { precision: 3, scale: 1 }),
+    // O9 (20261126000002): 'primary' | 'accessory'.
+    tier: text('tier').notNull().default('primary'),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

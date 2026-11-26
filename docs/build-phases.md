@@ -720,6 +720,21 @@ New work from it:
      **Progress reports due** lists app clients (not in person) who trained in the last 45 days
      with nothing sent in 90. `verify:progress-reports` (pure) and `verify:progress-reports:db`.
 3. **O9 engine**, now specified (§5.5).
+   - **Built 2026-11-26** (20261126000002). Program → **Progression**: write week 1, pick a model
+     (linear, reverse linear, block, triphasic, weekly undulating, 3:1 step, daily undulating), read
+     every week's phase, sets × reps @ %, RPE, rest and tempo, then **Apply**. Weeks 2–N become copies
+     of week 1 at those numbers in one transaction (`apply_progression`). A replace box must be ticked
+     when weeks 2–N already hold workouts. Rows gain a **tier**: an *Accessory* row runs 12.5% lighter
+     with 3 more reps. Clients already on the program keep their copies. The engine is pure
+     (`lib/periodization.ts`) and the plan is recomputed on the server, never taken from the browser.
+     Choices his answers left open, all visible in the preview:
+     - peaking halves the sets;
+     - deloads start at 8 weeks, never inside the final peak;
+     - weekly additions stop at 95% (an 18-week undulating program would otherwise reach 100.5%);
+     - short block programs can't give every block 3 weeks (8 weeks gives max strength 2).
+
+     Wave loading and conjugate stay out (§5.3). `verify:periodization` (pure; every one of
+     540,176 possible prescriptions fits a row) and `verify:progression:db`.
 
 ### His follow-up, 2026-11-26 — online clients and online packages (NEXT FIXES)
 
@@ -764,8 +779,9 @@ creating a package without entering a session count." Two asks, both next, befor
      order is paid, programming is granted if the package includes it, and no credit or "+0"
      ledger line is written, now under test. `verify:online-packages`.
 
-**Order from here (2026-11-26):** O29 → O30 → sheet v2 (his reply of 25 Nov, above) → O9 engine
-(spec §5.5) → O31 progress reports for online clients → O17 once the YouTube key is set → O28.
+**Order from here (2026-11-26, after O29–O31 and O9 shipped):** O17 once the YouTube key is set →
+O28 once he shares the website login → his answers on online clients booking sessions, and on
+splitting the shop by client type.
 
 ### His email, 2026-11-24 — selling by link, and his programming spreadsheet
 

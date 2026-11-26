@@ -99,7 +99,7 @@ function categoriesOf(exercises: ExerciseRow[]): string[] {
  * "clear it".
  */
 function PrescriptionFields({ id, item }: { id: string; item?: TemplateItemRow }) {
-  const has = !!item && (item.intensityPct != null || item.rpe != null || !!item.tempo)
+  const has = !!item && (item.intensityPct != null || item.rpe != null || !!item.tempo || item.tier === 'accessory')
   return (
     <details open={has || undefined} className="group rounded-lg border border-border">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm text-accent transition-opacity hover:opacity-80 [&::-webkit-details-marker]:hidden">
@@ -156,6 +156,20 @@ function PrescriptionFields({ id, item }: { id: string; item?: TemplateItemRow }
             />
           </div>
         </div>
+        {/* O9: a progression runs an accessory row lighter with more reps than the main lifts
+            ("10–15% lighter, 2–4 more reps"). Unticked is the main lift the tables are written for. */}
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            name="accessory"
+            defaultChecked={item?.tier === 'accessory'}
+            className="h-4 w-4 cursor-pointer accent-brand"
+          />
+          <span>
+            <span className="text-fg">Accessory</span>
+            {' — when the program progresses, this runs lighter with more reps.'}
+          </span>
+        </label>
         <p className="text-xs text-subtle">
           {`The client sees % of max as a weight once they've logged the lift in the last ${MAX_WINDOW_DAYS} days. Tempo is seconds lowering, pausing, lifting, pausing; X is explosive.`}
         </p>
@@ -548,6 +562,7 @@ export function TemplateBuilder({
                           {item.reps ? ` × ${item.reps}` : ''}
                           {item.weight ? ` · ${item.weight}` : ''}
                           {prescriptionParts(item).map((p) => ` · ${p}`).join('')}
+                          {item.tier === 'accessory' ? ' · accessory' : ''}
                           {/* Rest belongs here too: the trainer sets it in the form below and
                               would otherwise have no way to see which exercises carry it. */}
                           {item.restSeconds ? ` · ${item.restSeconds}s rest` : ''}

@@ -29,7 +29,7 @@ const ok = (l, c) => {
 
 // tempo, intensity_pct and rpe since O9 step 1 (20261119000001): his spec's numbers must survive
 // every copy, or a program's percentages vanish on the way to the client.
-const ROW_FIELDS = 'exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, notes'
+const ROW_FIELDS = 'exercise_id, position, group_label, sets, reps, weight, rest_seconds, tempo, intensity_pct, rpe, tier, notes'
 const rowsOf = async (templateId) =>
   (
     await admin
@@ -41,7 +41,42 @@ const rowsOf = async (templateId) =>
 // A row as its prescription, without its id — what must be identical in a faithful copy.
 const strip = (r) => JSON.stringify(ROW_FIELDS.split(', ').map((k) => r[k]))
 
+// Everything this suite makes carries a 13-digit stamp. Until 2026-11-26 it cleaned up only by the
+// ids it collected, at the very end, so a run that crashed (a broken fixture, a red guard) left its
+// "Copy Squat" exercises filed under "Core" in the seed workspace, and verify:categories went red
+// two suites later. The sweep finds every run's leftovers by name and runs first and on any crash.
+const STAMP = '[0-9]{13}'
+async function sweep() {
+  const { data: t } = await admin.from('tenants').select('id').eq('slug', 'untapped-potential').maybeSingle()
+  if (t) {
+    await admin.from('workout_assignments').delete().eq('tenant_id', t.id)
+      .filter('title', 'match', `^(At home workouts|Day 1|Day 2) ${STAMP}$`)
+    const named = await admin.from('workout_templates').select('id').eq('tenant_id', t.id)
+      .filter('name', 'match', `^(At home workouts|Day 1|Day 2|Svc) ${STAMP}( \\(copy\\))?$`)
+    const long = await admin.from('workout_templates').select('id').eq('tenant_id', t.id)
+      .filter('name', 'match', `^L{50,}${STAMP}`)
+    const ids = [...(named.data ?? []), ...(long.data ?? [])].map((r) => r.id)
+    if (ids.length) {
+      await admin.from('workout_template_items').delete().in('template_id', ids)
+      await admin.from('workout_templates').delete().in('id', ids)
+    }
+    await admin.from('exercises').delete().eq('tenant_id', t.id).filter('name', 'match', `^Copy (Squat|Row) ${STAMP}$`)
+  }
+  const { data: rivals } = await admin.from('tenants').select('id').like('slug', 'rival-copy-%')
+  for (const r of rivals ?? []) {
+    const { data: tpls } = await admin.from('workout_templates').select('id').eq('tenant_id', r.id)
+    const ids = (tpls ?? []).map((x) => x.id)
+    if (ids.length) {
+      await admin.from('workout_template_items').delete().in('template_id', ids)
+      await admin.from('workout_templates').delete().in('id', ids)
+    }
+    await admin.from('exercises').delete().eq('tenant_id', r.id)
+    await admin.from('tenants').delete().eq('id', r.id)
+  }
+}
+
 async function run() {
+  await sweep()
   const trainer = mk(),
     client = mk(),
     anon = mk()
@@ -72,8 +107,8 @@ async function run() {
     .select('id')
     .single()
   await admin.from('workout_template_items').insert([
-    { tenant_id: tenantId, template_id: src.id, exercise_id: squat, position: 0, group_label: 'A1', sets: 4, reps: '8-10', weight: '135 lb', rest_seconds: 90, tempo: '3-1-X-0', intensity_pct: 72.5, rpe: 8.5, notes: 'Pause at the bottom' },
-    { tenant_id: tenantId, template_id: src.id, exercise_id: row, position: 1, group_label: 'A2', sets: 3, reps: 'AMRAP', weight: null, rest_seconds: 0, notes: null },
+    { tenant_id: tenantId, template_id: src.id, exercise_id: squat, position: 0, group_label: 'A1', sets: 4, reps: '8-10', weight: '135 lb', rest_seconds: 90, tempo: '3-1-X-0', intensity_pct: 72.5, rpe: 8.5, tier: 'accessory', notes: 'Pause at the bottom' },
+    { tenant_id: tenantId, template_id: src.id, exercise_id: row, position: 1, group_label: 'A2', sets: 3, reps: 'AMRAP', weight: null, rest_seconds: 0, tier: 'primary', notes: null },
   ])
   const srcRows = await rowsOf(src.id)
 
@@ -239,7 +274,8 @@ async function run() {
   process.exit(fail === 0 ? 0 : 1)
 }
 
-run().catch((e) => {
+run().catch(async (e) => {
   console.error(e)
+  await sweep()
   process.exit(1)
 })

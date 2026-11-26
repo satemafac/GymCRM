@@ -12,6 +12,7 @@ import { ProgramHeader } from '@/components/programs/calendar/program-header'
 import { ProgramSchedule } from '@/components/programs/calendar/program-schedule'
 import { AssignProgram, EnrolmentList } from '@/components/programs/calendar/program-clients'
 import { ProgramSaleSection } from '@/components/programs/calendar/program-sale'
+import { ProgressionPanel } from '@/components/programs/calendar/progression-panel'
 import { getOrigin } from '@/lib/origin'
 
 /**
@@ -78,6 +79,20 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
           library={library}
           exercises={exercises}
           itemsByTemplate={itemsByTemplate}
+        />
+      </section>
+
+      {/* O9: write week 1, pick a model, and every week after fills itself in. */}
+      <section aria-labelledby="progression" className="space-y-3">
+        <h2 id="progression" className="text-sm font-medium uppercase tracking-wide text-muted">
+          Progression
+        </h2>
+        <ProgressionPanel
+          programId={program.id}
+          weeks={program.weeks}
+          daySlots={new Set(program.workouts.filter((w) => w.week === 1).map((w) => w.day)).size}
+          week1Count={program.workouts.filter((w) => w.week === 1).length}
+          laterCount={program.workouts.filter((w) => w.week > 1).length}
         />
       </section>
 

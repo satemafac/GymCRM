@@ -278,6 +278,8 @@ export const templateItemSchema = z.object({
     .max(10, 'RPE runs from 1 to 10')
     .multipleOf(0.5, 'RPE goes in half points, like 8.5')
     .optional(),
+  // O9: an accessory row progresses lighter, with more reps ("10–15% lighter, 2–4 more reps").
+  tier: z.enum(['primary', 'accessory']).default('primary'),
   groupLabel: z.string().trim().max(8).optional(),
   notes: z.string().trim().max(300).optional(),
 })

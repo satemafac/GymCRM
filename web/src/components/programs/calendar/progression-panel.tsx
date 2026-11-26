@@ -15,14 +15,14 @@ import { cn } from '@/lib/utils'
 export function ProgressionPanel({
   programId,
   weeks,
-  daySlots,
+  trainingDays,
   week1Count,
   laterCount,
 }: {
   programId: string
   weeks: number
-  /** Training days in week 1 — daily undulating gives each its own numbers. */
-  daySlots: number
+  /** Week 1's training days, in order (e.g. [1, 3, 5]) — daily undulating gives each its own numbers. */
+  trainingDays: number[]
   week1Count: number
   /** Workouts already in weeks 2 onward: Apply replaces them. */
   laterCount: number
@@ -31,7 +31,8 @@ export function ProgressionPanel({
   useActionRefresh(state)
   const [model, setModel] = useState<ModelKey>('block')
   const [confirmed, setConfirmed] = useState(false)
-  const plan = useMemo(() => buildPlan(model, weeks, Math.max(1, daySlots)), [model, weeks, daySlots])
+  const daySlots = Math.max(1, trainingDays.length)
+  const plan = useMemo(() => buildPlan(model, weeks, daySlots), [model, weeks, daySlots])
   const byWeek = useMemo(() => {
     const m = new Map<number, typeof plan>()
     for (const c of plan) m.set(c.week, [...(m.get(c.week) ?? []), c])
@@ -65,7 +66,7 @@ export function ProgressionPanel({
       </div>
 
       <p className="text-xs text-subtle">
-        {`Main lifts take the numbers below. Rows marked Accessory run 12.5% lighter with 3 more reps. Week 1's exercises are kept; their sets, reps, % of max, RPE, rest and tempo are set for every week.`}
+        {`Main lifts take the numbers below. Rows marked Accessory run 12.5% lighter with 3 more reps. Week 1's exercises are kept; their sets, reps, % of max, RPE, rest and tempo are set for every week, and a typed weight gives way to the % of max (a word like "bodyweight" stays).`}
       </p>
 
       <div className="max-h-[28rem] overflow-y-auto rounded-lg border border-border">
@@ -79,17 +80,19 @@ export function ProgressionPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
+            {/* Only daily undulating gives days their own numbers; every other model gives each
+                training day the week's, so one row says it (the first cut repeated it per day). */}
             {byWeek.map(([week, cells]) =>
-              cells.map((c, i) => (
+              (model === 'dup' ? cells : cells.slice(0, 1)).map((c, i, shown) => (
                 <tr key={`${week}-${c.slot}`} className={cn(c.primary.deload && 'bg-elevated/60')}>
                   {i === 0 && (
-                    <th scope="row" rowSpan={cells.length} className="px-3 py-2 align-top font-medium tabular-nums text-fg">
+                    <th scope="row" rowSpan={shown.length} className="px-3 py-2 align-top font-medium tabular-nums text-fg">
                       {week}
                     </th>
                   )}
                   <td className="px-3 py-2 align-top text-muted">
                     {c.primary.phase}
-                    {model === 'dup' && cells.length > 1 ? <span className="block text-xs text-subtle">{`Day ${c.slot + 1}`}</span> : null}
+                    {shown.length > 1 ? <span className="block text-xs text-subtle">{`Day ${trainingDays[c.slot] ?? c.slot + 1}`}</span> : null}
                   </td>
                   <td className="px-3 py-2 align-top tabular-nums text-fg">
                     {rxShort(c.primary)}

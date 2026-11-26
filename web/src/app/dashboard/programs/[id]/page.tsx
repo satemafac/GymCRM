@@ -90,7 +90,7 @@ export default async function ProgramPage({ params }: { params: Promise<{ id: st
         <ProgressionPanel
           programId={program.id}
           weeks={program.weeks}
-          daySlots={new Set(program.workouts.filter((w) => w.week === 1).map((w) => w.day)).size}
+          trainingDays={[...new Set(program.workouts.filter((w) => w.week === 1).map((w) => w.day))].sort((x, y) => x - y)}
           week1Count={program.workouts.filter((w) => w.week === 1).length}
           laterCount={program.workouts.filter((w) => w.week > 1).length}
         />

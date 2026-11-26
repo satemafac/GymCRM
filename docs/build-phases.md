@@ -736,6 +736,11 @@ New work from it:
      Wave loading and conjugate stay out (§5.3). `verify:periodization` (pure; every one of
      540,176 possible prescriptions fits a row) and `verify:progression:db`.
 
+     Live on production 2026-11-26 (PR #22). Walking it there found that every copy kept the library
+     workout's typed weight beside its % of max ("2 × 1 · 205" over "96% of max" in week 8). Apply
+     now clears a weight that is a number and keeps a word like "bodyweight" (20261126000003). The
+     preview shows one row per week, or one per training day (named by its day) for daily undulating.
+
 ### His follow-up, 2026-11-26 — online clients and online packages (NEXT FIXES)
 
 "Since online clients do not receive in-person sessions, the system currently prevents me from

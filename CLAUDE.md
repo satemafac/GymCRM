@@ -108,10 +108,10 @@ pnpm verify:online-packages # online packages need no session count: one wording
 pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (+48%)" in pounds to the half, a date-only value never a day early (run 14 h ahead of UTC), the SQL's windows — pure
 pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
 pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5), and every prescription it can produce (540k) fits a row — pure
-pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, replaced not doubled, enrolled clients untouched, staff only, one transaction
+pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
 ```
 
-All suites are expected green (**1863 assertions across 70 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1864 assertions across 70 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -184,7 +184,10 @@ timestamp: `new Date('2026-08-02')` is the evening of Aug 1 in New York.
 action recomputes that plan on the server (the preview uses the same function) and
 `apply_progression` writes it in one transaction, replacing weeks 2–N. A row's check constraints are
 the last word, so an impossible plan changes nothing. The column list in `copy_workout_template` now
-carries `tier` too.
+carries `tier` too. **Apply also clears a row's typed load** (20261126000003): a weight that starts
+with a number ("205", "25s") gives way to the % of max, and a word ("bodyweight", "red band") stays.
+The first cut left the library's weight on every copy, so week 8 of a block read "2 × 1 · 205" over
+"96% of max" — found on production, not by any suite, because no fixture row had a weight.
 
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and

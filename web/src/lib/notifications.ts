@@ -10,6 +10,7 @@ import {
   sendSessionReminderEmail,
   sendPackageOfferEmail,
   sendBookingMovedEmail,
+  sendProgressReportEmail,
 } from '@/lib/email'
 import { sendPushToRecipients } from '@/lib/push'
 import { sessionReminder } from '@/lib/session-reminder'
@@ -17,6 +18,8 @@ import { tenantSender } from '@/lib/tenant-sender'
 import { workoutDoneBody, workoutDoneTitle, type DoneSet } from '@/lib/workout-done'
 import { workoutReminder } from '@/lib/reminder-times'
 import { programEndingNotice } from '@/lib/program-refresh'
+import { packageDetail, sessionsText } from '@/lib/package-text'
+import { reportNotice } from '@/lib/progress-report'
 import { formatDateTime, STUDIO_TIME_ZONE } from '@/lib/utils'
 
 // Times in emails are shown in the studio's local timezone (both locations are Eastern);
@@ -178,7 +181,7 @@ export async function notifyPurchase(params: {
             currency: (params.currency ?? 'usd').toUpperCase(),
           }).format(params.amountCents / 100)
 
-    const packageName = pkg?.name ?? `${params.sessions} sessions`
+    const packageName = pkg?.name ?? sessionsText(params.sessions)
     await Promise.all([
       pushInApp(
         admin,
@@ -189,7 +192,7 @@ export async function notifyPurchase(params: {
           title: params.renewal
             ? `${clientName}'s subscription renewed`
             : `${clientName} bought ${packageName}`,
-          body: `${params.sessions} session${params.sessions === 1 ? '' : 's'}${amountText ? ` · ${amountText}` : ''}`,
+          body: `${sessionsText(params.sessions)}${amountText ? ` · ${amountText}` : ''}`,
         })),
       ),
       ...addresses(people).map((to) =>
@@ -1054,20 +1057,50 @@ export async function notifyPackageOffer(params: {
   }
 }
 
-/** "10 sessions · $400.00", or "8 sessions a month · $320.00 a month" for a subscription. */
-export function packageDetail(pkg: {
-  kind: string
-  session_count: number
-  price_cents: number
-  currency: string
-  interval: string | null
-}): string {
-  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: (pkg.currency || 'usd').toUpperCase() }).format(
-    pkg.price_cents / 100,
-  )
-  const n = `${pkg.session_count} session${pkg.session_count === 1 ? '' : 's'}`
-  const per = pkg.kind === 'subscription' ? ` a ${pkg.interval ?? 'month'}` : ''
-  return `${n}${per} · ${money}${per}`
+
+// The trainer sent a progress report (O31, 20261126000001). In-app and push to notifyTarget, so a
+// family member's lands on the guardian's phone; email to the client, or the guardian, from the
+// studio. Backs a Send button whose job is to say "sent", so a failed notice is reported.
+export async function notifyProgressReport(params: {
+  tenantId: string
+  clientId: string
+  reportId: string
+  periodText: string
+}): Promise<{ error?: string }> {
+  try {
+    const admin = createAdminClient()
+    const [sender, { data: client }, target] = await Promise.all([
+      tenantSender(admin, params.tenantId),
+      admin.from('profiles').select('full_name, email, managed_by').eq('id', params.clientId).maybeSingle(),
+      notifyTarget(admin, params.clientId),
+    ])
+    const tenantName = sender.name ?? 'Your trainer'
+    const forName = target !== params.clientId ? client?.full_name || 'your family member' : undefined
+    const { title, body } = reportNotice(params.periodText, tenantName, forName)
+    const { error } = await pushInApp(admin, [
+      {
+        tenant_id: params.tenantId,
+        recipient_id: target,
+        type: 'progress_report',
+        title,
+        body,
+        link: `/dashboard/progress/${params.reportId}`,
+      },
+    ])
+    if (error) return { error }
+
+    let to = client?.email ?? null
+    if (!to && client?.managed_by) {
+      const { data: guardian } = await admin.from('profiles').select('email').eq('id', client.managed_by).maybeSingle()
+      to = guardian?.email ?? null
+    }
+    if (to) {
+      await sendProgressReportEmail({ to, sender, tenantName, periodText: params.periodText, reportId: params.reportId, forName })
+    }
+    return {}
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : 'Could not send it.' }
+  }
 }
 
 // The morning a workout is due (O20c, 20261107000004). The cron has already claimed it — once,

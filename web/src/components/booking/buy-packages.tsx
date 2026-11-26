@@ -3,8 +3,8 @@
 import { useActionState } from 'react'
 import { startCheckout, type ActionState } from '@/app/actions/checkout'
 import { MiniSubmit } from '@/components/ui/form'
-import { formatMoney } from '@/lib/utils'
 import type { PackageRow } from '@/lib/scheduling-data'
+import { packageDetail } from '@/lib/package-text'
 
 function BuyButton({ id, clientId }: { id: string; clientId?: string }) {
   const [state, action] = useActionState<ActionState, FormData>(startCheckout, undefined)
@@ -47,8 +47,7 @@ export function BuyPackages({
                 for a screen reader (JSX keeps no space between them). */}
             <p className="text-sm text-fg">{p.name}</p>
             <p className="text-xs tabular-nums text-muted">
-              {p.session_count} sessions · {formatMoney(p.price_cents, p.currency)}
-              {p.kind === 'subscription' ? ` / ${p.interval ?? 'month'}` : ''}
+              {packageDetail(p)}
             </p>
             {sent && p.description && <p className="mt-0.5 text-xs text-subtle">{p.description}</p>}
           </div>

@@ -373,7 +373,13 @@ export type ClientRow = {
   managedBy: string | null
 }
 
-export type ManagedClient = { id: string; name: string; isSelf: boolean }
+export type ManagedClient = {
+  id: string
+  name: string
+  isSelf: boolean
+  /** Theirs, not the guardian's: a parent on sessions can manage a child who trains online (O29). */
+  clientType: ClientTypeValue | null
+}
 
 // The people this login can act as: themselves plus any dependents they manage,
 // limited to active members of this tenant. Drives the client switcher.
@@ -384,9 +390,14 @@ export async function getManagedClients(
 ): Promise<ManagedClient[]> {
   const { data: profs } = await db
     .from('profiles')
-    .select('id, full_name, email')
+    .select('id, full_name, email, client_type')
     .or(`id.eq.${profileId},managed_by.eq.${profileId}`)
-  const rows = (profs ?? []) as { id: string; full_name: string | null; email: string | null }[]
+  const rows = (profs ?? []) as {
+    id: string
+    full_name: string | null
+    email: string | null
+    client_type: ClientTypeValue | null
+  }[]
   if (rows.length === 0) return []
 
   const { data: mem } = await db
@@ -406,6 +417,7 @@ export async function getManagedClients(
       id: r.id,
       name: r.id === profileId ? 'Me' : r.full_name || r.email || 'Family member',
       isSelf: r.id === profileId,
+      clientType: r.client_type ?? null,
     }))
     .sort((a, b) => (a.isSelf ? -1 : b.isSelf ? 1 : a.name.localeCompare(b.name)))
 }

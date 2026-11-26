@@ -103,16 +103,20 @@ pnpm verify:prescription   # a row's tempo, % of max, RPE: one way to read a tem
 pnpm verify:prescription:db # the same in the database: stored forms held, a program's numbers reach the client, the max is the best recent working set's Epley and only the caller's to read
 pnpm verify:program-refresh   # programs ending: the words, a studio date that never shifts (run 14 h ahead of UTC), the windows held to the SQL, a daily cron that fails closed — pure
 pnpm verify:program-refresh:db # programs ending: the current block, Today's 7-days-out-to-14-days-after list, the once-per-block heads-up, staff-only, service-role claim, the trainer's bell
+pnpm verify:online-clients # online clients have no sessions: the rule, the "Today" tab, Running low (real loader, as the trainer) skips them for sessions but not a lapsed plan, each family member's own type
+pnpm verify:online-packages # online packages need no session count: one wording ("Online coaching"), blank = none, the real fulfilment pays the order and grants nothing
+pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (+48%)" in pounds to the half, a date-only value never a day early (run 14 h ahead of UTC), the SQL's windows — pure
+pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
 ```
 
-All suites are expected green (**1718 assertions across 64 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1815 assertions across 68 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the nineteen pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh). The other thirty-four need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports). The other thirty-seven need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -165,6 +169,13 @@ would make the latest one 30% light, and 90 days of one client's sets passes the
 the last day of its last week, so putting a client on the next block clears the reminder without
 anyone dismissing it. The trainer's heads-up is claimed once per block (`refresh_noticed_at`), from
 7 days out through the end day; a block already over is not news.
+
+**A progress report stores who, when and the note — never the numbers (O31, 20261126000001).**
+`progress_report_data` works them out from the client's own history each time the report is opened,
+as the viewer (SECURITY INVOKER), with the same working-set rules as `estimated_maxes`. So a report is
+always the truth about its months, and RLS decides what any viewer sees. A date-only value from SQL
+(`last_sent_on`) is formatted as a calendar day (`dateText`), never with `formatDay`, which reads a
+timestamp: `new Date('2026-08-02')` is the evening of Aug 1 in New York.
 
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and

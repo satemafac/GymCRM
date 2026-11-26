@@ -42,9 +42,11 @@ import { dueTaskCount } from '@/lib/task-data'
 import { getNutritionRoster } from '@/lib/nutrition-data'
 import { getProgramsEnding } from '@/lib/client-calendar-data'
 import { ProgramsEnding } from '@/components/programs/programs-ending'
+import { getClientReports, getReportsDue } from '@/lib/progress-report-data'
+import { dateText, periodLabel } from '@/lib/progress-report'
 import { getOpenOffers } from '@/lib/package-offers'
 import { LAPSED_DAYS, logStatus } from '@/lib/nutrition-roster'
-import { hasNutritionAccess } from '@/lib/client-type'
+import { hasNutritionAccess, hasSessions } from '@/lib/client-type'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -116,7 +118,8 @@ export default async function DashboardPage({
 
   return (
     <>
-      <h1 className="text-2xl font-medium text-fg">{ctx.isCoach ? 'Today' : 'My sessions'}</h1>
+      {/* An online client has no sessions (O29): their page is "Today", like the tab that opens it. */}
+      <h1 className="text-2xl font-medium text-fg">{ctx.isCoach || !hasSessions(ctx.clientType) ? 'Today' : 'My sessions'}</h1>
 
       {ctx.isCoach ? (
         <TrainerView supabase={supabase} tenantId={tenantId} />
@@ -181,9 +184,14 @@ async function ClientView({
     requestedClientId && managed.some((m) => m.id === requestedClientId) ? requestedClientId : userId
   const isSelf = activeId === userId
   const activeName = managed.find((m) => m.id === activeId)?.name ?? 'Me'
+  // An online client has no sessions with the trainer (O29, his email of 2026-11-26), so no
+  // balance, no ledger and no "you're out of credits" for whoever is being viewed.
+  const showSessions = hasSessions(managed.find((m) => m.id === activeId)?.clientType)
   // Programmes bought outright. Scoped to whoever is being viewed, so a guardian sees the
   // dependent's library rather than their own when switched.
   const purchased = await getPurchasedPrograms(supabase, activeId)
+  // Progress reports their trainer sent (O31), newest first.
+  const reports = await getClientReports(supabase, tenantId, activeId, 3)
   // Only a calendar program needs today (its week and its next workout); skip the read otherwise.
   const purchaseToday = purchased.some((p) => p.calendar) ? await tenantToday(supabase, tenantId) : ''
 
@@ -222,7 +230,7 @@ async function ClientView({
     <>
       {checkout === 'success' && (
         <p className="rounded-lg border border-border bg-elevated px-4 py-3 text-sm text-brand">
-          Payment received — your credits will appear here shortly.
+          {showSessions ? 'Payment received — your credits will appear here shortly.' : 'Payment received — thank you.'}
         </p>
       )}
       {checkout === 'cancelled' && (
@@ -234,6 +242,25 @@ async function ClientView({
       {/* Above the scheduling furniture: someone who just paid for a programme should see it
           first, not hunt for it under family switching and credit balances. */}
       <MyPrograms programs={purchased} today={purchaseToday} />
+
+      {reports.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <h2 className="text-lg font-medium text-fg">{isSelf ? 'Your progress reports' : `${activeName}'s progress reports`}</h2>
+          <ul className="mt-3 space-y-2">
+            {reports.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/dashboard/progress/${r.id}`}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border bg-elevated px-4 py-2 text-sm transition-[transform,border-color] duration-100 ease-out hover:border-border-strong active:scale-[0.99]"
+                >
+                  <span className="text-fg">{periodLabel(r.from, r.to)}</span>
+                  <span className="shrink-0 text-xs text-accent">Open →</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -267,11 +294,12 @@ async function ClientView({
         )}
         <p className="mt-3 text-sm text-muted">
           {managed.length > 1
-            ? `Credits, schedule and payments below are ${isSelf ? 'yours' : `${activeName}'s`} — each family member is tracked separately.`
-            : 'Add a family member to give them their own schedule, credits and payments.'}
+            ? `${showSessions ? 'Credits, schedule' : 'Schedule'} and payments below are ${isSelf ? 'yours' : `${activeName}'s`} — each family member is tracked separately.`
+            : `Add a family member to give them their own schedule${showSessions ? ', credits' : ''} and payments.`}
         </p>
       </section>
 
+      {showSessions && (
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-medium text-fg">
@@ -320,14 +348,17 @@ async function ClientView({
           </p>
         )}
       </section>
+      )}
 
       {/* Under the balance, not buried: the point is that a client can answer "where did my
           sessions go" themselves, rather than asking and being told from memory. */}
-      <CreditHistory
-        entries={creditHistory}
-        summary={isSelf ? 'Where my sessions went' : `Where ${activeName}'s sessions went`}
-        emptyLabel="Nothing yet — this fills in as you buy and use sessions."
-      />
+      {showSessions && (
+        <CreditHistory
+          entries={creditHistory}
+          summary={isSelf ? 'Where my sessions went' : `Where ${activeName}'s sessions went`}
+          emptyLabel="Nothing yet — this fills in as you buy and use sessions."
+        />
+      )}
 
       {subscriptions.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
@@ -434,7 +465,7 @@ async function TrainerView({
   const windowEndIso = new Date(Date.parse(nowIso) + 14 * 86_400_000).toISOString()
   // The studio's date, read once for everything on Today that counts days.
   const todayP = tenantToday(supabase, tenantId)
-  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks, nutrition, ending] =
+  const [pending, confirmed, laterCount, radar, clients, locations, formVideos, unreadMessages, dueTasks, nutrition, ending, reportsDue] =
     await Promise.all([
       getPendingRequests(supabase, tenantId),
       getUpcomingConfirmed(supabase, tenantId, { beforeIso: windowEndIso }),
@@ -454,6 +485,8 @@ async function TrainerView({
       todayP
         .then(async (today) => ({ today, rows: await getProgramsEnding(supabase, tenantId, today) }))
         .catch(() => null),
+      // Online clients due a progress report (O31). A failure costs only the card.
+      todayP.then((today) => getReportsDue(supabase, tenantId, today)).catch(() => []),
     ])
   const tracking = clients.filter((c) => hasNutritionAccess(c.clientType))
   const foodLapsed = nutrition
@@ -578,6 +611,34 @@ async function TrainerView({
           today={ending.today}
           names={new Map(clients.map((c) => [c.client_id, c.name || c.email || 'A client']))}
         />
+      )}
+
+      {reportsDue.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+          <h2 className="text-lg font-medium text-fg">
+            Progress reports due
+            <span className="ml-2 tabular-nums text-brand">{reportsDue.length}</span>
+          </h2>
+          <p className="mt-1 text-sm text-muted">Three months or more since their last one.</p>
+          <ul className="mt-4 space-y-2">
+            {reportsDue.map((r) => {
+              const person = clients.find((c) => c.client_id === r.clientId)
+              return (
+                <li key={r.clientId}>
+                  <Link
+                    href={`/dashboard/clients/${r.clientId}/report`}
+                    className="block min-h-11 rounded-lg border border-border bg-elevated px-4 py-2 text-sm transition-[transform,border-color] duration-100 ease-out hover:border-border-strong active:scale-[0.99]"
+                  >
+                    <span className="block truncate text-fg">{person?.name || person?.email || 'A client'}</span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {r.lastSentOn ? `Last report ${dateText(r.lastSentOn)}` : `No report yet · training since ${dateText(r.firstTrainedOn)}`}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
       )}
 
       {formVideos.length > 0 && (

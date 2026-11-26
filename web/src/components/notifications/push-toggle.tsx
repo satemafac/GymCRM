@@ -38,7 +38,7 @@ export const PUSH_COVERS = {
   trainer:
     'This device will alert you when a client books, cancels or requests a session, checks in, finishes a workout, sends a form check or a message, or buys a package, and a week before a client\'s program runs out.',
   client:
-    'This device will alert you to session reminders, booking changes, check-ins and workouts due, messages and replies from your trainer, and packages sent to you.',
+    'This device will alert you to session reminders, booking changes, check-ins and workouts due, messages and replies from your trainer, packages sent to you, and progress reports.',
 } as const
 
 export function PushToggle({ audience }: { audience: keyof typeof PUSH_COVERS }) {

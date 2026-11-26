@@ -14,7 +14,7 @@ import { InviteClientForm } from '@/components/invite-client-form'
 import { AdjustCreditsForm } from '@/components/booking/adjust-credits-form'
 import { CreditExpiryForm } from '@/components/booking/credit-expiry-form'
 import { ClientTypeForm } from '@/components/clients/client-type-form'
-import { hasProgrammingAccess } from '@/lib/client-type'
+import { hasProgrammingAccess, hasSessions } from '@/lib/client-type'
 import { AssignLocationForm } from '@/components/scheduling/assign-location-form'
 import { AddDependentForm } from '@/components/family/add-dependent-form'
 import { getTags, getClientTagMap, type TagRow } from '@/lib/tag-data'
@@ -22,6 +22,7 @@ import { TagManager } from '@/components/clients/tag-manager'
 import { ClientTags } from '@/components/clients/client-tags'
 import { RemoveClient } from '@/components/clients/remove-client'
 import { EmailComposer } from '@/components/clients/email-composer'
+import { hasNoSessions } from '@/lib/package-text'
 
 // Roster shape: guardians at the top level with their dependents nested underneath.
 // A dependent whose guardian isn't on this roster stands on its own.
@@ -73,9 +74,12 @@ function ClientCard({
           )}
         </Link>
         <span className="text-xs tabular-nums text-muted">
-          {c.balance} credit(s)
-          {/* Only when there's something to lose — a deadline against a zero balance is noise. */}
-          {c.balance > 0 && c.expiresAt ? ` · expires ${formatDay(c.expiresAt)}` : ''} · joined{' '}
+          {/* An online client has no sessions to count (O29). Otherwise the deadline shows only
+              when there's something to lose — a deadline against a zero balance is noise. */}
+          {hasSessions(c.clientType)
+            ? `${c.balance} credit(s)${c.balance > 0 && c.expiresAt ? ` · expires ${formatDay(c.expiresAt)}` : ''} · `
+            : 'Online · '}
+          joined{' '}
           {formatDateTime(c.joinedAt)}
           {c.locationName ? ` · ${c.locationName}` : ''}
         </span>
@@ -103,8 +107,8 @@ function ClientCard({
                 : 'bg-brand/15 text-brand'
             }`}
           >
-            {subscription.status === 'past_due' ? 'Payment failed' : 'Subscribed'} ·{' '}
-            {subscription.sessionsPerCycle}/cycle
+            {subscription.status === 'past_due' ? 'Payment failed' : 'Subscribed'}
+            {hasNoSessions(subscription.sessionsPerCycle) ? ' · online' : ` · ${subscription.sessionsPerCycle}/cycle`}
             {subscription.currentPeriodEnd
               ? ` · renews ${new Date(subscription.currentPeriodEnd).toLocaleDateString('en-US', {
                   month: 'short',

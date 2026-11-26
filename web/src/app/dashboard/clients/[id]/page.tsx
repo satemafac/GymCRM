@@ -171,7 +171,16 @@ export default async function ClientProgressPage({
 
       {/* id: Today's "Programs ending" (O26) and its notice link here, where the next block goes on. */}
       <section id="training" className="mt-8 scroll-mt-20">
-        <h2 className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">Training</h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Training</h2>
+          {/* Their progress over the last few months, to read or send (O31). */}
+          <Link
+            href={`/dashboard/clients/${id}/report`}
+            className="inline-flex min-h-11 items-center text-sm text-accent transition-opacity hover:opacity-80"
+          >
+            Progress report →
+          </Link>
+        </div>
         <div className="space-y-4">
           <ConsistencyCard consistency={consistency} />
           <MuscleBalance

@@ -12,10 +12,11 @@ import {
 } from '@/app/actions/scheduling'
 import { Input, Label, MiniSubmit, Select, selectClass } from '@/components/ui/form'
 import { useActionRefresh } from '@/lib/use-action-refresh'
-import { cn, formatMoney, STUDIO_TIME_ZONE } from '@/lib/utils'
+import { cn, STUDIO_TIME_ZONE } from '@/lib/utils'
 import { RowAction } from './row-action'
 import type { PackageRow } from '@/lib/scheduling-data'
 import type { SentOffer } from '@/lib/package-offers'
+import { hasNoSessions, packageDetail } from '@/lib/package-text'
 
 type Client = { id: string; name: string }
 
@@ -57,8 +58,8 @@ export function PackageManager({
   )
 }
 
-const detail = (p: PackageRow) =>
-  `${p.session_count} session${p.session_count === 1 ? '' : 's'}${p.kind === 'subscription' ? ` a ${p.interval ?? 'month'}` : ''} · ${formatMoney(p.price_cents, p.currency)}${p.kind === 'subscription' ? ` / ${p.interval ?? 'month'}` : ''}`
+// One wording with the shop and the offer notice (lib/package-text): "Online coaching" when it has no sessions.
+const detail = (p: PackageRow) => packageDetail(p)
 
 const sentOn = (iso: string) =>
   new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: STUDIO_TIME_ZONE }).format(new Date(iso))
@@ -147,7 +148,7 @@ function EditPackageForm({ pkg, onDone }: { pkg: PackageRow; onDone: () => void 
   const isSub = pkg.kind === 'subscription'
   const [name, setName] = useState(pkg.name)
   const [description, setDescription] = useState(pkg.description ?? '')
-  const [sessions, setSessions] = useState(String(pkg.session_count))
+  const [sessions, setSessions] = useState(hasNoSessions(pkg.session_count) ? '' : String(pkg.session_count))
   const [price, setPrice] = useState((pkg.price_cents / 100).toFixed(2))
   const [interval, setBillingInterval] = useState(pkg.interval ?? 'month')
   const [validity, setValidity] = useState(pkg.credit_validity_days ? String(pkg.credit_validity_days) : '')
@@ -165,7 +166,8 @@ function EditPackageForm({ pkg, onDone }: { pkg: PackageRow; onDone: () => void 
       </div>
       <div>
         <Label htmlFor={id('count')}>Sessions{isSub ? ' per cycle' : ''}</Label>
-        <Input id={id('count')} name="sessionCount" type="number" min="0" required value={sessions} onChange={(e) => setSessions(e.target.value)} />
+        <Input id={id('count')} name="sessionCount" type="number" min="0" placeholder="None — online" value={sessions} onChange={(e) => setSessions(e.target.value)} />
+        <p className="mt-1 text-xs text-subtle">Leave blank for online coaching.</p>
       </div>
       <div>
         <Label htmlFor={id('price')}>Price (USD)</Label>
@@ -179,7 +181,7 @@ function EditPackageForm({ pkg, onDone }: { pkg: PackageRow; onDone: () => void 
             <option value="week">Weekly</option>
           </Select>
         </div>
-      ) : (
+      ) : hasNoSessions(Number(sessions)) ? null : (
         <div>
           <Label htmlFor={id('validity')}>Expires after (days)</Label>
           <Input
@@ -269,6 +271,8 @@ function CreatePackageForm() {
   const [state, action] = useActionState<ActionState, FormData>(createPackage, undefined)
   const [price, setPrice] = useState('')
   const [kind, setKind] = useState('package')
+  // Blank is a package with no sessions: online coaching (O30, his email of 2026-11-26).
+  const [sessions, setSessions] = useState('')
   const cents = Math.round((Number(price) || 0) * 100)
 
   return (
@@ -296,7 +300,16 @@ function CreatePackageForm() {
       )}
       <div>
         <Label htmlFor="pkg-count">Sessions {kind === 'subscription' ? 'per cycle' : ''}</Label>
-        <Input id="pkg-count" name="sessionCount" type="number" min="0" defaultValue="10" required />
+        <Input
+          id="pkg-count"
+          name="sessionCount"
+          type="number"
+          min="0"
+          placeholder="None — online"
+          value={sessions}
+          onChange={(e) => setSessions(e.target.value)}
+        />
+        <p className="mt-1 text-xs text-subtle">Leave blank for online coaching.</p>
       </div>
       <div>
         <Label htmlFor="pkg-price">Price (USD)</Label>
@@ -315,7 +328,7 @@ function CreatePackageForm() {
           the client is paying, so a validity on a subscription would never fire. The
           column has existed since Phase 1 with no input, so every package ever created
           was saved with a null validity and nothing could expire. */}
-      {kind === 'package' && (
+      {kind === 'package' && !hasNoSessions(Number(sessions)) && (
         <div>
           <Label htmlFor="pkg-validity">Expires after (days)</Label>
           <Input

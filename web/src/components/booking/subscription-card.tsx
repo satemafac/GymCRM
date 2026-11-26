@@ -4,6 +4,7 @@ import { useActionState } from 'react'
 import { openBillingPortal, type ActionState } from '@/app/actions/billing'
 import { MiniSubmit } from '@/components/ui/form'
 import type { SubscriptionRow } from '@/lib/scheduling-data'
+import { hasNoSessions } from '@/lib/package-text'
 
 const STATUS_LABEL: Record<string, { text: string; tone: string }> = {
   active: { text: 'Active', tone: 'bg-brand/15 text-brand' },
@@ -50,7 +51,9 @@ export function SubscriptionCard({ subscriptions }: { subscriptions: Subscriptio
                 </span>
               </div>
               <p className="mt-0.5 text-xs tabular-nums text-muted">
-                {s.sessionsPerCycle} session{s.sessionsPerCycle === 1 ? '' : 's'} per cycle
+                {hasNoSessions(s.sessionsPerCycle)
+                  ? 'Online coaching'
+                  : `${s.sessionsPerCycle} session${s.sessionsPerCycle === 1 ? '' : 's'} per cycle`}
                 {s.currentPeriodEnd
                   ? ` · ${s.status === 'past_due' ? 'was due' : 'renews'} ${new Date(
                       s.currentPeriodEnd,

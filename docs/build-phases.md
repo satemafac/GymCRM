@@ -671,6 +671,102 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His reply, 2026-11-25 — the spreadsheet, and every open question answered
+
+"The spreadsheet looks amazing." His answers to the 24 Nov questions:
+- **One-off programs:** selling inside the app is what he wants. **No PDF feature.**
+- **Load:** the **target** weight. In the app he sets it and the client logs what they lifted; in
+  the sheet he enters the target and notes when they miss it.
+- **Timing:** **6-week blocks** by default, occasionally 8.
+- **Reminders and progress reports in the app:** yes, **for online clients**. In-person clients
+  stay on the spreadsheet; their programs are not to move into the app.
+- **Periodization (spec §5.2):** all six answered. See periodization-spec.md §5.5. **O9's engine
+  is unblocked.**
+
+New work from it:
+1. **Sheet v2** (deliverable, not the app). Asks in his words:
+   - **Rows:** "16 rows is plenty", then the next day: "I do like the extra space … maybe 18 or 19"
+     if 21 is a problem. It isn't, so **21** again.
+   - **Notes:** one text box instead of a row-per-line, with more room.
+   - **Cardio:** a normal workout row like the others rather than its own box.
+   - **Progress report:** show **strength increases** ("a 135 lb bench to 200 over 4 months").
+     It already shows start, end and change per key lift. Make the climb visible: month by
+     month, and in percent.
+   - **Library:** match **his app workspace's** library (~658 exercises), not the original 128.
+     Typing an exercise outside the list "didn't really register".
+   - Load reads as the target everywhere in the sheet's wording.
+   - **Delivered 2026-11-26 as v2** (`deliverables/terrence-2026-11-24/UP Programming Template v2*.xlsx`).
+     21 rows a day with cardio as an ordinary row. One notes box the width of each day. His app
+     workspace's library, read from production (exercises only, every other table excluded),
+     **658 names** (665 active, 7 filed under two categories). The report shows each lift as start
+     → end, the change in lb and %, and the climb month by month. 14,198 formulas, 0 errors, 48
+     value checks (both new formats seen failing when broken).
+2. **O31 · Progress reports in the app, for online clients.** He wants what the sheet's report does
+   (body composition + strength increases over 3–4 months) for online clients, from what they
+   log. The app has the history: logged sets give best and estimated maxes per lift, and
+   check-ins carry weight and photos. Medium. Design it next to O26 (both are "time to review
+   this client").
+   - **Built 2026-11-26** (20261126000001). A client's page → **Progress report**: pick 3, 4, 6
+     or 12 months (4 by default). It shows:
+     - **consistency:** workouts completed of those scheduled;
+     - **strength:** their six most-trained lifts as "135 → 200 lb", "+65 lb (+48%)", the climb
+       month by month and the estimated max;
+     - **measurements:** every check-in NUMBER, first against latest.
+
+     The trainer adds a note and **sends** it: an in-app notice, push and an email from the
+     studio linking to `/dashboard/progress/[id]`, which the client (or guardian) can reopen from
+     their Today. The numbers are worked out live in SQL (`progress_report_data`, SECURITY INVOKER,
+     one jsonb value, past the row cap), so a report is always the truth about its months. Today's
+     **Progress reports due** lists app clients (not in person) who trained in the last 45 days
+     with nothing sent in 90. `verify:progress-reports` (pure) and `verify:progress-reports:db`.
+3. **O9 engine**, now specified (§5.5).
+
+### His follow-up, 2026-11-26 — online clients and online packages (NEXT FIXES)
+
+"Since online clients do not receive in-person sessions, the system currently prevents me from
+creating a package without entering a session count." Two asks, both next, before anything else:
+
+1. **O29 · No "sessions remaining" for online clients.** An online client's Today still leads with
+   "Sessions remaining" (`app/dashboard/page.tsx`, the balance card), then "Where my sessions
+   went" and "You're out of session credits. Buy a package below". Hide all three when the
+   client type is **online** (`client_type`, O-gating). Hybrid, in-person and unclassified keep
+   them, since unclassified reads as full access today. On the trainer's side, **Running low**
+   (the renewal radar) would list an online client as "out of sessions" forever, so it must skip
+   them too. Check the roster's balance column the same way. Small.
+   - *To confirm with him:* do online clients still request or book sessions at all (virtual
+     sessions?), or does the booking form go too?
+   - **Built 2026-11-26** (no migration). One rule, `hasSessions` (`lib/client-type.ts`): only an
+     online client has no sessions. Their Today drops the balance card, "Where my sessions
+     went" and the out-of-credits prompt. The checkout message stops promising credits. Their
+     first tab reads **Today** instead of "Sessions". Running low skips them for sessions but
+     still lists a plan that stopped renewing. The roster says "Online" instead of a credit count.
+     The family switcher carries each person's own type, so a parent on sessions with a child
+     online sees each correctly. The credits and the ledger are untouched, so marking a client
+     online and back loses nothing. The booking form stays until he answers the question above.
+     `verify:online-clients`.
+2. **O30 · An online package needs no session count.** The schema and the database already allow 0
+   (`packageSchema.sessionCount` min 0, `check (session_count >= 0)`). What stops him is the form:
+   "Sessions" is required and defaults to 10 (`components/scheduling/package-manager.tsx`, create
+   and edit), and nothing says 0 is allowed. So the field becomes optional (blank = none, worded
+   for online coaching). The shop and offers must then not read "0 sessions · $199"
+   (`buy-packages.tsx`). And a purchase or a subscription renewal of a 0-session package must
+   grant nothing without failing: check the Stripe fulfilment and `_apply_credit` with a 0 delta
+   before shipping, and put it under `verify:purchase`/`verify:packages`. Credit validity means
+   nothing without credits, so hide it then. Small–medium.
+   - *To confirm with him:* should the shop show online packages only to online clients, and
+     session packages only to in-person and hybrid ones?
+   - **Built 2026-11-26** (no migration; the database always allowed 0). The session count is
+     optional in both forms ("Leave blank for online coaching"), no longer defaults to 10, and
+     "Expires after" hides when there is nothing to expire. One wording, `lib/package-text.ts`,
+     for the shop, the trainer's list, an offer's notice and email, a subscription card and the
+     roster: **"Online coaching · $199.00 a month"**, never "0 sessions". The trainer's purchase
+     notice and email stop promising credits that don't exist. Fulfilment already handled it: the
+     order is paid, programming is granted if the package includes it, and no credit or "+0"
+     ledger line is written, now under test. `verify:online-packages`.
+
+**Order from here (2026-11-26):** O29 → O30 → sheet v2 (his reply of 25 Nov, above) → O9 engine
+(spec §5.5) → O31 progress reports for online clients → O17 once the YouTube key is set → O28.
+
 ### His email, 2026-11-24 — selling by link, and his programming spreadsheet
 
 Two asks.

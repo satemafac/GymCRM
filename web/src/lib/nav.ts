@@ -104,15 +104,18 @@ export function clientNav({
   messages,
   hasProgramming,
   hasNutrition = false,
+  hasSessions = true,
 }: {
   activity: number
   messages: number
   hasProgramming: boolean
   /** Tracking what they eat (O7) — today the same clients as Workouts. */
   hasNutrition?: boolean
+  /** Trains in sessions with the trainer. An online client does not (O29), so home is "Today". */
+  hasSessions?: boolean
 }): NavItem[] {
   return [
-    { key: 'today', href: '/dashboard', label: 'Sessions', group: 'main', phone: true, exact: true },
+    { key: 'today', href: '/dashboard', label: hasSessions ? 'Sessions' : 'Today', group: 'main', phone: true, exact: true },
     ...(hasProgramming
       ? [{ key: 'workouts', href: '/dashboard/workouts', label: 'Workouts', group: 'main', phone: true } as NavItem]
       : []),

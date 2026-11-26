@@ -1,5 +1,6 @@
 import { Resend } from 'resend'
 import { escapeHtml as esc, senderHeaders, type TenantSender } from '@/lib/email-sender'
+import { hasNoSessions, sessionsText } from '@/lib/package-text'
 
 const apiKey = process.env.RESEND_API_KEY
 const from = process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev'
@@ -110,8 +111,8 @@ export async function sendPurchaseEmail(opts: {
     html: wrap(
       `<h2 style="margin:0 0 8px">Package purchased</h2>
        <p><strong>${esc(opts.clientName)}</strong> bought <strong>${esc(opts.packageName)}</strong>
-          (${opts.sessions} session${opts.sessions === 1 ? '' : 's'}) for ${esc(opts.amountText)}.</p>
-       <p>The credits are already on their account — they can book straight away.</p>
+          (${esc(sessionsText(opts.sessions).toLowerCase())}) for ${esc(opts.amountText)}.</p>
+       ${hasNoSessions(opts.sessions) ? '' : '<p>The credits are already on their account — they can book straight away.</p>'}
        <p style="margin-top:16px">${button(`${appUrl}/dashboard`, 'Open your dashboard')}</p>`,
     ),
   })
@@ -482,6 +483,34 @@ export async function sendPackageOfferEmail(opts: {
        <p>${esc(opts.tenantName)} sent you this package${forWhom}: ${esc(opts.detail)}.</p>
        <p>It's waiting in the app — buy it whenever you're ready.</p>
        <p style="margin-top:16px">${button(`${appUrl}/dashboard#buy`, 'View the package')}</p>`,
+    ),
+  })
+  if (error) return { sent: false, reason: error.message }
+  return { sent: true }
+}
+
+// A progress report from the trainer (O31, 20261126000001). To the client, or to the guardian of a
+// family member, from the studio. The report itself is in the app: an inbox is no place for
+// someone's weight, so the email says only that it is there.
+export async function sendProgressReportEmail(opts: {
+  to: string
+  sender: TenantSender | null
+  tenantName: string
+  periodText: string
+  reportId: string
+  forName?: string
+}): Promise<{ sent: boolean; reason?: string }> {
+  const resend = client()
+  if (!resend) return { sent: false, reason: 'email not configured' }
+  const whose = opts.forName ? `${esc(opts.forName)}'s` : 'your'
+  const { error } = await resend.emails.send({
+    ...envelope(opts.sender),
+    to: opts.to,
+    subject: opts.forName ? `${opts.forName}'s progress report` : 'Your progress report',
+    html: wrap(
+      `<h2 style="margin:0 0 8px">${opts.forName ? `${esc(opts.forName)}'s progress report` : 'Your progress report'}</h2>
+       <p>${esc(opts.tenantName)} sent ${whose} progress report for ${esc(opts.periodText)}: workouts, strength and measurements.</p>
+       <p style="margin-top:16px">${button(`${appUrl}/dashboard/progress/${encodeURIComponent(opts.reportId)}`, 'See the report')}</p>`,
     ),
   })
   if (error) return { sent: false, reason: error.message }

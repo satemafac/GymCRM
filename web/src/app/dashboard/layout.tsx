@@ -10,6 +10,7 @@ import { getSessionContext } from '@/lib/auth-context'
 import { readBranding, brandingCss } from '@/lib/branding'
 import { clientUnreadCount, staffUnreadCount } from '@/lib/message-data'
 import { clientNav, phoneItems, sidebarGroups, trainerNav } from '@/lib/nav'
+import { hasSessions } from '@/lib/client-type'
 import { dueTaskCount } from '@/lib/task-data'
 import { createClient } from '@/lib/supabase/server'
 import { getNotifications } from '@/lib/scheduling-data'
@@ -68,7 +69,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
         messages: messageUnread,
         tasks: await dueTaskCount(supabase, ctx.active.tenant_id),
       })
-    : clientNav({ activity: unread, messages: messageUnread, hasProgramming: ctx.hasProgramming, hasNutrition: ctx.hasNutrition })
+    : clientNav({
+        activity: unread,
+        messages: messageUnread,
+        hasProgramming: ctx.hasProgramming,
+        hasNutrition: ctx.hasNutrition,
+        hasSessions: hasSessions(ctx.clientType),
+      })
 
   // His mark, if he has set one — this is the thing that makes it HIS app on a client's phone
   // rather than ours with his name typed in. Falls back to the name, which is what every

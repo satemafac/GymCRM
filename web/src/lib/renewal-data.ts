@@ -1,6 +1,7 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { STUDIO_TIME_ZONE } from '@/lib/utils'
+import { hasSessions, type ClientTypeValue } from '@/lib/client-type'
 import type { createClient } from '@/lib/supabase/server'
 
 type DB = Awaited<ReturnType<typeof createClient>>
@@ -52,7 +53,7 @@ export async function getRenewalRadar(
   const [{ data: members }, { data: balances }, { data: subs }] = await Promise.all([
     db
       .from('tenant_members')
-      .select('user_id, profiles!inner(id, full_name, email, auth_user_id, managed_by)')
+      .select('user_id, profiles!inner(id, full_name, email, auth_user_id, managed_by, client_type)')
       .eq('tenant_id', tenantId)
       .eq('role', 'client')
       .eq('status', 'active'),
@@ -66,6 +67,7 @@ export async function getRenewalRadar(
     email: string | null
     auth_user_id: string | null
     managed_by: string | null
+    client_type: ClientTypeValue | null
   }
   const clients = (members ?? [])
     .map((m) => (m as unknown as { profiles: ProfileLite }).profiles)
@@ -165,6 +167,10 @@ export async function getRenewalRadar(
         reason: 'payment_problem',
         detail: broken === 'past_due' ? 'Subscription payment failed' : 'Subscription cancelled',
       })
+    } else if (!hasSessions(p.client_type)) {
+      // An online client has no sessions to run low on (O29): only a payment problem above
+      // puts them on the radar — a monthly plan that stopped renewing is still churn.
+      continue
     } else if (balance <= LOW_CREDIT_THRESHOLD) {
       rows.push({
         ...base,

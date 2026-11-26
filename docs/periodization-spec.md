@@ -168,3 +168,24 @@ tier is not built; it waits for the engine and question 4 below.*
   otherwise the percentage and the RPE.
 - **No AI in the first version.** His numbers are fixed tables, and an engine that follows them
   exactly is easier to trust and check than a model that paraphrases them.
+
+### 5.5 His answers to §5.2 (email, 2026-11-25)
+
+The six questions are settled. His words are in quotes; these are now the engine's rules.
+
+1. **Linear:** the first version, **4×10 @ 70% → 4×6 @ 80% → 4×3 @ 90%**. "The point is just that as
+   volume increases, intensity increases and both display that progression."
+2. **Block:** **a deload every 4th week**, and a block can be as short as **3 weeks**.
+3. **Peaking:** a phase of **about 2 weeks**, with volume down **30–70%** and intensity up, "to work
+   around progressive fatigue". It is defined by that drop rather than by a set count, so peaking
+   sets = previous block's sets × (0.3 to 0.7), rounded and never below 1.
+4. **Accessories:** **10–15% lighter, 2–4 more reps** (the §1 rule, not §4's).
+5. **Ranges climb across the weeks:** **reps from the high end to the low end, intensity from the
+   low end to the high end.** 4×8–10 @ 70–75% over a block is 10 reps @ 70% in week 1 and 8 @ 75%
+   in the last.
+6. **Triphasic's taper** is the peaking phase of answer 3.
+
+He also confirmed (same email) the **block length: 6 weeks by default, sometimes 8**.
+
+So O9's engine has no open questions. Wave loading (per-set prescriptions) and conjugate (exercise
+rotation) stay out of the first version as §5.4 recommends.

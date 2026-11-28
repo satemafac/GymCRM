@@ -8,7 +8,9 @@
 //   * clients already on the program keep their own copies untouched;
 //   * only staff of the program's studio may apply; a plan longer than the program, an empty plan,
 //     or no week 1 is refused; a plan with an impossible number changes NOTHING (one transaction);
-//   * every copy carries the tier.
+//   * every copy carries the tier;
+//   * a fixed load gives way to the % of max: a weight that is a number is cleared in every week,
+//     one that is a word (a band, bodyweight) is kept.
 //
 // The studio is the suite's own (pg-<stamp>), swept by prefix at the start and in a finally; the
 // last assertion compares everyone else with how the run found them.
@@ -56,7 +58,7 @@ async function dbState() {
   return JSON.stringify(out)
 }
 
-type Item = { exercise_id: string; sets: number; reps: string; intensity_pct: number | null; rpe: number | null; rest_seconds: number | null; tempo: string | null; tier: string }
+type Item = { exercise_id: string; sets: number; reps: string; weight: string | null; intensity_pct: number | null; rpe: number | null; rest_seconds: number | null; tempo: string | null; tier: string }
 
 async function run() {
   await sweep()
@@ -87,8 +89,8 @@ async function run() {
     // A library workout: a main lift and an accessory.
     const { data: lib } = await admin.from('workout_templates').insert({ tenant_id: tenantId, name: `PG Day ${stamp}` }).select('id').single()
     await admin.from('workout_template_items').insert([
-      { tenant_id: tenantId, template_id: lib!.id, exercise_id: squat, position: 0, sets: 3, reps: '5', tier: 'primary' },
-      { tenant_id: tenantId, template_id: lib!.id, exercise_id: curl, position: 1, sets: 2, reps: '12', tier: 'accessory' },
+      { tenant_id: tenantId, template_id: lib!.id, exercise_id: squat, position: 0, sets: 3, reps: '5', weight: '225 lb', tier: 'primary' },
+      { tenant_id: tenantId, template_id: lib!.id, exercise_id: curl, position: 1, sets: 2, reps: '12', weight: 'red band', tier: 'accessory' },
     ])
     const program = async (weeks: number) => (await admin.from('programs').insert({ tenant_id: tenantId, title: `PG ${weeks}wk ${stamp}`, kind: 'calendar', weeks }).select('id').single()).data!.id as string
     const prog = await program(6)
@@ -112,7 +114,7 @@ async function run() {
 
     const weekItems = async (week: number, day: number) => {
       const { data: pw } = await admin.from('program_workouts').select('template_id').eq('program_id', prog).eq('week', week).eq('day', day)
-      const { data } = await admin.from('workout_template_items').select('exercise_id, sets, reps, intensity_pct, rpe, rest_seconds, tempo, tier')
+      const { data } = await admin.from('workout_template_items').select('exercise_id, sets, reps, weight, intensity_pct, rpe, rest_seconds, tempo, tier')
         .in('template_id', (pw ?? []).map((r) => r.template_id as string))
       return (data ?? []) as Item[]
     }
@@ -145,6 +147,11 @@ async function run() {
       w5.some((i) => i.exercise_id === squat && i.sets === 4 && i.reps === '3' && Number(i.intensity_pct) === 90)
       && w5.some((i) => i.exercise_id === curl && i.reps === '6' && Number(i.intensity_pct) === 79), w5)
     ok('week 1 keeps its exercises; only the numbers changed', (await weekItems(1, 1)).map((i) => i.exercise_id).sort().join() === [squat, curl].sort().join())
+    const loads: Item[] = []
+    for (let w = 1; w <= 6; w++) for (const day of [1, 3]) loads.push(...(await weekItems(w, day)))
+    ok('a typed load gives way to the % of max in every week, week 1 too (225 lb → none); a word is kept (red band)',
+      loads.length === 24 && loads.every((i) => (i.exercise_id === squat ? i.weight === null : i.weight === 'red band')),
+      loads.map((i) => i.weight))
     ok('the tier is carried into every copy', (await weekItems(6, 3)).filter((i) => i.tier === 'accessory').length === 1)
     ok('a client already on the program keeps their own copies untouched', (await clientItems()) === clientBefore)
 

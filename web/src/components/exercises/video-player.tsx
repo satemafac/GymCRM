@@ -28,7 +28,20 @@ import { cn } from '@/lib/utils'
  * request this avoids. The muscle map above is already the visual on this screen; this is a
  * control, and it should look like one.
  */
-export function VideoPlayer({ video, href }: { video: VideoEmbed; href: string }) {
+export function VideoPlayer({
+  video,
+  href,
+  compact = false,
+}: {
+  video: VideoEmbed
+  href: string
+  /**
+   * A list of them (suggested videos): an upright clip smaller, so a phone shows more than one card
+   * at a time. Not below 13rem (208px): YouTube's player will not play in a frame under 200 × 200,
+   * and at 11rem it stayed blank.
+   */
+  compact?: boolean
+}) {
   const [playing, setPlaying] = useState(false)
 
   return (
@@ -38,7 +51,7 @@ export function VideoPlayer({ video, href }: { video: VideoEmbed; href: string }
           'relative overflow-hidden rounded-xl border border-border bg-elevated',
           // A Short is 9:16. Half his library's links are Shorts, and forcing one into a
           // 16:9 box leaves a sliver of video in a sea of black on a phone.
-          video.portrait ? 'mx-auto aspect-[9/16] max-w-xs' : 'aspect-video',
+          video.portrait ? cn('mx-auto aspect-[9/16]', compact ? 'w-full max-w-[13rem]' : 'max-w-xs') : 'aspect-video',
         )}
       >
         {playing ? (

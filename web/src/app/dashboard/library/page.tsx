@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
@@ -18,7 +19,12 @@ export default async function LibraryPage({
   if (!ctx.isCoach) redirect('/dashboard')
 
   const supabase = await createClient()
-  const exercises = await getExercises(supabase, ctx.active.tenant_id)
+  const [exercises, { data: queue }] = await Promise.all([
+    getExercises(supabase, ctx.active.tenant_id),
+    // Only the count: how many exercises have a suggested demo waiting for him (O17).
+    supabase.rpc('video_suggestion_queue', { _tenant: ctx.active.tenant_id, _limit: 1 }),
+  ])
+  const waiting = ((queue as { total?: number } | null)?.total ?? 0) as number
   const sp = await searchParams
 
   // The categories the trainer organises his programming around (lib/exercise-categories),
@@ -29,7 +35,28 @@ export default async function LibraryPage({
   return (
     <>
       <TrainingTabs current="/dashboard/library" />
-      <h1 className="text-2xl font-medium text-fg">Exercise library</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-medium text-fg">Exercise library</h1>
+        {exercises.length > 0 && (
+          <Link
+            href="/dashboard/library/videos"
+            className={
+              waiting > 0
+                ? 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-brand/40 px-4 text-sm text-fg transition-[transform,border-color] duration-150 hover:border-brand active:scale-[0.98]'
+                : 'inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-fg'
+            }
+          >
+            {waiting > 0 ? (
+              <>
+                Suggested videos
+                <span className="tabular-nums text-brand">{waiting}</span>
+              </>
+            ) : (
+              'Suggested videos'
+            )}
+          </Link>
+        )}
+      </div>
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         {exercises.length === 0 ? (

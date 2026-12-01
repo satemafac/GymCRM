@@ -788,6 +788,38 @@ creating a package without entering a session count." Two asks, both next, befor
 O28 once he shares the website login → his answers on online clients booking sessions, and on
 splitting the shop by client type.
 
+### O17 built, 2026-11-28 — suggested demo videos, waiting only on the key
+
+Built while the key is outstanding, so the key is the last step rather than the first
+(20261128000001):
+- **Reads his six channels, never searches.** A cron every six hours (`/api/cron/video-suggestions`)
+  reads each channel's uploads 50 at a time into a catalogue (1 quota unit a page), resumes a first
+  read across runs, then reads only what is new. Clip length, embeddable or not, age-restricted,
+  live, and upright (a Short) are kept with each title.
+- **Matches by name, locally** (`lib/video-match.ts`), against every exercise with no video. Built
+  on his own 665 names: bracketed detail optional ("Lat Pulldown (Close Neutral Grip)"), a slash as
+  either side ("Front/lat raise"), his shorthand (DB, SA, SL, RDL, "Leg ext", "Bulg"), and the
+  channels' title habits ("How To:", "| Exercise Guide", "#shorts"). It refuses rather than guesses:
+  another implement, a variation the name doesn't ask for (a Romanian deadlift is not "Deadlift"),
+  workouts, comparisons, podcasts, anything over 15 minutes. His channel notes rank the channels:
+  DAREBEE and Calisthenicmovement for bodyweight, Muscle & Strength for machines, T Nation and RP
+  for barbell. Up to three clips per exercise.
+- **He approves each one** on Library › Suggested videos: watch it (the app's own player, nothing
+  loads until play), then *Use this video*, *Show another* (never offered again) or *Skip for now*
+  (with *Offer again*). By category, 20 at a time. Accepting fills a blank only: his own video always
+  wins, even one added while a clip waited.
+- **Not yet:** his own channel first (step 2, when he sends the link; the table already takes a
+  studio's own channel), and a search fallback for exercises the channels don't cover (100 units a
+  search, worth it only once we see how many are left).
+- **The matcher is tuned on titles written the way these channels title, not on their real
+  catalogues**, which only the key can fetch. Expect a tuning pass on the first real read.
+
+`verify:video-match` (pure) and `verify:video-suggestions:db`.
+
+**Order from here (2026-11-28):** the YouTube key (go-live 2.8), then a look at the first real
+suggestions → O28 once he shares the website login → his answers on online clients booking
+sessions, and on splitting the shop by client type.
+
 ### His email, 2026-11-24 — selling by link, and his programming spreadsheet
 
 Two asks.

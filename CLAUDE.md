@@ -109,16 +109,18 @@ pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (
 pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
 pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5), and every prescription it can produce (540k) fits a row — pure
 pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
+pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed — pure
+pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins
 ```
 
-All suites are expected green (**1864 assertions across 70 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1943 assertions across 72 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
-nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty-one pure suites run
+nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty-two pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization). The other thirty-eight need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization, video-match). The other thirty-nine need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -189,6 +191,22 @@ with a number ("205", "25s") gives way to the % of max, and a word ("bodyweight"
 The first cut left the library's weight on every copy, so week 8 of a block read "2 × 1 · 205" over
 "96% of max" — found on production, not by any suite, because no fixture row had a weight.
 
+**Suggested demo videos read his channels; they never search, and nothing is attached unseen (O17,
+20261128000001).** `video_sources` lists the channels (his six, seeded; a row with a tenant is a
+studio's own, step 2), the cron (`/api/cron/video-suggestions`, every six hours) reads their uploads
+into `youtube_videos` a page of 50 at a time (1 quota unit, against 100 for a search), resuming where
+a run stopped, and then matches the exercises with no video against those titles locally
+(`lib/video-match.ts`). A match is a pending `exercise_video_suggestions` row and nothing else: he
+watches it on Library › Suggested videos and accepts it, and `accept_video_suggestion` fills a BLANK
+video only, so his own always wins. The matcher refuses rather than guesses (another implement, a
+variation the name doesn't ask for, a workout or a comparison) because a wrong demo teaches the wrong
+movement under his name. `youtube_videos` and `video_sources` are written only by the service role,
+through the parsers in `lib/youtube.ts`, from JSON a channel owner writes. **YouTube's player will not
+play in a frame under 200 × 200**: the review list's first compact size (176 px wide) stayed blank,
+found only by pressing play beside the same clip on the exercise page, which played. The key
+(`YOUTUBE_API_KEY`, go-live 2.8) is the only thing between this and production data; until it is set
+the cron reads nothing and offers nothing.
+
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and
 paid for the same way (a credit when it is booked), so nothing that reads bookings needs to know
@@ -206,7 +224,7 @@ generated column (4/4/9), so the trainer's screen and the client's can never dis
 written and removed only by its client (`manages_client`), never by staff. Who tracks is
 `has_nutrition_access`, today the workouts rule (everyone but an in-person client) until Terrence
 answers who it is for — one SQL function and its mirror `hasNutritionAccess`, so his answer is a
-one-line change. **Food search (step 2) reads `foods`, the one table with no `tenant_id`:** it is
+one-line change. **Food search (step 2) reads `foods`, a table with no `tenant_id`** (as are the video catalogue's, below): it is
 shared reference data, readable by anyone signed in and written only by migrations and the barcode route. Its 13,355 USDA
 rows come from `20261017000002_usda_foods.sql`, which `scripts/build-usda-foods.py` generates from
 FoodData Central's downloads — regenerate it, never edit it. `search_foods` ranks by what the food IS

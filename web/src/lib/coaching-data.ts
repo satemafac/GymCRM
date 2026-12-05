@@ -18,17 +18,36 @@ export type ExerciseRow = {
   secondaryMuscles: Muscle[]
 }
 
+// One PostgREST response holds at most this many rows (max_rows, supabase/config.toml, and
+// Supabase's hosted default), and a longer result is cut short with no error and no flag.
+const READ_PAGE = 1000
+
 // The tenant's library. RLS already scopes reads to members, so the tenant filter here is
 // just an index hit rather than a security boundary.
+//
+// Read a page at a time. His workspace held 665 exercises in November 2026 and his v2
+// library adds 500, so one select would come back at exactly 1000 and the library, the
+// workout builder's picker and the program builder would quietly lose the rest. The order
+// is total — (tenant, name, category) is unique, and id breaks any tie regardless — so no
+// row falls between two pages. A page that fails throws rather than return a library with
+// a hole in it.
 export async function getExercises(db: DB, tenantId: string): Promise<ExerciseRow[]> {
-  const { data } = await db
-    .from('exercises')
-    .select('id, name, category, video_url, notes, is_seeded, is_active, primary_muscles, secondary_muscles')
-    .eq('tenant_id', tenantId)
-    .order('category', { ascending: true })
-    .order('name', { ascending: true })
+  const data = []
+  for (let from = 0; ; from += READ_PAGE) {
+    const { data: page, error } = await db
+      .from('exercises')
+      .select('id, name, category, video_url, notes, is_seeded, is_active, primary_muscles, secondary_muscles')
+      .eq('tenant_id', tenantId)
+      .order('category', { ascending: true })
+      .order('name', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + READ_PAGE - 1)
+    if (error) throw new Error(`exercises: ${error.message}`)
+    data.push(...(page ?? []))
+    if (!page || page.length < READ_PAGE) break
+  }
 
-  return (data ?? []).map((e) => ({
+  return data.map((e) => ({
     id: e.id as string,
     name: e.name as string,
     category: e.category as string,
@@ -43,10 +62,13 @@ export async function getExercises(db: DB, tenantId: string): Promise<ExerciseRo
 
 // The categories an exercise can be filed under in this workspace — the standard ones, then
 // any of the trainer's own in use — for a screen that edits one exercise and so has no library
-// list to derive them from (the exercise's own page). Only the one column is read.
+// list to derive them from (the exercise's own page). The database answers with the distinct
+// categories as one value (exercise_categories, 20261128000002): a select of every row's
+// category would stop at 1000 rows, and a custom category filed only past that would vanish.
 export async function getExerciseCategories(db: DB, tenantId: string): Promise<string[]> {
-  const { data } = await db.from('exercises').select('category').eq('tenant_id', tenantId)
-  return categoryOptions((data ?? []).map((e) => e.category as string))
+  const { data, error } = await db.rpc('exercise_categories', { _tenant: tenantId })
+  if (error) throw new Error(`exercise_categories: ${error.message}`)
+  return categoryOptions((data ?? []) as string[])
 }
 
 export type TemplateRow = {

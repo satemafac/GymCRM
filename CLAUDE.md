@@ -111,16 +111,17 @@ pnpm verify:periodization  # the progression engine: his models to his own examp
 pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
 pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed — pure
 pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins
+pnpm verify:library      # the exercise library through the real getExercises/getExerciseCategories: 1,100 exercises (past the row cap), pages that join up, exactly 1000, his own category past row 1000, a failed read throws, other workspaces see none
 ```
 
-All suites are expected green (**1943 assertions across 72 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1963 assertions across 73 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
 nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty-two pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization, video-match). The other thirty-nine need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization, video-match). The other forty need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -369,9 +370,14 @@ SECURITY INVOKER so RLS still decides) and reads one row per client. Looking for
 found the Business report already doing it: six months of every booking (and every future week
 of every series), counted in the app, so a busy studio's "sessions delivered" came out short.
 It is now one jsonb value from `business_report` (20261107000002), and `verify:report` puts
-1,100 sessions in one month and goes red on the old row read. Anything that reads a whole
-workspace's rows from a table that grows — logs, bookings, sets — aggregates in the database
-or pages; it never counts what came back.
+1,100 sessions in one month and goes red on the old row read. The exercise library was next
+(2026-11-28): his workspace held 665 exercises and his v2 library adds 500, so the one select
+behind the library page, the workout builder's picker and the program builder would have stopped
+at 1000. `getExercises` now pages (`.order(…, 'id').range()`, 1000 at a time, throwing if a page
+fails), the exercise page's categories come back as one `text[]` from `exercise_categories`
+(20261128000002), and `verify:library` reads 1,100 back as the trainer. Anything that reads a whole
+workspace's rows from a table that grows — logs, bookings, sets, exercises — aggregates in the
+database or pages; it never counts what came back.
 
 **A refused server action still resets the form.** React 19 resets a `<form action>` once its
 action has run, whatever it returned, so uncontrolled fields (`defaultValue`) lose everything typed

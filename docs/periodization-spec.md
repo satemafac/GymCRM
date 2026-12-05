@@ -189,3 +189,15 @@ He also confirmed (same email) the **block length: 6 weeks by default, sometimes
 
 So O9's engine has no open questions. Wave loading (per-set prescriptions) and conjugate (exercise
 rotation) stay out of the first version as §5.4 recommends.
+
+### 5.6 Two more answers (email, 2026-12-02)
+
+Asked on 2026-11-30, after the engine shipped:
+
+1. **Block length: 8 weeks by default, with the deload in week 4.** "Please add the deload to Week 4
+   and switch to an 8-week default structure." An 8-week block is 3 weeks accumulation, the deload,
+   2 weeks max strength, 2 weeks peaking. A new program now starts at 8 weeks. Shorter block programs
+   still have no deload: at 6 weeks a week-4 deload would leave no week for max strength.
+2. **Max strength is 1–3 reps @ 88–95%** (the §1 phase table), not the 12-week example's 4×3–5 @
+   83–90%. The engine's max-strength phase is 4 × 3 → 1 @ 88 → 95%, so the app and the
+   spreadsheet's Phases tab agree.

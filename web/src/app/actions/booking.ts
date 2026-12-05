@@ -36,6 +36,8 @@ function friendly(message: string): string {
   if (/pick a client/i.test(message)) return 'Pick a client.'
   if (/already have a session/i.test(message)) return 'You already have a session at that time.'
   if (/not a member/i.test(message)) return 'You are not part of this workspace.'
+  // request_booking's, for an online client (his email of 2026-12-02); the form is not shown to them.
+  if (/online clients do not book sessions/i.test(message)) return 'Online coaching doesn’t include sessions. Message your trainer if you’d like one.'
   if (/not allowed/i.test(message)) return 'You are not allowed to do that.'
   if (/cannot (approve|decline|cancel|complete|no-show) a/i.test(message))
     return message.charAt(0).toUpperCase() + message.slice(1) + '.'

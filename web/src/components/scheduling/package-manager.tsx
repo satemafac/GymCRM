@@ -17,6 +17,7 @@ import { RowAction } from './row-action'
 import type { PackageRow } from '@/lib/scheduling-data'
 import type { SentOffer } from '@/lib/package-offers'
 import { hasNoSessions, packageDetail } from '@/lib/package-text'
+import { audienceText, parseShownTo, SHOWN_TO_OPTIONS, shownToValue } from '@/lib/package-audience'
 
 type Client = { id: string; name: string }
 
@@ -80,6 +81,7 @@ function PackageItem({ pkg, bought, offers, clients }: { pkg: PackageRow; bought
         <div className="min-w-0">
           <p className="text-sm font-medium text-fg">{pkg.name}</p>
           <p className="text-xs tabular-nums text-muted">{detail(pkg)}</p>
+          <p className="text-xs text-subtle">{`For ${audienceText(pkg).charAt(0).toLowerCase()}${audienceText(pkg).slice(1)}`}</p>
           {pkg.description && <p className="mt-1 text-xs text-subtle">{pkg.description}</p>}
         </div>
         <span
@@ -153,6 +155,7 @@ function EditPackageForm({ pkg, onDone }: { pkg: PackageRow; onDone: () => void 
   const [interval, setBillingInterval] = useState(pkg.interval ?? 'month')
   const [validity, setValidity] = useState(pkg.credit_validity_days ? String(pkg.credit_validity_days) : '')
   const [programming, setProgramming] = useState(pkg.grants_programming)
+  const [shownTo, setShownTo] = useState(shownToValue(pkg.shown_to))
   const cents = Math.round((Number(price) || 0) * 100)
   const id = (f: string) => `pkg-${pkg.id}-${f}`
 
@@ -201,6 +204,7 @@ function EditPackageForm({ pkg, onDone }: { pkg: PackageRow; onDone: () => void 
         <Label htmlFor={id('desc')}>Description (optional)</Label>
         <Input id={id('desc')} name="description" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
+      <ShownToField id={id('shown')} value={shownTo} onChange={setShownTo} sessions={sessions} />
       <label className="flex cursor-pointer items-start gap-2 sm:col-span-2">
         <input
           type="checkbox"
@@ -273,6 +277,7 @@ function CreatePackageForm() {
   const [kind, setKind] = useState('package')
   // Blank is a package with no sessions: online coaching (O30, his email of 2026-11-26).
   const [sessions, setSessions] = useState('')
+  const [shownTo, setShownTo] = useState('auto')
   const cents = Math.round((Number(price) || 0) * 100)
 
   return (
@@ -346,6 +351,7 @@ function CreatePackageForm() {
         <Label htmlFor="pkg-desc">Description (optional)</Label>
         <Input id="pkg-desc" name="description" />
       </div>
+      <ShownToField id="pkg-shown" value={shownTo} onChange={setShownTo} sessions={sessions} />
       <label className="flex cursor-pointer items-start gap-2 sm:col-span-2">
         <input type="checkbox" name="grantsProgramming" className="mt-1 h-4 w-4 cursor-pointer accent-brand" />
         <span className="text-sm text-muted">
@@ -361,5 +367,29 @@ function CreatePackageForm() {
         {state?.ok && <span className="text-sm text-brand">{state.ok}</span>}
       </div>
     </form>
+  )
+}
+
+/**
+ * Who sees a package in the shop (his email of 2026-12-02): online clients only online packages,
+ * in-person and hybrid clients theirs. "Matches its sessions" is the default and says which, live,
+ * from the Sessions field above it. A controlled `Select`, so a refused save keeps the choice.
+ */
+function ShownToField({ id, value, onChange, sessions }: { id: string; value: string; onChange: (v: string) => void; sessions: string }) {
+  const who = audienceText({ session_count: Number(sessions) || 0, shown_to: parseShownTo(value) })
+  return (
+    <div className="sm:col-span-2">
+      <Label htmlFor={id}>Who sees it in the shop</Label>
+      <Select id={id} name="shownTo" className={selectClass} value={value} onChange={(e) => onChange(e.target.value)}>
+        {SHOWN_TO_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+      <p className="mt-1 text-xs text-subtle">
+        {`${who} see it. A client you haven’t marked in person, hybrid or online sees every package, and one you send to a client always reaches them.`}
+      </p>
+    </div>
   )
 }

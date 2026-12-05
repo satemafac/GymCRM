@@ -13,6 +13,7 @@ import {
 } from '@/lib/validators'
 import { studioTimeToIso } from '@/lib/studio-time'
 import { sendOfferAndNotify } from '@/lib/package-offer-send'
+import { parseShownTo } from '@/lib/package-audience'
 
 export type ActionState = { error?: string; ok?: string } | undefined
 
@@ -298,6 +299,9 @@ export async function createPackage(_prev: ActionState, formData: FormData): Pro
     interval: parsed.data.interval ?? null,
     credit_validity_days: parsed.data.creditValidityDays ?? null,
     grants_programming: parsed.data.grantsProgramming ?? false,
+    // Who sees it in the shop (his email of 2026-12-02). Anything but a listed choice is null:
+    // by its sessions.
+    shown_to: parseShownTo(formData.get('shownTo')),
   })
   if (error) return { error: error.message }
 
@@ -359,6 +363,7 @@ export async function updatePackage(_prev: ActionState, formData: FormData): Pro
       interval: isSub ? parsed.data.interval : null,
       credit_validity_days: isSub ? null : (parsed.data.creditValidityDays ?? null),
       grants_programming: parsed.data.grantsProgramming ?? false,
+      shown_to: parseShownTo(formData.get('shownTo')),
     })
     .eq('id', parsed.data.id)
     .select('id')

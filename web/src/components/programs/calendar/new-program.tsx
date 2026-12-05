@@ -39,7 +39,9 @@ export function NewProgram() {
             inputMode="numeric"
             min={1}
             max={52}
-            defaultValue={4}
+            // His default block (email of 2026-12-02): 8 weeks, so a block program has room for its
+            // week-4 deload as well as max strength and the peak.
+            defaultValue={8}
             required
           />
         </div>

@@ -103,18 +103,18 @@ pnpm verify:prescription   # a row's tempo, % of max, RPE: one way to read a tem
 pnpm verify:prescription:db # the same in the database: stored forms held, a program's numbers reach the client, the max is the best recent working set's Epley and only the caller's to read
 pnpm verify:program-refresh   # programs ending: the words, a studio date that never shifts (run 14 h ahead of UTC), the windows held to the SQL, a daily cron that fails closed — pure
 pnpm verify:program-refresh:db # programs ending: the current block, Today's 7-days-out-to-14-days-after list, the once-per-block heads-up, staff-only, service-role claim, the trainer's bell
-pnpm verify:online-clients # online clients have no sessions: the rule, the "Today" tab, Running low (real loader, as the trainer) skips them for sessions but not a lapsed plan, each family member's own type
+pnpm verify:online-clients # online clients have no sessions: the rule, the "Today" tab, Running low (real loader, as the trainer) skips them for sessions but not a lapsed plan, each family member's own type; request_booking refuses them (a guardian's child too); the shop by client type through the real checkout gate, an offer always reaching its client
 pnpm verify:online-packages # online packages need no session count: one wording ("Online coaching"), blank = none, the real fulfilment pays the order and grants nothing
 pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (+48%)" in pounds to the half, a date-only value never a day early (run 14 h ahead of UTC), the SQL's windows — pure
 pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
-pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5), and every prescription it can produce (540k) fits a row — pure
+pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5–5.6: max strength 1–3 @ 88–95%, the 8-week block's week-4 deload), and every prescription it can produce (540k) fits a row — pure
 pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
 pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed — pure
 pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins
 pnpm verify:library      # the exercise library through the real getExercises/getExerciseCategories: 1,100 exercises (past the row cap), pages that join up, exactly 1000, his own category past row 1000, a failed read throws, other workspaces see none
 ```
 
-All suites are expected green (**1963 assertions across 73 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**1983 assertions across 73 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -277,6 +277,14 @@ sent), and never for a workout already started. In-app and push, no email. Anyth
 studio sends carries its business name and Reply-To its owner** (`lib/email-sender.ts`, the
 header boundary; `tenantSender`, the one lookup): a new send takes `sender` and spreads
 `...envelope(sender)`, and the two notices to the studio's own staff pass `null`.
+
+**A client's type decides sessions and the shop, and a missing type decides nothing (2026-12-05,
+20261205000001).** Only an online client has no sessions: no balance, no request form, and
+`request_booking` refuses them (`has_sessions` in SQL, `hasSessions` in the app). The shop shows a
+client their type's packages — by its sessions unless `packages.shown_to` names the types — and the
+checkout's gate (`purchasablePackage`) reads the same rule as the buyer (`lib/package-audience.ts`),
+so the shop and the gate cannot disagree. An offer to one client is outside the rule. A client with
+no type keeps everything, as with programming: every client predating types has none.
 
 **A package is sent to one client by an offer, not a Stripe Payment Link (O22,
 20261107000003).** The app makes one Stripe call, `checkout.sessions.create`, so it can run on

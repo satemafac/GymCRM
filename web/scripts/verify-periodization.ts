@@ -34,7 +34,10 @@ ok('block, 12 weeks: accumulation, a deload every 4th week, max strength, a 2-we
   blk.map((r) => r.phase))
 ok('accumulation climbs 10 → 8 reps and 70 → 75% over its five weeks',
   [0, 1, 2, 4, 5].map((i) => blk[i].reps).join(',') === '10,10,9,9,8' && blk[0].intensityPct === 70 && blk[5].intensityPct === 75, [0, 1, 2, 4, 5].map((i) => short(blk[i])))
-ok('max strength climbs 5 → 3 reps and 83 → 90%', [6, 8, 9].map((i) => short(blk[i])).join(' ') === '4×5@83 4×4@86.5 4×3@90', [6, 8, 9].map((i) => short(blk[i])))
+ok('max strength climbs 3 → 1 reps and 88 → 95% (his 2026-12-02 answer)', [6, 8, 9].map((i) => short(blk[i])).join(' ') === '4×3@88 4×2@91.5 4×1@95', [6, 8, 9].map((i) => short(blk[i])))
+const blk8 = planWeeks('block', 8)
+ok('block, 8 weeks (his default): 3 accumulation, the deload in week 4, 2 max strength, 2 peaking',
+  blk8.map(short).join(' ') === '4×10@70 4×9@72.5 4×8@75 2×8@64 4×3@88 4×1@95 2×2@92 2×1@96' && blk8[3].deload, blk8.map(short))
 ok('a deload is half the sets and 85% of the week before it (4 × 9 @ 72.5% → 2 sets @ 61.5%)',
   blk[3].deload && blk[3].sets === 2 && blk[3].intensityPct === 61.5 && blk[3].rpe === 5, short(blk[3]))
 ok('the peak halves the volume and climbs to 96%: 2 × 2 @ 92% → 2 × 1 @ 96%', short(blk[10]) === '2×2@92' && short(blk[11]) === '2×1@96', [short(blk[10]), short(blk[11])])

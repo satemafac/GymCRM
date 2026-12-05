@@ -10,7 +10,14 @@
 //     and it reads the type, so marking the client in person puts them back;
 //   * the family switcher carries each person's own type, so a parent on sessions managing a
 //     child who trains online sees the child's page without a balance, and their own with one;
-//   * Today hides the balance and the ledger behind that rule.
+//   * Today hides the balance and the ledger behind that rule;
+//   * an online client cannot ask for a session (his email of 2026-12-02): Today has no request
+//     form for them and request_booking refuses one, for a guardian booking their child too,
+//     while in-person, hybrid and unclassified clients are refused only for want of a credit;
+//   * the shop is by client type: online clients see online packages, in-person and hybrid ones
+//     packages with sessions, a package can be set for one type alone, an unclassified client sees
+//     every one — and the checkout's gate (purchasablePackage, as the buyer) refuses what the shop
+//     would not show, unless the trainer sent that package to them.
 //
 // The studio is the suite's own (oc-<stamp>), swept by prefix at the start and in a finally; the
 // last assertion compares everyone else with how the run found them.
@@ -19,6 +26,7 @@ import { config } from 'dotenv'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hasSessions } from '../src/lib/client-type'
+import { audienceOf, audienceText, parseShownTo, SHOWN_TO_OPTIONS, shownToClient, shownToValue } from '../src/lib/package-audience'
 import { clientNav } from '../src/lib/nav'
 
 config({ path: '.env.local' })
@@ -44,7 +52,7 @@ const PASSWORD = 'devpassword123'
 async function sweep() {
   const { data: tenants } = await admin.from('tenants').select('id').like('slug', `${PREFIX}%`)
   for (const t of tenants ?? []) {
-    for (const table of ['notifications', 'subscriptions', 'packages', 'tenant_members'] as const) {
+    for (const table of ['notifications', 'bookings', 'credit_ledger', 'package_offers', 'subscriptions', 'packages', 'tenant_members'] as const) {
       await admin.from(table).delete().eq('tenant_id', t.id)
     }
     await admin.from('tenants').delete().eq('id', t.id)
@@ -61,7 +69,7 @@ async function sweep() {
 async function dbState() {
   const count = async (table: string) => (await admin.from(table).select('id', { count: 'exact', head: true })).count ?? 0
   const out: Record<string, number> = {}
-  for (const t of ['tenants', 'profiles', 'tenant_members', 'subscriptions', 'packages', 'notifications']) out[t] = await count(t)
+  for (const t of ['tenants', 'profiles', 'tenant_members', 'subscriptions', 'packages', 'package_offers', 'bookings', 'credit_ledger', 'notifications']) out[t] = await count(t)
   return JSON.stringify(out)
 }
 
@@ -74,12 +82,38 @@ async function run() {
   ok('an online client’s first tab is "Today"', label(false).label === 'Today' && label(false).href === '/dashboard', label(false))
   ok('everyone else’s is still "Sessions" (and that is the default)', label(true).label === 'Sessions' && label().label === 'Sessions')
   const page = readFileSync(join(__dirname, '..', 'src', 'app', 'dashboard', 'page.tsx'), 'utf8')
-  ok('Today reads the rule for whoever is being viewed', /const showSessions = hasSessions\(managed\.find\(\(m\) => m\.id === activeId\)\?\.clientType\)/.test(page))
+  ok('Today reads the rule for whoever is being viewed',
+    /const activeType = managed\.find\(\(m\) => m\.id === activeId\)\?\.clientType\s+const showSessions = hasSessions\(activeType\)/.test(page))
   ok('the page itself is "Today" for them, like its tab',
     /\{ctx\.isCoach \|\| !hasSessions\(ctx\.clientType\) \? 'Today' : 'My sessions'\}/.test(page))
-  ok('…and hides the balance and the ledger behind it', (page.match(/\{showSessions && \(/g) ?? []).length === 2
+  ok('…and hides the balance, the ledger and the request form behind it', (page.match(/\{showSessions && \(/g) ?? []).length === 3
     && /\{showSessions && \(\s*<section[\s\S]{0,400}Sessions remaining/.test(page)
-    && /\{showSessions && \(\s*<CreditHistory/.test(page))
+    && /\{showSessions && \(\s*<CreditHistory/.test(page)
+    && /\{showSessions && \(\s*<section[\s\S]{0,300}Request a session/.test(page))
+  ok('…and shows them Upcoming only when their trainer has booked one', /\{\(showSessions \|\| upcoming\.length > 0\) && \(\s*<section[\s\S]{0,200}Upcoming/.test(page))
+  ok('the shop on Today is filtered by the same rule as the checkout',
+    /allPackages\.filter\(\(p\) => p\.is_active && shownToClient\(p, activeType\)\)/.test(page))
+
+  // ---- who sees a package (pure) -----------------------------------------------------------------
+  const sessionsPkg = { session_count: 10, shown_to: null }
+  const onlinePkg = { session_count: 0, shown_to: null }
+  ok('a package with sessions is for in-person and hybrid clients; one with none for online clients',
+    audienceOf(sessionsPkg).join() === 'in_person,hybrid' && audienceOf(onlinePkg).join() === 'virtual')
+  ok('online clients see online packages only',
+    shownToClient(onlinePkg, 'virtual') && !shownToClient(sessionsPkg, 'virtual'))
+  ok('in-person and hybrid clients see packages with sessions only',
+    shownToClient(sessionsPkg, 'in_person') && shownToClient(sessionsPkg, 'hybrid') && !shownToClient(onlinePkg, 'in_person') && !shownToClient(onlinePkg, 'hybrid'))
+  ok('a client with no type sees every package', shownToClient(sessionsPkg, null) && shownToClient(onlinePkg, undefined))
+  const hybridOnly = { session_count: 8, shown_to: parseShownTo('hybrid') }
+  ok('a package set for hybrid clients alone is not shown to in-person ones',
+    shownToClient(hybridOnly, 'hybrid') && !shownToClient(hybridOnly, 'in_person') && !shownToClient(hybridOnly, 'virtual'))
+  ok('every choice in the form reads back as itself, and anything else is "matches its sessions"',
+    SHOWN_TO_OPTIONS.every((o) => shownToValue(parseShownTo(o.value)) === o.value) && parseShownTo('in_person,admin') === null && parseShownTo(undefined) === null
+    && shownToValue(['hybrid', 'in_person']) === 'in_person,hybrid')
+  ok('the trainer reads who it is for in his words',
+    audienceText(sessionsPkg) === 'In-person and hybrid clients' && audienceText(onlinePkg) === 'Online clients'
+    && audienceText(hybridOnly) === 'Hybrid clients' && audienceText({ session_count: 0, shown_to: parseShownTo('in_person,virtual,hybrid') }) === 'Every client',
+    [audienceText(sessionsPkg), audienceText(onlinePkg), audienceText(hybridOnly)])
 
   await sweep()
   const before = await dbState()
@@ -146,6 +180,56 @@ async function run() {
     const kid = managed.find((m) => m.id === child)
     ok('the parent is on sessions', me?.clientType === 'in_person' && hasSessions(me?.clientType), me)
     ok('their child trains online, so the child’s page has no balance', kid?.clientType === 'virtual' && !hasSessions(kid?.clientType), kid)
+
+    // ---- asking for a session: request_booking, as the guardian ----------------------------------
+    // Nobody here has a credit, so a client allowed to ask is refused for want of one — never for
+    // being online. That keeps the run from booking anything at all.
+    const unsetKid = await person('unsetkid', null, parent.id)
+    const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
+    const ask = async (client: string | null) => {
+      const { error } = await parent.db.rpc('request_booking', {
+        _tenant: tenantId, _location: null, _trainer: owner.id, _starts_at: at(48), _ends_at: at(49), _note: null, _client: client,
+      })
+      return error?.message ?? 'booked'
+    }
+    const childAsk = await ask(child)
+    ok('an online client cannot ask for a session — their guardian asking for them is refused', /online clients do not book sessions/.test(childAsk), childAsk)
+    const selfAsk = await ask(null)
+    const unsetAsk = await ask(unsetKid)
+    ok('an in-person client and an unclassified one are refused only for want of a credit',
+      /insufficient credits/i.test(selfAsk) && /insufficient credits/i.test(unsetAsk), [selfAsk, unsetAsk])
+    await admin.from('profiles').update({ client_type: 'hybrid' }).eq('id', child)
+    const hybridAsk = await ask(child)
+    ok('marked hybrid, the same child may ask again', /insufficient credits/i.test(hybridAsk), hybridAsk)
+    await admin.from('profiles').update({ client_type: 'virtual' }).eq('id', child)
+    ok('the refusal took nothing: no booking, no credit line', (await admin.from('bookings').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId)).count === 0
+      && (await admin.from('credit_ledger').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId)).count === 0)
+
+    // ---- the shop's gate: purchasablePackage, as the buyer ---------------------------------------
+    const { purchasablePackage } = await import('../src/lib/package-offers')
+    const mkPkg = async (name: string, sessions: number, shownTo: string[] | null = null, active = true) => {
+      const { data, error } = await admin.from('packages').insert({
+        tenant_id: tenantId, name: `OC ${name} ${stamp}`, kind: 'package', session_count: sessions, price_cents: 10000, shown_to: shownTo, is_active: active,
+      }).select('id').single()
+      if (error || !data) throw new Error(`package ${name}: ${error?.message}`)
+      return data.id as string
+    }
+    const tenPack = await mkPkg('ten', 10)
+    const coaching = await mkPkg('coaching', 0)
+    const hybridPack = await mkPkg('hybrid', 8, ['hybrid'])
+    const buy = async (packageId: string, target: string) => 'pkg' in (await purchasablePackage(parent.db as never, { packageId, tenantId, targetClientId: target }))
+    ok('an in-person client may buy a session package, not online coaching',
+      (await buy(tenPack, parent.id)) && !(await buy(coaching, parent.id)))
+    ok('…nor a package set for hybrid clients alone', !(await buy(hybridPack, parent.id)))
+    ok('an online client may buy online coaching, not a session package',
+      (await buy(coaching, child)) && !(await buy(tenPack, child)))
+    ok('an unclassified client may buy any of them',
+      (await buy(tenPack, unsetKid)) && (await buy(coaching, unsetKid)) && (await buy(hybridPack, unsetKid)))
+    await admin.from('package_offers').insert({ tenant_id: tenantId, package_id: tenPack, client_id: child })
+    ok('a package the trainer sent an online client is theirs to buy, whatever it is for', await buy(tenPack, child))
+    await admin.from('profiles').update({ client_type: 'hybrid' }).eq('id', parent.id)
+    ok('it reads the type: marked hybrid, the parent may buy the hybrid package', await buy(hybridPack, parent.id))
+    await admin.from('profiles').update({ client_type: 'in_person' }).eq('id', parent.id)
   } finally {
     await sweep()
   }

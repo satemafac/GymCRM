@@ -47,6 +47,7 @@ import { dateText, periodLabel } from '@/lib/progress-report'
 import { getOpenOffers } from '@/lib/package-offers'
 import { LAPSED_DAYS, logStatus } from '@/lib/nutrition-roster'
 import { hasNutritionAccess, hasSessions } from '@/lib/client-type'
+import { shownToClient } from '@/lib/package-audience'
 import { TransitionButton } from '@/components/booking/transition-button'
 import { DeclineChoice } from '@/components/booking/decline-choice'
 import { SubscriptionCard } from '@/components/booking/subscription-card'
@@ -186,7 +187,8 @@ async function ClientView({
   const activeName = managed.find((m) => m.id === activeId)?.name ?? 'Me'
   // An online client has no sessions with the trainer (O29, his email of 2026-11-26), so no
   // balance, no ledger and no "you're out of credits" for whoever is being viewed.
-  const showSessions = hasSessions(managed.find((m) => m.id === activeId)?.clientType)
+  const activeType = managed.find((m) => m.id === activeId)?.clientType
+  const showSessions = hasSessions(activeType)
   // Programmes bought outright. Scoped to whoever is being viewed, so a guardian sees the
   // dependent's library rather than their own when switched.
   const purchased = await getPurchasedPrograms(supabase, activeId)
@@ -215,7 +217,9 @@ async function ClientView({
       // Packages their trainer sent them (O22), hidden from the shop or not.
       getOpenOffers(supabase, tenantId, activeId),
     ])
-  const packages = allPackages.filter((p) => p.is_active)
+  // The shop for whoever is being viewed: their type's packages only (his email of 2026-12-02).
+  // A package their trainer sent them comes through `offered`, whatever it is for.
+  const packages = allPackages.filter((p) => p.is_active && shownToClient(p, activeType))
   const paymentsEnabled = isStripeConfigured()
   // Credits held against not-yet-approved requests (restored if the trainer declines).
   const pendingCount = upcoming.filter((b) => b.status === 'requested').length
@@ -373,7 +377,9 @@ async function ClientView({
         // #buy: where a package their trainer sent them (O22) is waiting — the notice links here.
         <section id="buy" className="scroll-mt-20 rounded-2xl border border-border bg-card p-4 sm:p-6">
           <h2 className="text-lg font-medium text-fg">
-            {isSelf ? 'Buy sessions' : `Buy sessions for ${activeName}`}
+            {showSessions
+              ? isSelf ? 'Buy sessions' : `Buy sessions for ${activeName}`
+              : isSelf ? 'Buy coaching' : `Buy coaching for ${activeName}`}
           </h2>
           <BuyPackages
             packages={packages}
@@ -384,6 +390,9 @@ async function ClientView({
         </section>
       )}
 
+      {/* Only in-person and hybrid clients ask for sessions (his email of 2026-12-02);
+          request_booking refuses an online one as well. */}
+      {showSessions && (
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">
           {isSelf ? 'Request a session' : `Request a session for ${activeName}`}
@@ -407,7 +416,10 @@ async function ClientView({
           </div>
         )}
       </section>
+      )}
 
+      {/* An online client sees a session only if their trainer booked one. */}
+      {(showSessions || upcoming.length > 0) && (
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
         <h2 className="text-lg font-medium text-fg">Upcoming</h2>
         {upcoming.length === 0 ? (
@@ -435,6 +447,7 @@ async function ClientView({
           </ul>
         )}
       </section>
+      )}
 
       {past.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">

@@ -10,6 +10,9 @@
 //   5. Ranges climb across a phase: reps from the high end to the low, intensity from low to high.
 //   6. Triphasic's taper is that peaking phase.
 //
+// And from his email of 2026-12-02: max strength is 1–3 reps @ 88–95%, and a block runs 8 weeks by
+// default, so the deload lands in week 4 (3 accumulation, deload, 2 max strength, 2 peaking).
+//
 // Wave loading (per-set prescriptions) and conjugate (exercise rotation) are not here; see §5.3.
 
 export type ModelKey = 'linear' | 'reverse_linear' | 'block' | 'triphasic' | 'wup' | 'step' | 'dup'
@@ -64,7 +67,9 @@ const REVERSE_LINEAR = [
   P('Endurance', 4, [15, 12], [65, 65], [7, 8], 60, '2-0-1-0'),
 ]
 const ACCUMULATION = P('Accumulation', 4, [10, 8], [70, 75], [7, 8.5], 120, '3-0-1-0')
-const TRANSMUTATION = P('Max strength', 4, [5, 3], [83, 90], [8.5, 9.5], 300, '2-0-X-0')
+// Max strength is his phase table's 1–3 reps @ 88–95% (his email of 2026-12-02), not the block
+// example's 4×3–5 @ 83–90%, so the spreadsheet and the app agree. Four sets, inside its 3–6.
+const TRANSMUTATION = P('Max strength', 4, [3, 1], [88, 95], [8.5, 9.5], 300, '2-0-X-0')
 const ECCENTRIC = P('Triphasic: eccentric', 4, [4, 4], [78, 82], [8, 8], 210, '5-0-1-0')
 const ISOMETRIC = P('Triphasic: isometric', 4, [4, 4], [80, 85], [8, 8], 210, '2-4-1-0')
 const CONCENTRIC = P('Triphasic: concentric', 3, [3, 3], [85, 90], [8, 9], 240, '1-0-X-0')

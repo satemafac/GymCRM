@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { generateSlots, type Slot } from '@/lib/slots'
 import type { ClientTypeValue } from '@/lib/client-type'
 import type { CalendarItem, CalendarStatus } from '@/lib/calendar'
+import type { ShownTo } from '@/lib/package-audience'
 
 type DB = Awaited<ReturnType<typeof createClient>>
 
@@ -80,6 +81,8 @@ export type PackageRow = {
   is_active: boolean
   credit_validity_days: number | null
   grants_programming: boolean
+  /** Who sees it in the shop: null follows its sessions (lib/package-audience.ts). */
+  shown_to: ShownTo
 }
 
 export async function getLocations(db: DB, tenantId: string): Promise<LocationRow[]> {
@@ -109,7 +112,7 @@ export async function getAvailabilityRules(db: DB, tenantId: string): Promise<Av
 export async function getPackages(db: DB, tenantId: string): Promise<PackageRow[]> {
   const { data } = await db
     .from('packages')
-    .select('id, name, description, kind, session_count, price_cents, currency, interval, is_active, credit_validity_days, grants_programming')
+    .select('id, name, description, kind, session_count, price_cents, currency, interval, is_active, credit_validity_days, grants_programming, shown_to')
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: true })
   return (data ?? []) as PackageRow[]

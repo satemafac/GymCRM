@@ -4,18 +4,22 @@
 // guardian) sees offers made to them, staff see their workspace's.
 import type { createClient } from '@/lib/supabase/server'
 import type { PackageRow } from '@/lib/scheduling-data'
+import { shownToClient } from '@/lib/package-audience'
+import type { ClientTypeValue } from '@/lib/client-type'
 
 type Db = Awaited<ReturnType<typeof createClient>>
 
 const PACKAGE_COLUMNS =
-  'id, tenant_id, name, description, kind, session_count, price_cents, currency, interval, is_active, credit_validity_days, grants_programming'
+  'id, tenant_id, name, description, kind, session_count, price_cents, currency, interval, is_active, credit_validity_days, grants_programming, shown_to'
 
 export type PurchasablePackage = PackageRow & { tenant_id: string }
 
 /**
- * May `targetClientId` buy this package? It must be this workspace's, and either in the shop or
- * sent to them by an offer that has not been withdrawn — a hidden package is sold one to one.
- * The checkout's gate: whoever is buying, the package is read as them, under RLS.
+ * May `targetClientId` buy this package? It must be this workspace's, and either in the shop FOR
+ * THEM — shown to their client type (lib/package-audience.ts, his email of 2026-12-02) — or sent to
+ * them by an offer that has not been withdrawn: a hidden package, or one meant for another kind of
+ * client, is sold one to one. The checkout's gate: whoever is buying, everything is read as them,
+ * under RLS.
  */
 export async function purchasablePackage(
   db: Db,
@@ -23,7 +27,11 @@ export async function purchasablePackage(
 ): Promise<{ pkg: PurchasablePackage } | { error: string }> {
   const { data: pkg } = await db.from('packages').select(PACKAGE_COLUMNS).eq('id', packageId).maybeSingle()
   if (!pkg || pkg.tenant_id !== tenantId) return { error: 'Package not available.' }
-  if (pkg.is_active) return { pkg: pkg as PurchasablePackage }
+  if (pkg.is_active) {
+    const { data: who } = await db.from('profiles').select('client_type').eq('id', targetClientId).maybeSingle()
+    const clientType = ((who as { client_type: ClientTypeValue | null } | null)?.client_type ?? null)
+    if (shownToClient(pkg as PurchasablePackage, clientType)) return { pkg: pkg as PurchasablePackage }
+  }
   const { data: offer } = await db
     .from('package_offers')
     .select('id')

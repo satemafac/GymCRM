@@ -671,6 +671,36 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-12-02 — every question answered, one ask for the sheet
+
+"Everything looks amazing." His answers to the 30 Nov questions, and what each became (built
+2026-12-05, migration 20261205000001):
+
+1. **8 weeks by default, the deload in week 4.** A new program starts at 8 weeks, and the block
+   model at 8 is 3 accumulation, deload, 2 max strength, 2 peaking. Shorter block programs keep no
+   deload (at 6 it would leave no max-strength week). periodization-spec.md §5.6.
+2. **Max strength: 1–3 reps @ 88–95%.** The engine's max-strength phase is now 4 × 3 → 1 @ 88 → 95%,
+   matching the sheet's Phases tab. `verify:periodization` holds both.
+3. **Online clients don't request or book sessions.** Today drops the request form for them (and
+   Upcoming, unless the trainer booked them one), and `request_booking` refuses an online client,
+   a guardian asking for an online child included (`has_sessions`, the SQL mirror of
+   `hasSessions`). The trainer can still book anyone in. Unclassified clients keep everything, as
+   with every client-type rule.
+4. **The shop by client type.** Online clients see online packages (no sessions), in-person and
+   hybrid clients packages with sessions. Each package has **Who sees it in the shop**: "Matches its
+   sessions" by default, or in-person only, hybrid only, online only, in-person and hybrid, or every
+   client (`packages.shown_to`). One rule, `lib/package-audience.ts`, filters Today's shop and gates
+   the checkout (`purchasablePackage`, as the buyer), so what a client can't see they can't buy. An
+   offer to one client still reaches them, and an unclassified client sees every package.
+   `verify:online-clients` (+19) runs both through the real `request_booking` and the real gate, and
+   goes red without the SQL check or the gate.
+
+**Sheet v3** (deliverable): Load fills itself for any lift with a max on Overview › Current maxes —
+the week's phase % of that max, climbing week by week within a phase by the phase's "+% a week"
+(new on the Phases tab), rounded to 5 lb. It looks only backwards, so programming later weeks never
+changes a week already trained; anything without a max is typed as before. The phase length defaults
+to 8 weeks. In `deliverables/terrence-2026-12-02/`.
+
 ### His reply, 2026-11-25 — the spreadsheet, and every open question answered
 
 "The spreadsheet looks amazing." His answers to the 24 Nov questions:
@@ -816,7 +846,21 @@ Built while the key is outstanding, so the key is the last step rather than the 
 
 `verify:video-match` (pure) and `verify:video-suggestions:db`.
 
-**Order from here (2026-11-28):** the YouTube key (go-live 2.8), then a look at the first real
+### The library past 1000 exercises, 2026-12-01 — before his v2 library is seeded
+
+His workspace holds 665 exercises and his v2 library adds 500. The library page, the workout
+builder's picker and the program builder all read the library with one select, which PostgREST
+stops at 1000 rows without an error, so past 1000 the rest would simply not be there. The read now
+pages (`getExercises`, 1000 at a time, in a total order, throwing on a failed page), and the
+exercise page's category list comes back from the database as one value (`exercise_categories`,
+20261128000002), so a category of his own filed only past row 1000 stays in the picker.
+`verify:library` reads 1,100 back as the trainer and goes red on a single page or on the old
+category read.
+
+**Order from here (2026-12-05):** the YouTube key (go-live 2.8) and a look at the first real
+suggestions → O28 once he shares the website login. His answers of 2026-12-02 are built (above).
+
+**Order before that (2026-11-28):** the YouTube key (go-live 2.8), then a look at the first real
 suggestions → O28 once he shares the website login → his answers on online clients booking
 sessions, and on splitting the shop by client type.
 

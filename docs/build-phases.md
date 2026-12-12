@@ -671,6 +671,57 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### His email, 2026-12-11 — "YES SIR!", and his channel: O17 step 2
+
+"I'm really excited for this to go live so I can start transitioning to the next phase of the
+business." His channel: **@untappedpotentialperformance**. (A clip he meant to keep private went
+public and drew 1,000 views.)
+
+**Built 2026-12-11 (20261211000001):** Library › Suggested videos has **Your channel**. Paste the
+link (share codes and all) and the app looks the channel up, saves it for that studio, reads it at
+once and matches it. Its clips reach every exercise with no video — even one with shared clips
+already waiting — and show first in the queue, under his channel's name. One channel per studio;
+nobody else sees it; a channel already read (one of the six, or another studio's) is refused, since
+clips are stored once per video. Only PUBLIC clips are found: an API key is not shown a channel's
+unlisted or private uploads, and the matcher refuses non-public ones anyway. He adds it himself
+(self-serve; we cannot sign in as him). `verify:video-match` +3, `verify:video-suggestions:db` +11,
+red without own-first in the queue, without the own pass reaching exercises with clips waiting, with
+a studio's clips in the shared catalogue, or without the one-channel index.
+
+### O17 live with real data, 2026-12-11
+
+The key is in: a project of its own in Google Cloud ("Untapped Potential", `untapped-potential-517501`),
+the YouTube Data API v3 enabled, one API key restricted to that API alone (no application restriction:
+Vercel's addresses change), added to Vercel as a sensitive Production variable and picked up by a
+redeploy. Three runs (`vercel crons run`, each 200): ~15,600 clips in the catalogue and ~850 pending
+suggestions across the three workspaces. The six-hourly schedule finishes the bigger channels' back
+catalogues. **Next:** a look at the first real suggestions (the matcher was tuned on realistic
+titles, not these), and his own channel first once he sends the link.
+
+### His email, 2026-12-05 — when do the videos load, and his own channel has begun
+
+"This is amazing work." Two things:
+1. **When will the in-app videos load on his end?** Suggested videos (O17) wait only on the YouTube
+   key (go-live 2.8). Told him **this weekend (12–13 Dec)**: the key goes in, the cron reads the six
+   channels over a few runs, and suggestions appear on Library › Suggested videos for him to approve.
+2. **He created his own YouTube channel** and uploaded a first clip of an athlete demonstrating an
+   exercise. That is O17 step 2 (his own videos first); `video_sources` already takes a studio's own
+   channel. **Asked him for the link.** Tip given: title each clip with the exercise's name as it is
+   in his library, so it matches exactly.
+
+### Maxes in the app, 2026-12-06 — his sheet's ask, for online clients
+
+His 12/02 email asked the sheet to work loads out from the maxes on a client's Overview. The app
+already turned a row's % of max into pounds, but only from the client's own logged sets, so a new
+online client read "75% of max" with no weight until they had trained a while. Now each client's
+page (Training, for anyone who gets programs in the app) has **Maxes**: find a lift, the max in
+pounds, the date tested. Saving a lift again replaces it. `estimated_maxes` reads his number first
+and the logged estimate only where he has none, so "75% of max ≈ 170 lb" on a 225 bench from the
+first workout. His number wins even when the logged estimate is higher, as on the sheet: he updates
+it when he retests (20261206000001, `client_maxes`, staff write, the client reads their own).
+`verify:client-maxes:db` (25), red with the logged estimate first, without the lift/roster guard, or
+with a client allowed to write.
+
 ### His email, 2026-12-02 — every question answered, one ask for the sheet
 
 "Everything looks amazing." His answers to the 30 Nov questions, and what each became (built

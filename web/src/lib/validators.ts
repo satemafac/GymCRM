@@ -605,3 +605,16 @@ export const nutritionGoalSchema = z
     fat: goalGrams('Fat', 1000),
   })
   .refine((v) => v.protein + v.carbs + v.fat > 0, 'Set at least one target')
+
+// A client's max for one lift, entered by the trainer (20261206000001). Pounds in the form; the
+// action stores kg. The database's own check (over 0, at most 600 kg) is the last word.
+export const clientMaxSchema = z.object({
+  clientId: z.string().uuid('Missing client'),
+  exerciseId: z.string().uuid('Pick a lift'),
+  maxLb: z.coerce.number({ message: 'Give the max in pounds' }).positive('Give the max in pounds').max(1300, 'That max is over 1300 lb'),
+  testedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a valid date')
+    .optional(),
+})
+

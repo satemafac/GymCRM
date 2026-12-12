@@ -161,3 +161,29 @@ export function videoLink(id: string, portrait: boolean): string {
   if (!VIDEO_ID.test(id)) throw new Error('not a YouTube id')
   return portrait ? `https://youtube.com/shorts/${id}` : `https://youtu.be/${id}`
 }
+
+/**
+ * A channel's handle from what a trainer pastes: "@name", "name", or a link with the handle in it
+ * ("https://youtube.com/@name?si=…", "www.youtube.com/@name/videos", "m.youtube.com/@name"). Null
+ * for anything else — a /channel/UC… link or a video link has no handle to read, so the form asks
+ * for the one with @ in it.
+ */
+export function parseChannelHandle(input: unknown): string | null {
+  if (typeof input !== 'string') return null
+  const text = input.trim()
+  if (!text) return null
+  let candidate: string | null = null
+  if (/^@?[A-Za-z0-9._-]+$/.test(text)) {
+    candidate = text.startsWith('@') ? text : `@${text}`
+  } else {
+    try {
+      const u = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)
+      if (!/^(www\.|m\.)?youtube\.com$/i.test(u.hostname)) return null
+      const first = u.pathname.split('/').filter(Boolean)[0] ?? ''
+      if (first.startsWith('@')) candidate = decodeURIComponent(first)
+    } catch {
+      return null
+    }
+  }
+  return candidate && HANDLE.test(candidate) ? candidate : null
+}

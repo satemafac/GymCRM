@@ -16,7 +16,7 @@
 // else with how the run found them.
 import { createClient } from '@supabase/supabase-js'
 import { config } from 'dotenv'
-import { suggestVideosForAll, syncVideoSources } from '../src/lib/video-sync'
+import { readOwnChannel, suggestVideosForAll, syncVideoSources } from '../src/lib/video-sync'
 
 config({ path: '.env.local' })
 
@@ -265,6 +265,54 @@ async function run() {
       && (await admin.from('video_sources').select('label').eq('id', srcA).single()).data?.label === 'VS Channel A')
     ok('the cron\'s own function is the service role\'s only', !!(await owner.db.rpc('exercises_needing_videos', { _tenant: tenantId })).error && !(await admin.rpc('exercises_needing_videos', { _tenant: tenantId })).error)
     ok('an unknown decision is refused', /unknown decision/.test((await decide(owner.db, lungeRow.id, 'delete')).error?.message ?? ''))
+
+    // ---- the studio's own channel (O17 step 2, 20261211000001) --------------------------------------
+    // A second Goblet Squat (under Upper Body), which the shared channel's goblet clip now waits for.
+    const goblet2 = await ex('Goblet Squat', { category: 'Upper Body' })
+    await suggestVideosForAll(admin, [tenantId, rivalId])
+    ok('setup: a shared clip waits for the new Goblet Squat, and for the rival\'s',
+      (await sug()).some((r) => r.exercise_id === goblet2 && r.video_id === clip.goblet.id && r.status === 'pending')
+      && (await admin.from('exercise_video_suggestions').select('id').eq('exercise_id', rivalGoblet)).data?.length === 1)
+    const ownHandle = `@${PREFIX}own-${stamp}`
+    const ownClip = {
+      goblet: { id: id11('ogb' + String(stamp).slice(-8)), title: 'Goblet Squat', seconds: 150 }, // longer than the shared clip, so it scores lower: only "own first" puts it first
+      tgu: { id: id11('otg' + String(stamp).slice(-8)), title: 'Turkish Get-Up', seconds: 40 },
+      vlog: { id: id11('ovl' + String(stamp).slice(-8)), title: 'A day at the studio', seconds: 300 },
+    }
+    const { data: ownSrc, error: ownErr } = await admin.from('video_sources')
+      .insert({ tenant_id: tenantId, handle: ownHandle, label: 'VS Studio Own', prefers: [] }).select('id').single()
+    const twice = await admin.from('video_sources').insert({ tenant_id: tenantId, handle: `@${PREFIX}own2-${stamp}`, label: 'x', prefers: [] })
+    ok('a studio has one channel of its own, never two', !ownErr && !!twice.error, [ownErr?.message, twice.error?.message])
+    const srcAChannel = (await admin.from('video_sources').select('channel_id').eq('id', srcA).single()).data!.channel_id as string
+    const dup = await admin.from('video_sources').insert({ tenant_id: rivalId, handle: `@${PREFIX}dup-${stamp}`, label: 'x', prefers: [], channel_id: srcAChannel })
+    ok('a channel is a source once: another studio cannot add a channel that is already read', !!dup.error && !!srcAChannel, dup.error?.message)
+    const ytOwn = fakeYouTube({ [ownHandle]: { channelId: `UCvsO${stamp}`, uploads: `UUvsO${stamp}`, pages: [[ownClip.goblet, ownClip.tgu, ownClip.vlog]] } })
+    const before4 = (await sug()).length
+    const read = await readOwnChannel(admin, KEY, tenantId, ytOwn.f)
+    const rows4 = await sug()
+    ok('read at once when he adds it: its clips in, its matches made', read.read === 3 && read.suggested === rows4.length - before4 && read.suggested === 2, { read, before4, after: rows4.length })
+    ok('its clip reaches an exercise that already had a shared clip waiting',
+      rows4.some((r) => r.exercise_id === goblet2 && r.video_id === ownClip.goblet.id && r.status === 'pending'))
+    ok('…and one no shared clip matched; a clip that demonstrates nothing goes nowhere',
+      rows4.some((r) => r.exercise_id === tgu && r.video_id === ownClip.tgu.id) && !rows4.some((r) => r.video_id === ownClip.vlog.id))
+    const q4 = (await queue()).data
+    const g2 = (q4?.items as typeof items).find((i) => i.exercise_id === goblet2)
+    ok('in the queue his own clip comes first, under his channel\'s name, the shared one behind it',
+      g2?.video_id === ownClip.goblet.id && g2?.channel === 'VS Studio Own' && g2?.waiting === 2, g2)
+    // The rival's own Turkish Get-Up has nothing waiting, so a leak of this studio's clips would land there.
+    const rivalTgu = await ex('Turkish Get-Up', {}, rivalId)
+    await suggestVideosForAll(admin, [tenantId, rivalId])
+    const rivalRows = (await admin.from('exercise_video_suggestions').select('exercise_id, video_id').eq('tenant_id', rivalId)).data ?? []
+    ok('another studio is never offered its clips, even for an exercise nothing else covers',
+      !rivalRows.some((r) => r.video_id === ownClip.goblet.id || r.video_id === ownClip.tgu.id) && !rivalRows.some((r) => r.exercise_id === rivalTgu), rivalRows)
+    ok('…nor sees the channel or its clips; the studio\'s own trainer sees both',
+      (await rival.db.from('video_sources').select('id').eq('id', ownSrc!.id)).data?.length === 0
+      && (await rival.db.from('youtube_videos').select('id').eq('source_id', ownSrc!.id)).data?.length === 0
+      && (await owner.db.from('video_sources').select('id').eq('id', ownSrc!.id)).data?.length === 1
+      && (await owner.db.from('youtube_videos').select('id').eq('source_id', ownSrc!.id)).data?.length === 3)
+    ok('a later run offers none of its clips twice', (await sug()).length === rows4.length)
+    ok('the own-channel function is the service role\'s only',
+      !!(await owner.db.rpc('exercises_open_for_own_channel', { _tenant: tenantId })).error && !(await admin.rpc('exercises_open_for_own_channel', { _tenant: tenantId })).error)
   } finally {
     await sweep()
   }

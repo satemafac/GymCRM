@@ -23,7 +23,10 @@ import { TrainerSessionList } from '@/components/booking/session-list'
 import { BookClientForm } from '@/components/booking/book-client-form'
 import { getFoodLog, getNutritionGoal, getNutritionWeek, lastLoggedOn } from '@/lib/nutrition-data'
 import { suggestTargets, sumEntries } from '@/lib/nutrition'
-import { hasNutritionAccess } from '@/lib/client-type'
+import { hasNutritionAccess, hasProgrammingAccess } from '@/lib/client-type'
+import { getClientMaxes } from '@/lib/client-maxes'
+import { getExercises } from '@/lib/coaching-data'
+import { ClientMaxes } from '@/components/training/client-maxes'
 import { daysBetween } from '@/lib/program-calendar'
 import { GoalForm } from '@/components/nutrition/goal-form'
 import { DaySummary } from '@/components/nutrition/day-summary'
@@ -92,6 +95,12 @@ export default async function ClientProgressPage({
     getNutritionWeek(supabase, tenantId, id, today),
     lastLoggedOn(supabase, tenantId, id),
   ])
+  // Their maxes (20261206000001), for clients who get programs in the app: an in-person client's
+  // programming lives on his spreadsheet. The library is read only when the card is shown.
+  const programmed = hasProgrammingAccess(profile.clientType)
+  const [maxes, library] = programmed
+    ? await Promise.all([getClientMaxes(supabase, tenantId, id), getExercises(supabase, tenantId)])
+    : [[], []]
   const photoUrls = Object.fromEntries(
     await signPhotos(
       supabase,
@@ -189,6 +198,14 @@ export default async function ClientProgressPage({
             windowLabel="Last 30 days"
             emptyMessage={`${name} hasn't logged any sets in the last 30 days.`}
           />
+          {programmed && (
+            <ClientMaxes
+              clientId={id}
+              maxes={maxes}
+              exercises={library.map((e) => ({ id: e.id, name: e.name, category: e.category, isActive: e.isActive }))}
+              today={today}
+            />
+          )}
         </div>
       </section>
 

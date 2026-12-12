@@ -109,19 +109,20 @@ pnpm verify:progress-reports   # progress reports: the period, "135 → 200 lb (
 pnpm verify:progress-reports:db # progress reports: the client's own working sets and check-in numbers only, top six lifts, who reads and sends, who is due
 pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5–5.6: max strength 1–3 @ 88–95%, the 8-week block's week-4 deload), and every prescription it can produce (540k) fits a row — pure
 pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
-pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed — pure
-pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins
+pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed, a channel link read as its handle — pure
+pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins; a studio's own channel (one, never shared, its clips first even where shared ones wait), a channel a source once
 pnpm verify:library      # the exercise library through the real getExercises/getExerciseCategories: 1,100 exercises (past the row cap), pages that join up, exactly 1000, his own category past row 1000, a failed read throws, other workspaces see none
+pnpm verify:client-maxes:db # a client's maxes as the trainer entered them: his number wins over their logged estimate, none falls back on it, one per lift, staff write and the client only reads, the lift/roster guard, pounds to kg and back to the half
 ```
 
-All suites are expected green (**1983 assertions across 73 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**2022 assertions across 74 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
 comes with it.** `.claude/hooks/session-start.sh` installs `web/`'s dependencies there and does
 nothing on this Mac. With them, typecheck, lint, `pnpm build` and the twenty-two pure suites run
 (stats, ios, refresh, actions, agreement, video, muscle-map, parse-emails, nav, roster,
-studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization, video-match). The other forty need the local database. There is no `.env.local` either, so
+studio-time, form-reset, barcode, library-v2, email-sender, reminders, calendar, prescription, program-refresh, progress-reports, periodization, video-match). The other forty-one need the local database. There is no `.env.local` either, so
 no real Supabase, Stripe or Resend keys, and that is deliberate: a cloud session cannot reach
 production or mail a client. `.claude/` stays gitignored except `settings.json`, `hooks/` and
 `launch.json`, so the skills in `.agents/` do not travel (`npx skills install` restores them from
@@ -166,8 +167,11 @@ A new column on `workout_template_items` must be added there too, or it silently
 way to a program and on again to the client — tempo, % of max and RPE (O9 step 1,
 20261119000001) would have. `verify:template-copy` compares `ROW_FIELDS` across a copy; add the
 column there and watch the old function fail it. A row's % of max becomes pounds against
-`estimated_maxes`: the client's BEST Epley estimate of the last 90 days in SQL (a deload day
-would make the latest one 30% light, and 90 days of one client's sets passes the 1000-row cap).
+`estimated_maxes`: the max the trainer entered on the client's page (`client_maxes`,
+20261206000001 — his sheet's "Current maxes"; his number wins even over a higher logged one, as on
+the sheet, until he retests), otherwise the client's BEST Epley estimate of the last 90 days in SQL
+(a deload day would make the latest one 30% light, and 90 days of one client's sets passes the
+1000-row cap).
 
 **"Programs ending" reads a client's CURRENT block, not their last dated workout (O26,
 20261124000001).** The current block is the latest-starting enrolment not stopped early, ending on
@@ -201,12 +205,21 @@ a run stopped, and then matches the exercises with no video against those titles
 watches it on Library › Suggested videos and accepts it, and `accept_video_suggestion` fills a BLANK
 video only, so his own always wins. The matcher refuses rather than guesses (another implement, a
 variation the name doesn't ask for, a workout or a comparison) because a wrong demo teaches the wrong
-movement under his name. `youtube_videos` and `video_sources` are written only by the service role,
+movement under his name. **A studio's own channel comes first (step 2, 20261211000001):** staff paste
+its link on Suggested videos (`setOwnChannel`, which looks it up, then writes with the service role
+after the staff check and reads it at once); its clips are matched against EVERY exercise of that
+studio with no video, shared clips waiting or not, and the queue shows them first. One per studio,
+and **a channel is a source once** (`video_sources_one_channel`): clips are stored once per video,
+so a second row for the same channel would move them off the first on its next read.
+`youtube_videos` and `video_sources` are written only by the service role,
 through the parsers in `lib/youtube.ts`, from JSON a channel owner writes. **YouTube's player will not
 play in a frame under 200 × 200**: the review list's first compact size (176 px wide) stayed blank,
 found only by pressing play beside the same clip on the exercise page, which played. The key
-(`YOUTUBE_API_KEY`, go-live 2.8) is the only thing between this and production data; until it is set
-the cron reads nothing and offers nothing.
+(`YOUTUBE_API_KEY`, go-live 2.8) went into production on 2026-12-11: a key in its own Google Cloud
+project ("Untapped Potential"), restricted to the YouTube Data API v3. Three runs read ~15,600 clips
+and made ~850 suggestions. `vercel crons run /api/cron/video-suggestions` triggers a run without
+anyone handling the cron secret; two runs at once are harmless (every write is an upsert) but read
+the same pages twice.
 
 **A weekly series is a rule plus ordinary bookings (O5, 20261014000002).** Every week is a normal
 `bookings` row with `series_id`, made by `create_booking_series` with `create_booking`'s checks and

@@ -10,7 +10,10 @@ import { suggestVideos, type MatchSource, type MatchVideo, type VideoKind } from
 //      the newest page, until it meets a video it already has. Every request costs one quota
 //      unit, and a run stops at `maxCalls`.
 //   2. suggestVideosForAll — for every studio, match the exercises that need a clip against the
-//      catalogue (lib/video-match) and store the best few as pending suggestions.
+//      catalogue (lib/video-match) and store the best few as pending suggestions. A studio with a
+//      channel of its own (O17 step 2, 20261211000001) then has that channel's clips matched
+//      against EVERY exercise of theirs with no video, clips already waiting or not: their own
+//      demonstration comes first, in the queue as well.
 //
 // `fetch` is a parameter so verify:video-suggestions:db can drive both against fixture pages,
 // with no network and no key.
@@ -158,10 +161,15 @@ export async function syncVideoSources({
 
 const READ_PAGE = 1000
 
-/** The whole usable catalogue, a page at a time (a read stops at 1000 rows without saying so). */
-async function loadCatalogue(admin: SupabaseClient): Promise<{ videos: MatchVideo[]; sources: MatchSource[] }> {
-  const { data: src, error } = await admin.from('video_sources').select('id, label, prefers').is('tenant_id', null)
+/**
+ * The usable catalogue, a page at a time (a read stops at 1000 rows without saying so): the shared
+ * channels', or with `ownTenant` that studio's own channel's alone.
+ */
+async function loadCatalogue(admin: SupabaseClient, ownTenant?: string): Promise<{ videos: MatchVideo[]; sources: MatchSource[] }> {
+  const base = admin.from('video_sources').select('id, label, prefers')
+  const { data: src, error } = await (ownTenant ? base.eq('tenant_id', ownTenant) : base.is('tenant_id', null))
   if (error) throw new Error(`video_sources: ${error.message}`)
+  if (!src || src.length === 0) return { videos: [], sources: [] }
   const sources: MatchSource[] = (src ?? []).map((s) => ({ id: s.id as string, label: s.label as string, prefers: (s.prefers ?? []) as VideoKind[] }))
   const videos: MatchVideo[] = []
   for (let from = 0; ; from += READ_PAGE) {
@@ -193,24 +201,12 @@ export async function suggestVideosForAll(admin: SupabaseClient, tenantIds?: str
     ids = (data ?? []).map((t) => t.id as string)
   }
 
-  let catalogue: Awaited<ReturnType<typeof loadCatalogue>> | null = null
-  for (const tenantId of ids) {
-    const { data: needing, error } = await admin.rpc('exercises_needing_videos', { _tenant: tenantId })
-    if (error) {
-      result.failed.push(tenantId)
-      continue
-    }
-    const exercises = (needing ?? []) as { id: string; name: string; category: string; seen: string[] }[]
-    if (exercises.length === 0) continue
-    result.tenants++
-    result.exercises += exercises.length
+  // Which studios have a channel of their own: read once.
+  const { data: owned, error: ownErr } = await admin.from('video_sources').select('tenant_id').not('tenant_id', 'is', null)
+  if (ownErr) throw new Error(`video_sources: ${ownErr.message}`)
+  const withOwn = new Set((owned ?? []).map((r) => r.tenant_id as string))
 
-    // Read the catalogue once a run, and only when someone needs it.
-    catalogue ??= await loadCatalogue(admin)
-    if (catalogue.videos.length === 0) break
-
-    const seen = new Map(exercises.map((e) => [e.id, new Set(e.seen)]))
-    const picks = suggestVideos(exercises, catalogue.videos, catalogue.sources, seen)
+  const store = async (tenantId: string, picks: Map<string, { videoId: string; score: number }[]>) => {
     const rows = [...picks.entries()].flatMap(([exerciseId, list]) =>
       list.map((c, i) => ({ tenant_id: tenantId, exercise_id: exerciseId, video_id: c.videoId, rank: i + 1, score: c.score })),
     )
@@ -218,12 +214,64 @@ export async function suggestVideosForAll(admin: SupabaseClient, tenantIds?: str
       const { error: insErr } = await admin
         .from('exercise_video_suggestions')
         .upsert(rows.slice(i, i + 500), { onConflict: 'exercise_id,video_id', ignoreDuplicates: true })
-      if (insErr) {
-        result.failed.push(tenantId)
-        break
-      }
+      if (insErr) return false
       result.suggested += Math.min(500, rows.length - i)
     }
+    return true
+  }
+
+  let catalogue: Awaited<ReturnType<typeof loadCatalogue>> | null = null
+  for (const tenantId of ids) {
+    // The shared channels, for exercises with nothing waiting.
+    const { data: needing, error } = await admin.rpc('exercises_needing_videos', { _tenant: tenantId })
+    if (error) {
+      result.failed.push(tenantId)
+      continue
+    }
+    const exercises = (needing ?? []) as { id: string; name: string; category: string; seen: string[] }[]
+    if (exercises.length > 0) {
+      result.tenants++
+      result.exercises += exercises.length
+      // Read the catalogue once a run, and only when someone needs it.
+      catalogue ??= await loadCatalogue(admin)
+      if (catalogue.videos.length > 0) {
+        const seen = new Map(exercises.map((e) => [e.id, new Set(e.seen)]))
+        if (!(await store(tenantId, suggestVideos(exercises, catalogue.videos, catalogue.sources, seen)))) {
+          result.failed.push(tenantId)
+          continue
+        }
+      }
+    }
+
+    // The studio's own channel, for every exercise without a video.
+    if (!withOwn.has(tenantId)) continue
+    const own = await loadCatalogue(admin, tenantId)
+    if (own.videos.length === 0) continue
+    const { data: open, error: openErr } = await admin.rpc('exercises_open_for_own_channel', { _tenant: tenantId })
+    if (openErr) {
+      result.failed.push(tenantId)
+      continue
+    }
+    const all = (open ?? []) as { id: string; name: string; category: string; seen: string[] }[]
+    const seenAll = new Map(all.map((e) => [e.id, new Set(e.seen)]))
+    if (!(await store(tenantId, suggestVideos(all, own.videos, own.sources, seenAll)))) result.failed.push(tenantId)
   }
   return result
 }
+
+export type OwnChannelResult = { read: number; suggested: number; error?: string }
+
+/**
+ * Read a studio's own channel now and match it, for the trainer who has just added it (rather
+ * than leaving him to wait up to six hours for the cron). A small budget: a studio's channel is
+ * read in full by the cron's later runs if it is bigger than this.
+ */
+export async function readOwnChannel(admin: SupabaseClient, key: string, tenantId: string, f: Fetch = fetch): Promise<OwnChannelResult> {
+  const { data: src, error } = await admin.from('video_sources').select('id').eq('tenant_id', tenantId).maybeSingle()
+  if (error || !src) return { read: 0, suggested: 0, error: 'no channel' }
+  const sync = await syncVideoSources({ admin, key, fetch: f, maxCalls: 40, onlySources: [src.id as string] })
+  const line = sync.sources[0]
+  const suggest = await suggestVideosForAll(admin, [tenantId])
+  return { read: sync.stored, suggested: suggest.suggested, ...(line?.error ? { error: line.error } : {}) }
+}
+

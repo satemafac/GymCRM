@@ -5,9 +5,13 @@ import { createClient } from '@/lib/supabase/server'
 import { TrainingTabs } from '@/components/workouts/training-tabs'
 import { OfferAgainButton, VideoSuggestionCard, type SuggestionItem } from '@/components/library/video-suggestion-card'
 import { categoryOptions, EXERCISE_CATEGORIES } from '@/lib/exercise-categories'
+import { OwnChannelCard, type OwnChannel } from '@/components/library/own-channel'
 import { cn } from '@/lib/utils'
 
 const PAGE = 20
+
+// Adding his own channel reads it there and then (a handful of YouTube calls and a match).
+export const maxDuration = 60
 
 type Queue = {
   total: number
@@ -36,7 +40,7 @@ export default async function SuggestedVideosPage({
   const category = sp.cat && sp.cat !== 'All' ? sp.cat : null
 
   const supabase = await createClient()
-  const [{ data: queue, error }, { data: sources }, { count: clips }] = await Promise.all([
+  const [{ data: queue, error }, { data: sources }, { count: clips }, { data: own }] = await Promise.all([
     supabase.rpc('video_suggestion_queue', {
       _tenant: tenantId,
       _category: category,
@@ -46,7 +50,15 @@ export default async function SuggestedVideosPage({
     }),
     supabase.from('video_sources').select('label').is('tenant_id', null).order('label'),
     supabase.from('youtube_videos').select('id', { count: 'exact', head: true }),
+    // The studio's own channel (O17 step 2); RLS shows staff their studio's row.
+    supabase.from('video_sources').select('id, handle, label, last_error').eq('tenant_id', tenantId).maybeSingle(),
   ])
+  const ownClips = own
+    ? ((await supabase.from('youtube_videos').select('id', { count: 'exact', head: true }).eq('source_id', own.id)).count ?? 0)
+    : 0
+  const ownChannel: OwnChannel | null = own
+    ? { handle: own.handle as string, label: own.label as string, clips: ownClips, error: (own.last_error as string | null) ?? null }
+    : null
   const q = (queue ?? { total: 0, by_category: {}, items: [], skipped: [], skipped_total: 0 }) as Queue
   const all = Object.values(q.by_category).reduce((a, b) => a + b, 0)
   const categories = categoryOptions(Object.keys(q.by_category)).filter((c) => (q.by_category[c] ?? 0) > 0)
@@ -69,9 +81,11 @@ export default async function SuggestedVideosPage({
         </Link>
         <h1 className="text-2xl font-medium text-fg">Suggested demo videos</h1>
         <p className="max-w-2xl text-sm text-muted">
-          {`Clips from ${channels.length ? channels.join(', ') : 'the channels you picked'}, matched by name to exercises that don't have a video yet. Watch each one first: nothing reaches a client until you press "Use this video", and a video you add yourself always takes its place.`}
+          {`Clips from ${ownChannel ? 'your own channel first, then ' : ''}${channels.length ? channels.join(', ') : 'the channels you picked'}, matched by name to exercises that don't have a video yet. Watch each one first: nothing reaches a client until you press "Use this video", and a video you add yourself always takes its place.`}
         </p>
       </div>
+
+      <OwnChannelCard channel={ownChannel} />
 
       {error ? (
         <p role="alert" className="rounded-lg border border-border p-4 text-sm text-danger">

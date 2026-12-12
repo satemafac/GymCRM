@@ -20,7 +20,7 @@ import {
   type MatchSource,
   type MatchVideo,
 } from '../src/lib/video-match'
-import { mapChannel, mapUploadsPage, mapVideos, parseIsoDuration, videoLink, videosUrl, withoutKey, channelUrl, uploadsUrl } from '../src/lib/youtube'
+import { mapChannel, mapUploadsPage, mapVideos, parseChannelHandle, parseIsoDuration, videoLink, videosUrl, withoutKey, channelUrl, uploadsUrl } from '../src/lib/youtube'
 import { youtubeEmbed } from '../src/lib/video'
 
 let pass = 0
@@ -220,6 +220,20 @@ ok('a details request names only real ids and asks for the player size', vu.sear
 ok('requests read a channel by handle and a page by token; the key never survives into what is logged',
   new URL(channelUrl('@Tnation', 'KEY')).searchParams.get('forHandle') === '@Tnation' && new URL(uploadsUrl('UUx', 'KEY', 'tok')).searchParams.get('pageToken') === 'tok'
   && !withoutKey(uploadsUrl('UUx', 'SECRET')).includes('SECRET'))
+
+// ---- a studio's own channel, from what the trainer pastes (O17 step 2) ------------------------------
+ok('the link he sent reads as its handle, share code and all',
+  parseChannelHandle('https://youtube.com/@untappedpotentialperformance?si=I1SgDTUXvvyCQCfX') === '@untappedpotentialperformance')
+ok('so do www., m., no scheme, a /videos tab, a bare @handle and a bare name',
+  parseChannelHandle('www.youtube.com/@RenaissancePeriodization/videos') === '@RenaissancePeriodization'
+  && parseChannelHandle('https://m.youtube.com/@darebees') === '@darebees'
+  && parseChannelHandle('  @calimove ') === '@calimove' && parseChannelHandle('Tnation') === '@Tnation')
+ok('a /channel/UC… link, a video link, another site, a too-short handle and nothing are refused',
+  parseChannelHandle('https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv') === null
+  && parseChannelHandle('https://youtu.be/dQw4w9WgXcQ') === null
+  && parseChannelHandle('https://www.youtube.com/watch?v=dQw4w9WgXcQ') === null
+  && parseChannelHandle('https://evil.example/@untappedpotentialperformance') === null
+  && parseChannelHandle('@ab') === null && parseChannelHandle('') === null && parseChannelHandle(undefined) === null)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exit(1)

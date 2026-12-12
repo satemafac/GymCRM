@@ -48,6 +48,7 @@ Migration `20260708000001_phase1_scheduling_credits.sql`. Same `tenant_id` + RLS
 | `locations` | training locations | `slug`, `timezone` (IANA); availability + bookings reference them |
 | `availability_rules` | weekly recurring availability | `weekday`, `start_time`/`end_time`, `slot_minutes`; `location_id`/`trainer_id` null = tenant-wide |
 | `availability_blocks` | one-off time off | carves out of the rules |
+| `client_maxes` | a client's max per lift, entered by the trainer | `max_kg`, `tested_on`; one per (tenant, client, exercise); staff write, the client reads; `estimated_maxes` prefers it over the logged estimate (20261206000001) |
 | `packages` | sellable products | `kind` (package/subscription), `session_count`, `price_cents`, `stripe_*`, `shown_to` (client types that see it in the shop; null = by its sessions, 20261205000001) |
 | `orders` | one-off Stripe purchases | fulfilled → `grant_credits`; idempotent via `pending`→`paid` flip |
 | `subscriptions` | recurring plans mirrored from Stripe | `sessions_per_cycle`, `stripe_subscription_id` unique |

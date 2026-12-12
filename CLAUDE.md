@@ -110,12 +110,12 @@ pnpm verify:progress-reports:db # progress reports: the client's own working set
 pnpm verify:periodization  # the progression engine: his models to his own examples (spec §5.5–5.6: max strength 1–3 @ 88–95%, the 8-week block's week-4 deload), and every prescription it can produce (540k) fits a row — pure
 pnpm verify:progression:db # Apply: weeks 2–N copied and numbered, tiers, per-day undulating, a typed load cleared (a word kept), replaced not doubled, enrolled clients untouched, staff only, one transaction
 pnpm verify:video-match    # suggested videos: a title read and matched to his names (the bracket, the slash, his shorthand, another implement or variation refused, never a workout), every name in both his libraries findable, YouTube's answers parsed, a channel link read as its handle — pure
-pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins; a studio's own channel (one, never shared, its clips first even where shared ones wait), a channel a source once
+pnpm verify:video-suggestions:db # suggested videos: the real sync against a fake YouTube (pages, resume, only what's new, a quota error), suggestions only where there is no video, staff-only queue and decisions, his own video wins; a studio's own channel (one, never shared, its clips first even where shared ones wait), a channel a source once; several at once — the ticked ones (a decided one passed over, not fatal) and "Use all" (by category, exactly the clips the cards show)
 pnpm verify:library      # the exercise library through the real getExercises/getExerciseCategories: 1,100 exercises (past the row cap), pages that join up, exactly 1000, his own category past row 1000, a failed read throws, other workspaces see none
 pnpm verify:client-maxes:db # a client's maxes as the trainer entered them: his number wins over their logged estimate, none falls back on it, one per lift, staff write and the client only reads, the lift/roster guard, pounds to kg and back to the half
 ```
 
-All suites are expected green (**2022 assertions across 74 script runs**) — `pnpm verify:all` runs
+All suites are expected green (**2030 assertions across 74 script runs**) — `pnpm verify:all` runs
 the lot; the DB-backed ones need Docker + `pnpm db:start`.
 
 **A cloud session (claude.ai/code) is a fresh clone of what is pushed — nothing local
@@ -210,7 +210,10 @@ its link on Suggested videos (`setOwnChannel`, which looks it up, then writes wi
 after the staff check and reads it at once); its clips are matched against EVERY exercise of that
 studio with no video, shared clips waiting or not, and the queue shows them first. One per studio,
 and **a channel is a source once** (`video_sources_one_channel`): clips are stored once per video,
-so a second row for the same channel would move them off the first on its next read.
+so a second row for the same channel would move them off the first on its next read. **Several at
+once** (20261212000001): tick cards and "Use N selected", or "Use all" (the category on screen, or
+everything) — both loop over `accept_video_suggestion`, so its rules hold for each clip, and "Use
+all" picks each exercise's first clip in the queue's own order, so it adds exactly the cards he saw.
 `youtube_videos` and `video_sources` are written only by the service role,
 through the parsers in `lib/youtube.ts`, from JSON a channel owner writes. **YouTube's player will not
 play in a frame under 200 × 200**: the review list's first compact size (176 px wide) stayed blank,

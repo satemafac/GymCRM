@@ -671,6 +671,21 @@ conversation from the inbox.
 
 ## Phase 4 — After launch, in order (re-planned 2026-10-04)
 
+### Suggested videos several at once, 2026-12-12 — "in case Terrence wants to get them all in quickly"
+
+Each card has **Select**; ticking any brings up a bar above the tab bar, "N selected · Clear · Use N
+selected". At the top, **Select all on this page** and **Use all N** (the category on screen, or every
+category), behind a confirmation that says each exercise gets the clip its card shows, only if it
+still has no video, and can be changed later on the exercise's page. Both are loops over
+`accept_video_suggestion` (20261212000001), so the single accept's rules hold for every clip: staff
+of that studio, a blank video only, each suggestion decided once. A clip already decided, in another
+tab say, is passed over and the rest still go in. "Use all" takes each exercise's first clip in the
+queue's own order (his channel first), so it adds exactly what he was looking at.
+`verify:video-suggestions:db` +8, red with "Use all" ignoring his-channel-first, ignoring the
+category, or with one bad tick aborting the batch. **The weak matches seen on 12/11** (Renaissance
+Periodization's opinion titles: "BETTER Than The Concentration Curl!", "Is The Preacher Curl A Good
+Bicep Exercise?") would go in with "Use all" too: the title tuning should land before he uses it.
+
 ### His email, 2026-12-11 — "YES SIR!", and his channel: O17 step 2
 
 "I'm really excited for this to go live so I can start transitioning to the next phase of the

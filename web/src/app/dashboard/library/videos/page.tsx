@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation'
 import { getSessionContext } from '@/lib/auth-context'
 import { createClient } from '@/lib/supabase/server'
 import { TrainingTabs } from '@/components/workouts/training-tabs'
-import { OfferAgainButton, VideoSuggestionCard, type SuggestionItem } from '@/components/library/video-suggestion-card'
+import { OfferAgainButton, type SuggestionItem } from '@/components/library/video-suggestion-card'
+import { SuggestionList } from '@/components/library/suggestion-list'
 import { categoryOptions, EXERCISE_CATEGORIES } from '@/lib/exercise-categories'
 import { OwnChannelCard, type OwnChannel } from '@/components/library/own-channel'
 import { cn } from '@/lib/utils'
@@ -126,11 +127,7 @@ export default async function SuggestedVideosPage({
           )}
 
           {q.items.length > 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {q.items.map((item) => (
-                <VideoSuggestionCard key={item.suggestion_id} item={item} />
-              ))}
-            </div>
+            <SuggestionList items={q.items} total={q.total} category={category} />
           ) : all > 0 ? (
             <p className="text-sm text-muted">
               <Link href={href(1, null)} className="underline underline-offset-4">

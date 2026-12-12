@@ -313,6 +313,31 @@ async function run() {
     ok('a later run offers none of its clips twice', (await sug()).length === rows4.length)
     ok('the own-channel function is the service role\'s only',
       !!(await owner.db.rpc('exercises_open_for_own_channel', { _tenant: tenantId })).error && !(await admin.rpc('exercises_open_for_own_channel', { _tenant: tenantId })).error)
+
+    // ---- several at once (20261212000001) ------------------------------------------------------------
+    const firstsNow = async () =>
+      new Map(((((await queue()).data?.items ?? []) as typeof items)).map((i) => [i.exercise_id, i]))
+    const before5 = await firstsNow()
+    ok('setup: three exercises wait — the new Goblet Squat (Upper Body), Turkish Get-Up and Reverse Lunge',
+      before5.has(goblet2) && before5.has(tgu) && before5.has(lunge) && before5.size === 3, [...before5.keys()])
+    const acceptMany = (db: typeof owner.db, ids: string[]) => db.rpc('accept_video_suggestions', { _suggestions: ids })
+    const acceptAll = (db: typeof owner.db, category: string | null = null) => db.rpc('accept_all_video_suggestions', { _tenant: tenantId, _category: category })
+    ok('"Use all" is refused to a client and to another studio\'s trainer, and changes nothing',
+      !!(await acceptAll(client.db)).error && !!(await acceptAll(rival.db)).error && (await videoOf(tgu)) === null)
+    const rivalMany = await acceptMany(rival.db, [before5.get(lunge)!.suggestion_id])
+    ok('another studio\'s trainer ticking this studio\'s clip adds nothing', rivalMany.data === 0 && (await videoOf(lunge)) === null, rivalMany)
+    const decidedPush = (await sug()).find((r) => r.exercise_id === pushup && r.status === 'rejected')!
+    const many = await acceptMany(owner.db, [before5.get(tgu)!.suggestion_id, decidedPush.id, '00000000-0000-4000-8000-000000000000'])
+    ok('the ones he ticked go in; one already decided and one that does not exist are passed over, not fatal',
+      many.data === 1 && (await videoOf(tgu))?.endsWith(ownClip.tgu.id) === true, many)
+    const upper = await acceptAll(owner.db, 'Upper Body')
+    ok('"Use all" in one category adds only that category\'s', upper.data === 1 && (await videoOf(lunge)) === null, upper)
+    ok('…and adds the clip its card showed: his own, not the shared one behind it',
+      (await videoOf(goblet2))?.endsWith(before5.get(goblet2)!.video_id) === true && before5.get(goblet2)!.video_id === ownClip.goblet.id)
+    const rest = await acceptAll(owner.db)
+    ok('"Use all" adds every other exercise\'s first clip, and the queue is then empty',
+      rest.data === 1 && (await videoOf(lunge))?.endsWith(before5.get(lunge)!.video_id) === true && (await queue()).data?.total === 0, rest)
+    ok('a second "Use all" adds nothing', (await acceptAll(owner.db)).data === 0)
   } finally {
     await sweep()
   }

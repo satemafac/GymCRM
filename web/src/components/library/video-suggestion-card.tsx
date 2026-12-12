@@ -38,7 +38,16 @@ export function clipLength(seconds: number | null): string | null {
  * player (nothing loads from YouTube until he presses play), then uses it, asks for another, or
  * skips the exercise for now. Nothing reaches a client until he presses "Use this video".
  */
-export function VideoSuggestionCard({ item }: { item: SuggestionItem }) {
+export function VideoSuggestionCard({
+  item,
+  selected = false,
+  onToggle,
+}: {
+  item: SuggestionItem
+  /** Ticked for "Use N selected" (SuggestionList). */
+  selected?: boolean
+  onToggle?: () => void
+}) {
   const [state, action] = useActionState<VideoActionState, FormData>(decideVideoSuggestion, undefined)
   const link = videoLink(item.video_id, item.portrait)
   const embed = youtubeEmbed(link)
@@ -46,7 +55,7 @@ export function VideoSuggestionCard({ item }: { item: SuggestionItem }) {
   const more = item.waiting - 1
 
   return (
-    <article className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <article className={`space-y-3 rounded-2xl border bg-card p-4 transition-colors ${selected ? 'border-brand' : 'border-border'}`}>
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="min-w-0 font-medium text-fg">
           <Link
@@ -56,7 +65,21 @@ export function VideoSuggestionCard({ item }: { item: SuggestionItem }) {
             {item.exercise_name}
           </Link>
         </h2>
-        <span className="text-xs text-subtle">{item.category}</span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-subtle">{item.category}</span>
+          {onToggle && (
+            <label className="-my-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={onToggle}
+                className="h-5 w-5 cursor-pointer accent-brand"
+                aria-label={`Select ${item.exercise_name}`}
+              />
+              Select
+            </label>
+          )}
+        </div>
       </header>
 
       {embed && <VideoPlayer video={embed} href={link} compact />}
@@ -70,7 +93,9 @@ export function VideoSuggestionCard({ item }: { item: SuggestionItem }) {
         </p>
       </div>
 
-      <form action={action} className="flex flex-wrap items-center gap-2">
+      {/* Its own fields are hidden inputs; cancelling the reset keeps the rule simple for the
+          ticked checkbox above (CLAUDE.md, verify:form-reset). */}
+      <form action={action} onReset={(e) => e.preventDefault()} className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="suggestionId" value={item.suggestion_id} />
         <MiniSubmit name="decision" value="accept" className="bg-brand text-brand-foreground hover:opacity-90">
           Use this video
